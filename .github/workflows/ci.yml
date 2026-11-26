@@ -7,5 +7,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - run: docker build --target test .
+      - run: docker build --target test-deps --tag fitos-backend-ci-test .
+      - name: Run pytest and export JUnit
+        run: |
+          mkdir -p "${{ runner.temp }}/fitos-tests"
+          docker run --rm \
+            --mount "type=bind,source=${{ runner.temp }}/fitos-tests,target=/results" \
+            fitos-backend-ci-test python -m pytest -q --junitxml=/results/backend-tests.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fitos-backend-junit-${{ github.sha }}
+          path: ${{ runner.temp }}/fitos-tests/backend-tests.xml
       - run: docker build .
