@@ -3,7 +3,7 @@
 FastAPI service for FitOS. The initial API exposes `GET /api/health`, Swagger
 at `/api/docs`, and the OpenAPI document at `/api/openapi.json`.
 
-Run the integrated stack from [fitos-docs](https://github.com/iibanezCode/fitos-docs).
+The integrated stack and its runbook live in the sibling `fitos-infra` checkout.
 For backend-only development with Python 3.13:
 
 ```sh
