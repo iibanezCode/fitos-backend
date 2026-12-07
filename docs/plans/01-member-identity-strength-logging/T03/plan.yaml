@@ -285,7 +285,7 @@ review:
     decision: resolved
   - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
     decision: resolved
-state: implementing
+state: implemented
 dependencies:
   T02:
     repo: fitos-backend
@@ -487,4 +487,118 @@ phase_reviews:
     fingerprint: f234f1d9764c0b9c408b045aa8056138d95176426951501f9dbcee34bc82a6d8
     review: *id001
 markdown_sha256: ee1b0b7785c540d7e3a099b4c7c9d55590a5903c8188eedf34e8ca635d167db5
-completed_phases: []
+completed_phases:
+- schema
+- profile
+- security
+plan_check:
+  tested: 334ced5e12d7e57883113c44c52d5c710a3ce262
+  markdown_sha256: ee1b0b7785c540d7e3a099b4c7c9d55590a5903c8188eedf34e8ca635d167db5
+  review:
+    examined:
+    - Immutable reviewed plan.md ee1b0b7785c540d7e3a099b4c7c9d55590a5903c8188eedf34e8ca635d167db5,
+      all schema/profile/security phases, decisions and verification parts
+    - 'Tested commit 334ced5e12d7e57883113c44c52d5c710a3ce262 relative to base 6d5243c79673f318de5bc0de20078f4d8930be26:
+      models, migration, authentication dependencies and login, me package, CSRF,
+      main, requirements and tests'
+    - Default suite attempt 8b0e35ca9eeb4136, persisted suite.log and JUnit evidence
+      bound to tested commit
+    - Previous assessment of 8cde85d and the corrective diff for current-session cookie
+      deletion
+    evidence:
+    - 'Schema: Member has non-null timezone/units/theme with matching ORM and server
+      defaults Europe/Madrid/kg/light; Session.device is nullable. 0002_profile adds
+      and drops precisely those columns. test_profile_migration_defaults_existing_rows
+      preserves an existing member name/email and a session token/timestamp while
+      checking backfilled defaults and null device; test_profile_migration_downgrade_and_upgrade
+      verifies columns disappear and return. Both pass, as does existing head/base/head
+      regression.'
+    - 'Profile: router exposes authenticated GET/PUT profile and PUT preferences with
+      response schemas. Updates trim names, reject blanks and overlong names, validate
+      ZoneInfo before mutation, and constrain units/theme. Locale is es-ES. Assigned
+      ACC-001/002/004/005/006/009 tests assert onboarding, defaults, persisted edits,
+      unchanged values after invalid input and theme persistence across login. All
+      13 profile tests pass; preference changes alone do not complete onboarding.'
+    - 'CSRF: new safe-method-aware dependency applies origin plus double-submit to
+      me mutations. Read tests with foreign Origin return 401 without a session. Tests
+      reject absent/mismatched headers and foreign origins on writes. Existing auth
+      csrf and auth router policies remain unchanged, and the complete existing authentication
+      suite passes.'
+    - 'Security: current_session retains token rotation and previous-token overlap;
+      current_member still resolves the same member. Login captures truncated User-Agent.
+      Session listing filters revoked/expired rows, orders newest first and marks
+      the current row. Password length is checked before current password; correct
+      updates keep the current row and revoke other active rows in the same commit.
+      Assigned ACC-010/011/012 tests verify login with old/new passwords, continued
+      current access, revoked client 401 and unchanged sessions on wrong password.
+      Ownership/unknown-id 404, device truncation, expiry filtering, short passwords
+      and unauthenticated reads also pass.'
+    - 'Prior defect resolved: DELETE current session now returns an explicit 204 response
+      with only deletion cookies, discarding dependency rotation headers. test_ending_current_session_clears_cookies
+      advances 15 minutes, deletes the current row, verifies both cookies are absent
+      and auth/me returns 401. It passes in the new pinned attempt.'
+    - OpenAPI test checks all six methods on the five planned paths. client_factory
+      shares the database and fake clock across clients while ExitStack cleans clients
+      and the get_db override. Full official command python -m pytest --junitxml=artifacts/backend-tests.xml
+      reports 66 passed, zero failures, 12 dependency/config deprecation warnings.
+      Checkout is clean and git diff --check passes.
+    - 'Limits match the reviewed plan: migrations execute on SQLite, not PostgreSQL;
+      browser timezone fallback, unit rendering, friendly device labels and manual
+      product validation belong to web/delivery. No additional persisted-data transformation
+      or shared-contract change was introduced.'
+    conclusion: All reviewed schema, profile and security phases and their intended
+      automated tests are implemented at tested commit 334ced5e12d7e57883113c44c52d5c710a3ce262.
+      All nine task verification parts and the complete regression suite pass. The
+      previous assessed cookie deletion issue is corrected with executable regression
+      evidence. No unresolved implementation finding remains; ready for harness-controlled
+      integration approval.
+tested: 334ced5e12d7e57883113c44c52d5c710a3ce262
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: 8b0e35ca9eeb4136
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 334ced5e12d7e57883113c44c52d5c710a3ce262
+    contracts:
+      contracts:
+        profile-api:
+          path: profile-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: b112f58e95bf9f4966859e9f5c800baf1b3dc45eacdcf8841e5f8425f66ba8cc
+      points:
+        ACC-001/task-part: 3cb079344f7582070f07a7fb168def9a61dbb5877527ef4ed196363253abc37d
+        ACC-002/task-part: 02dcfd65aa6ece21e4ede60e0660acf96d4a8872d6f7db5498476c51fc98e3c7
+        ACC-004/task-part: 38164621012f049195cb97bbde9cc084d68f0dbcdccd7e97e861dcaef911daf7
+        ACC-005/task-part: 2f2657384d02a94f1c14d024a8d1856232d0a95b444deee87693867b23193743
+        ACC-006/task-part: d65b15bc423e2dca63dd91cfed8030d76bed975e7f04a319bceebd195174ac9d
+        ACC-009/task-part: f98142a07fdad31c96b96461d0dcf15d3288d50486ffcce011bc09f9a2112794
+        ACC-010/task-part: f32b7020edc84f864a7faccd4c95998fec1bfaefc5d55f9a4a17ebef51521a66
+        ACC-011/task-part: 728c5d2e7fc6baeeead1d8cd0f47a529393da45356af7313d7a273d7acc6fd61
+        ACC-012/task-part: 7fe344ec63235a8ff61df1fafe45f646ea4f1af768ee1abd1b8bf3d1334355d6
+        TASK/phase-schema: 495eb75c5ac3dc05f4d9434c761089d9442e3c9fcf7581fe50a22be4a5a7b763
+        TASK/phase-profile: 3ae863d213ec4ce71eec37c45bca21230ff46b0d7c1e07c12da64dd98e6820c1
+        TASK/phase-security: fe4893cdf0587538050dd4cc8a354c5934256af16e50fd3680c235b2fa329bed
+    environment: {}
+  reports:
+    junit-0.xml: a191c527ba21d6a70771ced3935b3c9711c2e086371b2d953c69747a201d3472
+  log: b41e7da653dc9d1d71ac36fdbc1697743c19302e091ba51a4537657070e7dd52
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T03-fitos-backend/74e3b4ee0ad8fd3d4fa808160eca056a41eff5a5c03aca88e94054367f68e2d1/8b0e35ca9eeb4136
