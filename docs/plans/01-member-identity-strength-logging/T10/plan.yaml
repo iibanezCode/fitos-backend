@@ -126,7 +126,7 @@ review:
     decision: resolved
   - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
     decision: resolved
-state: implementing
+state: implemented
 dependencies:
   T08:
     repo: fitos-backend
@@ -188,4 +188,111 @@ phase_reviews:
     fingerprint: 698031d94c561c4932801da92b140926dae9d7c60ae226062f47f260a890825b
     review: *id001
 markdown_sha256: 8a1415358fa3af54e0665caff8c0fd0fea571c5e8986a951076996d308853b59
-completed_phases: []
+completed_phases:
+- contract-sync
+- contract-tests
+plan_check:
+  tested: cea75f8de68d4967069768ab28da3954341f8237
+  markdown_sha256: 8a1415358fa3af54e0665caff8c0fd0fea571c5e8986a951076996d308853b59
+  review:
+    examined:
+    - reviewed plan.md at sha256 8a141535...853b59 (phases contract-sync and contract-tests,
+      verification parts, decisions, persisted-data section)
+    - 'git diff 965d827..cea75f8 in fitos-backend: contracts.lock, contracts/progress-api.md
+      and the new tests/test_progress_contract.py'
+    - fitos-docs contracts/progress-api.md at 9aa8f20 and the local copy/lock entry
+      at cea75f8
+    - app/progress/service.py and app/progress/router.py at the tested commit (unchanged
+      from the base)
+    - tests/test_auth_contract.py::test_contract_copies_match_the_lock and the referenced
+      helpers in tests/test_progress.py, tests/test_his.py, tests/test_acc_profile.py
+      and tests/test_rtn.py
+    - 'local suite attempt 7acbe575438a4c70: exit code 0, junit-0.xml report, suite
+      log showing 153 passed'
+    evidence:
+    - 'contract-sync is complete: contracts/progress-api.md at cea75f8 is byte-identical
+      to fitos-docs 9aa8f20 (sha256 93e318f9795940f8f0db1ed671911c071034b6b7ba0745585c21df9ec2ca19d4)
+      and only the progress-api.md lock entry changed to revision 9aa8f20988487be2db5f2702b59d811e334f527c
+      with that sha; every other lock entry is untouched.'
+    - 'contract-tests is complete: the new file adds the three planned tests. test_week_dates_are_local_calendar_dates_in_the_member_timezone
+      sets Europe/Helsinki, a session at Monday 2026-01-05 00:30 local (Sunday 22:30
+      UTC) counting in 2026-01-05..2026-01-11, then Sunday 2026-01-04 23:59 local
+      showing 2025-12-29..2026-01-04 with zero sessions, which is exactly the local-vs-UTC
+      date-boundary gap the plan named. test_week_runs_monday_to_sunday_on_every_weekday
+      checks seven consecutive noon-UTC days, each week_start equal to that day''s
+      Monday with weekday 0 and week_end the Sunday six days later. test_today_orders_by_started_at_then_id
+      pins two sessions to an equal started_at through at(), sets all three rows in
+      an order different from the response, and compares the listing with the tied
+      ids sorted ascending followed by the later session.'
+    - 'No production code was touched: app/progress/service.py, router.py and history
+      helpers are unchanged between the base and cea75f8, consistent with Decision
+      1 and the plan''s claim that local_window and the started_at/id ordering already
+      satisfy the clarified contract.'
+    - 'The phase test links exist and ran: test_contract_copies_match_the_lock hashes
+      every contract copy against the lock (covering the new sha), and the three tests.test_progress_contract
+      nodes passed in suite attempt 7acbe575438a4c70. The seven verification_parts
+      remain bound to the existing tests.test_progress nodes, all collected and passed
+      in the same run.'
+    - Both phases declare changes_data false and the diff confirms no migration, model
+      or schema change; the new tests only create and read rows through the existing
+      routes, matching the persisted-data section.
+    - The recorded suite attempt completed (exit code 0, junit-0.xml present, suite
+      log 153 passed), and the assess request pins the tested commit cea75f8 and plan
+      hash, so the assessment is bound to the verified inputs. I did not detect missing
+      planned work, an undeclared path change, or a phase whose intended tests are
+      absent.
+    conclusion: 'Both reviewed phases are implemented as planned: the vendored progress
+      contract and lock entry match 9aa8f20, and one new test file pins the two clarified
+      behaviours with the intended scenarios. The tested commit changes no app code
+      and no persisted data, the full local suite passed (153 tests), and I found
+      no missing work or undeclared data change. Limits: this is a read-based assessment
+      of the recorded test run; it does not prove semantic completeness beyond the
+      plan and its linked tests.'
+    data_changes: []
+tested: cea75f8de68d4967069768ab28da3954341f8237
+configuration_specs_sha: 191dde75405a47e518ee8aeac4314825382b09b0
+local_attempts:
+- attempt: 7acbe575438a4c70
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: cea75f8de68d4967069768ab28da3954341f8237
+    contracts:
+      contracts:
+        progress-api:
+          path: progress-api.md
+          revision: 9aa8f20988487be2db5f2702b59d811e334f527c
+          sha256: 93e318f9795940f8f0db1ed671911c071034b6b7ba0745585c21df9ec2ca19d4
+      points:
+        HIS-005/task-part: a2c51ffe788b95ef202200d345be60c34421ad34cbe604ce1c1c4ef4e952c59e
+        HIS-006/task-part: a31e4b03d344cf8bc2ada21d90c80fcc840a199a401dab99e6c5d9116fcae66d
+        HIS-007/task-part: 5a9d000e53f1e3f8a53d2b0e5cfcaa69153b587494fb7bd1f544e08aaf7d5b58
+        HIS-008/task-part: 63a65dd80f1ab11fa53a9b26f766ac8d8cbaf073f62504930cf246f1451a2bf1
+        HIS-009/task-part: 9fe9cd14b16f436c9e89813581dc3458748405eed28a990fc5a7827e90e4edd8
+        HIS-010/task-part: 4d5ca0a4bc35e1d6155cf1ca9c100e907b47b70b052e5754b1792bfd85c927fc
+        HIS-011/task-part: a633a907285047864e08c31e6d54c23cced719b936645f41e3210ba4b2b7ee3b
+        TASK/phase-contract-sync: f040a6aaa7f5c9f34f4a12de9851c50398712d1134a93599a9e6c796d679af05
+        TASK/phase-contract-tests: 55cf1ee0df30a885a1a36c0787d0d48aa58a93893e2055500a51d460fab1bb22
+    environment: {}
+  reports:
+    junit-0.xml: bec2b52cc73dea661fe60803997e31d6ea8c15f456766a20b122264d59420b05
+  log: 14d0d1b0b837e2e212404d2e7d6b2b121a2c0205558f4abf94888707b7db81ef
+  specs_sha: 191dde75405a47e518ee8aeac4314825382b09b0
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T10-fitos-backend/8fb6359c26c13a655257d14ee81391b94786230f12f8d324c07f88c8fc8a29b8/7acbe575438a4c70
