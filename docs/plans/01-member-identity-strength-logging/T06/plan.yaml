@@ -218,7 +218,7 @@ review:
     decision: resolved
   - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
     decision: resolved
-state: implementing
+state: implemented
 dependencies:
   T05:
     repo: fitos-backend
@@ -256,4 +256,80 @@ phase_reviews:
     fingerprint: 8fefa77acedf3b614fb15b8710087dea48a66f7ee589138f35ee61b611d40fe3
     review: *id001
 markdown_sha256: faa05b2de2dbc76594abd6b47ab3e6926ca87082fb48c92536f275c6d03d1d04
-completed_phases: []
+completed_phases:
+- finish
+- last-time
+- contract
+plan_check:
+  tested: b5b8b2359755307fe2e5459f38f8f3c8eed49cf6
+  markdown_sha256: faa05b2de2dbc76594abd6b47ab3e6926ca87082fb48c92536f275c6d03d1d04
+  review:
+    examined:
+    - 'Reviewed plan.md artifact sha256 faa05b2de2dbc76594abd6b47ab3e6926ca87082fb48c92536f275c6d03d1d04:
+      finish, last-time and contract phases, decisions and verification parts'
+    - Git diff c2ec7a4e642dbbc3fda81e2f853c8294b73da1bf..b5b8b2359755307fe2e5459f38f8f3c8eed49cf6
+      in app/workouts/router.py, schemas.py, service.py, tests/test_ses.py and tests/test_ses_openapi.py
+    - Pinned local suite attempt 121bef4369bf4e6c and its junit-0.xml report
+    evidence:
+    - 'Finish phase: strict base_version schema, 404/409 prechecks, ordered validation,
+      conditional version update, pending-row cleanup, finished response and Decimal
+      summary are present; five phase-linked tests plus SES-010..SES-015 test names
+      are in the tested commit'
+    - 'Last-time phase: member-scoped latest non-deleted finished-session query, ordered
+      sets, 204 fallback and authenticated route are present; both phase-linked tests
+      and SES-016 test are in the tested commit'
+    - 'Contract phase: temporary absence assertions were removed and the new OpenAPI
+      test checks finish and last-time routes and statuses; both linked tests are
+      present'
+    - Suite attempt 121bef4369bf4e6c is complete and its JUnit report contains 128
+      test cases, zero failures and zero errors; the task worktree is clean
+    conclusion: The tested changes implement all three reviewed phases and their intended
+      automated checks. No unresolved findings.
+tested: b5b8b2359755307fe2e5459f38f8f3c8eed49cf6
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: 121bef4369bf4e6c
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: b5b8b2359755307fe2e5459f38f8f3c8eed49cf6
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: bea6e634fcb1bf71cc475505b32e6e68a198dde447d93764159ac8c574562c7d
+      points:
+        SES-010/task-part: 87bae0a0df1379935357fea01eed2284f9f9c5fb91b17424fd5ec097b77170ff
+        SES-011/task-part: 57c105b2af555ee3fa0f34722eed60ba86b7695a107bec53f27070855861787f
+        SES-012/task-part: 5d4b2d66ee5e4c9b5cb77646931790bfa02c7d44658b3e23d790af2c9f7ec0c9
+        SES-013/task-part: b4bdad595064138f03285d74863abdcebb34e25ebfb11be38ef90ae47e583cf7
+        SES-014/task-part: 3b01e3dfa42a1225e14b4361ab580577db4b5cb12e74486568b574f5d9831a18
+        SES-015/task-part: 2e25e0a1ca506907a5b26b6111b13321cf394055193675f745a5a31da54428cb
+        SES-016/task-part: ea4c0a69ddfba0ff9a090db8db49bdf44c363ee4a265529f57519e04404d5fd6
+        TASK/phase-finish: aafa85de5d1c83dc4b430740f9941839489089008d5ee06adcee75f9bc420678
+        TASK/phase-last-time: 8a828e5a589c3c316f951c90f4cc697233fc543167e24374b8d96e7ddd02dd43
+        TASK/phase-contract: 4d2184d11f44b33005437af4285e6e5e3f2a5c74d56565d9ecac893c49511018
+    environment: {}
+  reports:
+    junit-0.xml: af054cb6fac0e358399e9e0416ed20f2cc4db08490b27788ebeac2741be7ed91
+  log: 2cd17b530e7a398b2b9738b742f6f8fb612671103966e36b52289c9c592bb210
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T06-fitos-backend/d9224a77dc701b8b69706854f2d3734e773da2fddbae3dab79ca3a0089f87a83/121bef4369bf4e6c
