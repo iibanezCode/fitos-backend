@@ -1,10 +1,11 @@
+from uuid import UUID
 from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
 from app.security.csrf import csrf_dependency
 from app.workouts import service
-from app.workouts.schemas import DraftEnvelope, StartDraft, SaveDraft
+from app.workouts.schemas import DraftEnvelope, StartDraft, SaveDraft, FinishRequest, FinishEnvelope, LastTimeResponse
 
 router = APIRouter(prefix='/api', tags=['workouts'], dependencies=[Depends(csrf_dependency)])
 
@@ -33,3 +34,18 @@ def save(data: SaveDraft, member=Depends(current_member), db: Session = Depends(
 def discard(member=Depends(current_member), db: Session = Depends(get_db)):
     service.discard(db, member)
     return Response(status_code=204)
+
+
+@router.post('/sessions/draft/finish', response_model=FinishEnvelope, status_code=201,
+             responses={404: {'description': 'Draft not found'},
+                        409: {'description': 'Version conflict'},
+                        422: {'description': 'Invalid completed set'}})
+def finish(data: FinishRequest, member=Depends(current_member), db: Session = Depends(get_db)):
+    return service.finish(db, member, data)
+
+
+@router.get('/exercises/{exercise_id}/last-time', response_model=LastTimeResponse,
+            responses={204: {'description': 'No finished session'}})
+def last_time(exercise_id: UUID, member=Depends(current_member), db: Session = Depends(get_db)):
+    result = service.last_time(db, member, exercise_id)
+    return result if result is not None else Response(status_code=204)

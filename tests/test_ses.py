@@ -244,3 +244,213 @@ def test_another_member_cannot_save_onto_my_draft(member_client, client_factory,
     result = save(other, data)
     assert result.status_code == 200 and result.json()['draft']['version'] == 2
     assert read(member_client) == mine
+
+FINISH = PATH + '/finish'
+
+
+def finish_request(client, version):
+    return client.post(FINISH, json={'base_version': version}, headers=headers(client))
+
+
+def completed_draft(client, weight=10, reps=8):
+    draft = start(client)
+    data = payload(draft)
+    data['exercises'][0]['sets'][0] = {'weight_kg': weight, 'reps': reps, 'completed': True}
+    result = save(client, data)
+    assert result.status_code == 200, result.text
+    return result.json()['draft']
+
+
+def test_finishing_returns_the_summary(member_client, fake_clock):
+    from datetime import timedelta
+    draft = completed_draft(member_client, 12.5, 8)
+    fake_clock.advance(timedelta(seconds=91))
+    result = finish_request(member_client, draft['version'])
+    assert result.status_code == 201, result.text
+    answer = result.json()
+    assert answer['session']['id'] == draft['id']
+    assert answer['summary'] == {'duration_s': 91, 'sets': 1, 'volume_kg': 100.0}
+    assert datetime.fromisoformat(answer['session']['finished_at']).tzinfo is not None
+    assert member_client.get(PATH).status_code == 204
+
+
+def test_a_session_without_completed_sets_is_blocked(member_client):
+    draft = start(member_client)
+    result = finish_request(member_client, draft['version'])
+    assert result.status_code == 422 and result.json() == {'error': {'code': 'no_completed_set'}}
+    assert read(member_client) == draft
+    emptied = save(member_client, {'base_version': 1, 'exercises': []}).json()['draft']
+    result = finish_request(member_client, emptied['version'])
+    assert result.status_code == 422 and result.json() == {'error': {'code': 'no_completed_set'}}
+    assert read(member_client) == emptied
+
+
+def test_a_completed_set_with_zero_reps_blocks_completion(member_client):
+    draft = start(member_client)
+    for reps in (0, None):
+        data = payload(draft)
+        data['exercises'][1]['sets'][0] = {'weight_kg': 10, 'reps': reps, 'completed': True}
+        draft = save(member_client, data).json()['draft']
+        result = finish_request(member_client, draft['version'])
+        assert result.status_code == 422
+        assert result.json() == {'error': {'code': 'invalid_set', 'exercise_index': 1,
+                                             'set_index': 0, 'reason': 'reps'}}
+        assert read(member_client) == draft
+
+
+def test_a_zero_load_set_completes_and_adds_zero_volume(member_client):
+    draft = start(member_client)
+    data = payload(draft)
+    data['exercises'][0]['sets'][0] = {'weight_kg': 0, 'reps': 10, 'completed': True}
+    data['exercises'][1]['sets'][0] = {'weight_kg': 2.5, 'reps': 4, 'completed': True}
+    draft = save(member_client, data).json()['draft']
+    result = finish_request(member_client, draft['version'])
+    assert result.status_code == 201
+    assert result.json()['summary'] == {'duration_s': 0, 'sets': 2, 'volume_kg': 10.0}
+
+
+def test_pending_sets_never_reach_history_or_progreso(member_client, engine):
+    draft = completed_draft(member_client)
+    result = finish_request(member_client, draft['version'])
+    assert result.status_code == 201
+    session = result.json()['session']
+    assert len(session['exercises']) == 1 and len(session['exercises'][0]['sets']) == 1
+    assert result.json()['summary']['sets'] == 1
+    with Session(engine) as db:
+        assert db.query(WorkoutSessionExercise).count() == 1
+        assert db.query(WorkoutSessionSet).count() == 1
+        assert db.query(WorkoutSessionSet).first().completed is True
+
+
+def test_finishing_a_stale_draft_conflicts(member_client, client_factory):
+    draft = start(member_client)
+    second = client_factory()
+    assert login(second).status_code == 200
+    saved = save(second, payload(draft)).json()['draft']
+    result = finish_request(member_client, draft['version'])
+    assert result.status_code == 409
+    assert result.json() == {'error': {'code': 'version_conflict', 'draft': saved}}
+    assert read(member_client) == saved
+
+
+def test_ltima_vez_uses_the_latest_finished_session(member_client, fake_clock):
+    from datetime import timedelta
+    assert member_client.get(f'/api/exercises/{uuid4()}/last-time').status_code == 204
+    first = completed_draft(member_client, 5, 5)
+    exercise_id = first['exercises'][0]['exercise_id']
+    assert finish_request(member_client, first['version']).status_code == 201
+    fake_clock.advance(timedelta(seconds=10))
+    second = completed_draft(member_client, 7, 3)
+    response = finish_request(member_client, second['version'])
+    latest = member_client.get(f'/api/exercises/{exercise_id}/last-time')
+    assert latest.status_code == 200
+    assert latest.json() == {'sets': [{'weight_kg': 7.0, 'reps': 3}],
+                             'performed_at': response.json()['session']['finished_at']}
+
+
+def test_finish_validates_in_order_and_changes_nothing_on_failure(member_client):
+    draft = start(member_client)
+    data = payload(draft)
+    data['exercises'][0]['sets'][0] = {'weight_kg': None, 'reps': 1, 'completed': True}
+    data['exercises'][1]['sets'][0] = {'weight_kg': 2, 'reps': 0, 'completed': True}
+    saved = save(member_client, data).json()['draft']
+    result = finish_request(member_client, saved['version'])
+    assert result.json() == {'error': {'code': 'invalid_set', 'exercise_index': 0,
+                                         'set_index': 0, 'reason': 'load'}}
+    assert read(member_client) == saved
+    data = payload(saved)
+    data['exercises'][0]['sets'][0]['reps'] = 0
+    saved = save(member_client, data).json()['draft']
+    result = finish_request(member_client, saved['version'])
+    assert result.json()['error']['reason'] == 'reps'
+    assert read(member_client) == saved
+
+
+def test_finish_drops_pending_sets_and_empty_exercises_in_order(member_client, engine):
+    draft = start(member_client)
+    data = payload(draft)
+    data['exercises'][1]['sets'][1] = {'weight_kg': 4, 'reps': 6, 'completed': True}
+    data['exercises'][2]['sets'][2] = {'weight_kg': 3, 'reps': 7, 'completed': True}
+    saved = save(member_client, data).json()['draft']
+    result = finish_request(member_client, saved['version'])
+    assert result.status_code == 201
+    with Session(engine) as db:
+        exercises = list(db.scalars(select(WorkoutSessionExercise).order_by(WorkoutSessionExercise.position)))
+        assert [e.position for e in exercises] == [0, 1]
+        for row in exercises:
+            sets = list(db.scalars(select(WorkoutSessionSet).where(WorkoutSessionSet.session_exercise_id == row.id)))
+            assert len(sets) == 1 and sets[0].position == 0 and sets[0].target_reps is not None
+
+
+def test_finish_loses_a_race_with_a_save_or_a_discard(member_client, engine):
+    from sqlalchemy import update as sql_update
+    draft = completed_draft(member_client)
+    original_update = service.update
+
+    def concurrent_save(model):
+        with Session(engine) as other:
+            other.execute(sql_update(WorkoutSession).where(WorkoutSession.id == UUID(draft['id']))
+                          .values(version=WorkoutSession.version + 1))
+            other.commit()
+        return original_update(model)
+
+    with patch.object(service, 'update', side_effect=concurrent_save):
+        result = finish_request(member_client, draft['version'])
+    assert result.status_code == 409
+    assert result.json()['error']['draft']['version'] == draft['version'] + 1
+    assert read(member_client)['version'] == draft['version'] + 1
+    with Session(engine) as db:
+        assert db.get(WorkoutSession, UUID(draft['id'])).finished_at is None
+
+    def concurrent_discard(model):
+        with Session(engine) as other:
+            row = other.get(WorkoutSession, UUID(draft['id']))
+            service.delete_children(other, row)
+            other.delete(row)
+            other.commit()
+        return original_update(model)
+
+    with patch.object(service, 'update', side_effect=concurrent_discard):
+        result = finish_request(member_client, draft['version'] + 1)
+    assert result.status_code == 404
+    assert member_client.get(PATH).status_code == 204
+
+
+def test_finish_needs_a_session_the_csrf_header_and_a_draft(client, outbox, seeded):
+    assert client.post(FINISH, json={'base_version': 1}).status_code == 401
+    from tests.test_acc_profile import signed_in
+    signed_in(client, outbox)
+    assert client.post(FINISH, json={'base_version': 1}).status_code == 403
+    assert finish_request(client, 1).status_code == 404
+    draft = start(client)
+    assert client.post(FINISH, json={'base_version': 0}, headers=headers(client)).status_code == 422
+    assert read(client) == draft
+
+
+def test_finish_does_not_touch_another_member_s_draft(member_client, client_factory, outbox):
+    mine = completed_draft(member_client)
+    other = other_member(client_factory, outbox)
+    assert finish_request(other, mine['version']).status_code == 404
+    assert read(member_client) == mine
+
+
+def test_last_time_ignores_deleted_drafts_other_members_and_other_exercises(member_client, client_factory, outbox, engine):
+    draft = completed_draft(member_client)
+    exercise_id = draft['exercises'][0]['exercise_id']
+    assert member_client.get(f'/api/exercises/{exercise_id}/last-time').status_code == 204
+    other = other_member(client_factory, outbox)
+    their_draft = completed_draft(other)
+    assert finish_request(other, their_draft['version']).status_code == 201
+    assert member_client.get(f'/api/exercises/{exercise_id}/last-time').status_code == 204
+    assert finish_request(member_client, draft['version']).status_code == 201
+    with Session(engine) as db:
+        row = db.get(WorkoutSession, UUID(draft['id']))
+        from app import clock
+        row.deleted_at = clock.now()
+        db.commit()
+    assert member_client.get(f'/api/exercises/{exercise_id}/last-time').status_code == 204
+    assert member_client.get(f'/api/exercises/{uuid4()}/last-time').status_code == 204
+
+
+def test_last_time_needs_a_session(client):
+    assert client.get(f'/api/exercises/{uuid4()}/last-time').status_code == 401
