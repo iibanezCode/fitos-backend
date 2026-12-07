@@ -29,3 +29,10 @@ def test_aut_006_resend_is_limited_by_cooldown(client, outbox):
 def test_resend_for_unknown_email_answers_202(client, outbox):
     assert client.post('/api/auth/verify/resend', json={'email':'unknown@example.com'}).status_code == 202
     assert not outbox.messages
+
+def test_new_verification_token_invalidates_previous_token(client, outbox):
+    old = register(client, outbox)
+    assert client.post('/api/auth/verify/resend', json={'email':'a@example.com'}).status_code == 202
+    new = outbox.messages[-1][2]
+    assert client.post('/api/auth/verify', json={'token':old}).status_code == 410
+    assert client.post('/api/auth/verify', json={'token':new}).status_code == 200

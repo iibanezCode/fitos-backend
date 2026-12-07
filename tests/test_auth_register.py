@@ -39,3 +39,15 @@ def test_register_requires_an_allowed_origin(client, outbox, engine):
     r = client.post('/api/auth/register', headers={'Origin':'https://evil.example'}, json={'email':'a','password':'long password'})
     assert r.status_code == 403 and r.json()['error']['code'] == 'csrf_failed'
     with Session(engine) as db: assert db.query(Member).count() == 0
+
+def test_concurrent_duplicate_registration_returns_same_response(client, outbox, monkeypatch):
+    from sqlalchemy.exc import IntegrityError
+    from sqlalchemy.orm import Session as DBSession
+    original_flush = DBSession.flush
+    def fail_flush(self, *args, **kwargs):
+        if self.new:
+            raise IntegrityError('insert', {}, Exception('duplicate'))
+        return original_flush(self, *args, **kwargs)
+    monkeypatch.setattr(DBSession, 'flush', fail_flush)
+    r = client.post('/api/auth/register', json={'email':'race@example.com', 'password':'long password'})
+    assert r.status_code == 202 and r.json() == {'status':'check_email'} and not outbox.messages

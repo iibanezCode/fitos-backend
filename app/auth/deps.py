@@ -24,7 +24,7 @@ def set_session_cookie(response, token, max_age):
 def current_member(request: Request, response: Response, db: DBSession = Depends(get_db)):
     token = request.cookies.get('fitos_session')
     row = find_session(db, token)
-    if not row: raise ApiError(401, 'unauthorized')
+    if not row: raise ApiError(401, 'unauthenticated')
     now = clock.now()
     if row.token_hash == hash_token(token) and clock.aware(row.rotated_at) + timedelta(minutes=15) <= now:
         new = new_token(); row.previous_token_hash = row.token_hash; row.token_hash = hash_token(new); row.rotated_at = now

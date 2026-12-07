@@ -1,6 +1,7 @@
 from fastapi import BackgroundTasks, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from app import clock
 from app.auth.router import router
 from app.auth.schemas import Credentials, EmailRequest, TokenRequest, Status
@@ -17,7 +18,12 @@ def register(data: Credentials, background: BackgroundTasks, db: Session = Depen
     email = data.email.strip().lower()
     if not db.scalar(select(Member).where(Member.email == email)):
         member = Member(email=email, password_hash=password_hash, created_at=clock.now())
-        db.add(member); db.flush()
+        db.add(member)
+        try:
+            db.flush()
+        except IntegrityError:
+            db.rollback()
+            return {'status': 'check_email'}
         token = tokens.issue(db, member.id, 'verify'); db.commit()
         background.add_task(mailer.send, email, 'verify', token)
     return {'status': 'check_email'}

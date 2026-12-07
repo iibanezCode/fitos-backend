@@ -16,4 +16,4 @@ def install_handlers(app):
         return JSONResponse(status_code=422, content={'error': {'code': 'invalid_request'}})
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException):
-        return JSONResponse(status_code=exc.status_code, content={'error': {'code': 'not_found' if exc.status_code == 404 else 'method_not_allowed' if exc.status_code == 405 else 'unauthorized'}})
+        return JSONResponse(status_code=exc.status_code, content={'error': {'code': 'not_found' if exc.status_code == 404 else 'method_not_allowed' if exc.status_code == 405 else 'unauthenticated' if exc.status_code == 401 else f'http_{exc.status_code}'}})

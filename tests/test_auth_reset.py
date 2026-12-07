@@ -39,3 +39,27 @@ def test_reset_with_short_password_is_422_and_keeps_the_token(client, outbox):
     setup_member(client, outbox); forgot(client); token = outbox.messages[-1][2]
     assert client.post('/api/auth/password/reset', json={'token':token,'password':'short'}).status_code == 422
     assert client.post('/api/auth/password/reset', json={'token':token,'password':'new long password'}).status_code == 200
+
+def test_expired_reset_token_is_rejected(client, outbox, fake_clock):
+    from datetime import timedelta
+    setup_member(client, outbox); forgot(client); token = outbox.messages[-1][2]
+    fake_clock.advance(timedelta(hours=1))
+    r = client.post('/api/auth/password/reset', json={'token':token, 'password':'new long password'})
+    assert r.status_code == 410 and r.json()['error']['code'] == 'token_expired_or_used'
+
+def test_new_reset_token_invalidates_previous_token(client, outbox):
+    setup_member(client, outbox); forgot(client); old = outbox.messages[-1][2]
+    forgot(client); new = outbox.messages[-1][2]
+    assert client.post('/api/auth/password/reset', json={'token':old, 'password':'new long password'}).status_code == 410
+    assert client.post('/api/auth/password/reset', json={'token':new, 'password':'new long password'}).status_code == 200
+
+def test_login_and_reset_with_revoked_session_need_no_csrf_header(client, outbox):
+    setup_member(client, outbox)
+    assert client.post('/api/auth/login', json={'email':'a@example.com', 'password':'long password'}).status_code == 200
+    session = client.cookies['fitos_session']; csrf = client.cookies['fitos_csrf']
+    assert client.post('/api/auth/logout', headers={'X-CSRF-Token':csrf}).status_code == 204
+    client.cookies.set('fitos_session', session, domain='testserver.local', path='/')
+    assert client.post('/api/auth/login', json={'email':'a@example.com', 'password':'wrong'}).status_code == 401
+    assert client.post('/api/auth/password/forgot', json={'email':'a@example.com'}).status_code == 202
+    token = outbox.messages[-1][2]
+    assert client.post('/api/auth/password/reset', json={'token':token, 'password':'new long password'}).status_code == 200
