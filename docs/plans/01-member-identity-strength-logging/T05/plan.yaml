@@ -255,7 +255,7 @@ review:
     decision: resolved
   - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
     decision: resolved
-state: implementing
+state: implemented
 dependencies:
   T04:
     repo: fitos-backend
@@ -337,4 +337,109 @@ phase_reviews:
     fingerprint: 4c444ac169b4b483bec877a9aba586fd611efdb55fb9f54b4e816429fe564060
     review: *id001
 markdown_sha256: 44d0ae2b06a700754c430553938d267e94e0ca88b40d837f6462901a59ed5e87
-completed_phases: []
+completed_phases:
+- schema
+- drafts
+- save
+- contract
+plan_check:
+  tested: 7b6283ef35e45d15101786709833cb2e083a3e79
+  markdown_sha256: 44d0ae2b06a700754c430553938d267e94e0ca88b40d837f6462901a59ed5e87
+  review:
+    examined:
+    - Reviewed plan.md artifact, sha256 44d0ae2b06a700754c430553938d267e94e0ca88b40d837f6462901a59ed5e87,
+      including schema, drafts, save and contract phases and their named tests
+    - 'Pinned tested commit 7b6283ef35e45d15101786709833cb2e083a3e79 against integration
+      base fd0c266defe6a3828dc99e6fdd50a65b31e76569: models, migration, workouts schemas/router/service,
+      main router inclusion, contract and lock, migration and SES/OpenAPI tests'
+    - 'DSDD default suite attempt d3445898ea944493: persisted suite.log and junit-0.xml;
+      request inputs bind the suite, candidate and six SES task parts plus four phase
+      points'
+    - Clean task checkout and git diff --check for the tested implementation
+    evidence:
+    - 'Schema: version defaults to 1, nullable draft_of has its unique index, target_reps
+      is nullable in both models and migration. Upgrade from 0003 preserves all prior
+      row fields, null owners and original targets. The three named migration tests
+      pass; downgrade preserves rows and backfills null targets from reps or 1, then
+      re-upgrade restores version/default owner state.'
+    - 'Drafts: authenticated and CSRF-protected GET/POST/DELETE routes use member-scoped
+      draft lookup, routine ownership check and existing snapshot helper. Start catches
+      the unique-index IntegrityError after rollback and returns error.draft; simulated
+      preflight miss proves the loser creates no extra parent/children. Tests cover
+      SES-001, SES-002, SES-006, empty reads, missing/foreign routines, per-member
+      isolation and auth/CSRF. All named phase tests pass.'
+    - 'Save: one conditional UPDATE binds id, draft_of and base_version and increments
+      version before child replacement in the same transaction. A zero rowcount rolls
+      back and rereads the saved draft; successful writes refresh ORM state. Targets
+      are preserved by exercise occurrence and set position; new targets are null.
+      Tests prove unchanged started_at/routine identity, numeric kg rounding, ordered
+      replacement, empty exercises, invalid-body rejection without mutation, version
+      increment, stale and future-version conflicts, same-member second-device resume,
+      and cross-member isolation. All five named phase tests and SES-004/005/007 pass.'
+    - 'Contract: the vendored session-api and contracts.lock use the pinned revision
+      and expected hash. The OpenAPI test passes for all four draft methods, 204/201/404/409
+      responses and absence of finish/last-time. Existing catalog/routine OpenAPI
+      tests also pass, with a distinct DraftExerciseResponse name preserving the catalog
+      schema name.'
+    - The persisted JUnit report contains 113 tests, zero failures, zero errors and
+      zero skips. The suite log confirms all prior auth, account, health, security,
+      mailer, routine and migration tests pass together with the new tests. The earlier
+      attempt lacked pytest in uv's isolated environment; retrying with the repository
+      requirements completed the suite on the same tested commit. No product code
+      changed after testing.
+    conclusion: 'All four phases and their intended automated tests are implemented
+      at the pinned tested commit, and the six SES contributions are covered by passing
+      linked tests. No missing work or newly discovered constraint was found. Limits
+      remain those of the reviewed plan: migrations execute on SQLite only; competing-client
+      tests are sequential with conditional SQL providing the atomic save mechanism;
+      OpenAPI verification checks methods/statuses rather than complete Markdown schema
+      equivalence; PUT carries no draft identity and target matching for repeated
+      reordered exercises is approximate. No files were edited during assessment.'
+tested: 7b6283ef35e45d15101786709833cb2e083a3e79
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: d3445898ea944493
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 7b6283ef35e45d15101786709833cb2e083a3e79
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: bea6e634fcb1bf71cc475505b32e6e68a198dde447d93764159ac8c574562c7d
+      points:
+        SES-001/task-part: 3088ae459560903707ecdb376ebad140b3ca80b9579b53f88702a51297e48a1c
+        SES-002/task-part: 4e5c7c76c003229f8984353a0e9a56edd83a004bec6b9cf0e832a7d1e9556b14
+        SES-004/task-part: f4561b0137a003ed9dea5d17072f3187b2c9897b8f801f358dd08844a363b0c4
+        SES-005/task-part: 2db7a6850a0128cc5b0f4a015c2ae64bc1dc0177a8ea8ced800a1df38cfc60b7
+        SES-006/task-part: e715d1927197fe5b3d47904b00c4c9bf6e96e33ceea2fc86a2e2623f7eb66391
+        SES-007/task-part: 48ba5430b057fead1b268ba3673d1e70f553ee222c4e4feefb4c4096ba3b97cf
+        TASK/phase-schema: 0c6d511f97ab3bc45d953b56303149a276b47f0ffdefea694d23eb1528b77353
+        TASK/phase-drafts: 867e6daf2e777307dc8fb5c21b934daa3d67f5417036c20b90b1aa9e3e1ac14a
+        TASK/phase-save: 44576e7a0b2d5450445dc5fbeef7c200a3e8c4692655be6e763eb8e6d9bbea51
+        TASK/phase-contract: 8148a9628d6dda4571380f7dbf978203585a9dfb3883533233766cc61824b3f3
+    environment: {}
+  reports:
+    junit-0.xml: 8fc4b3bb5b4155b5a654cb6602d54142e640826c0f149b1094644fcf27477d96
+  log: 6a6fa453d1867ff7f48370e857db2721fb27c7703fbe9d6c2713931c363628db
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T05-fitos-backend/c491f817073529a6d4abb2069cfc33a041a1eb975b67cd081f5d4ac47af7ad0e/d3445898ea944493
