@@ -1,0 +1,461 @@
+phases:
+- id: contract-sync
+  goal: Bring the local auth-api copy and its lock entry to revision 2342f8e
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - contracts/auth-api.md
+  - contracts.lock
+  - requirements-dev.txt
+  - Dockerfile
+  - tests/test_auth_contract.py
+  tests:
+  - tests/test_auth_contract.py::test_contract_copies_match_the_lock
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_contract_copies_match_the_lock
+- id: contract-tests
+  goal: Test the behaviour clarified by auth-api 2342f8e that no T02 test covers
+  review_depends_on:
+  - contract-sync
+  changes_data: false
+  paths:
+  - tests/test_auth_contract.py
+  tests:
+  - tests/test_auth_contract.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_every_post_route_requires_an_allowed_origin
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_post_without_origin_accepts_an_allowed_referer
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_post_without_origin_rejects_a_foreign_referer
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_post_without_origin_or_referer_is_csrf_failed
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_foreign_origin_wins_over_an_allowed_referer
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_logout_with_session_rejects_a_mismatched_csrf_header
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_logout_with_session_and_without_csrf_cookie_is_csrf_failed
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_reset_email_links_to_the_reset_password_page
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_malformed_bodies_are_invalid_request_on_every_post_route
+verification_parts:
+- case: AUT-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_001_new_email_gets_check_email_and_one_mail
+- case: AUT-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_002_existing_email_gets_identical_response
+- case: AUT-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_003_short_password_is_rejected
+- case: AUT-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_004_valid_link_verifies_the_account
+- case: AUT-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_005_expired_or_used_link_is_410
+- case: AUT-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_006_resend_is_limited_by_cooldown
+- case: AUT-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_007_verified_member_signs_in_with_httponly_samesite_lax_cookie
+- case: AUT-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_008_wrong_credentials_are_generic
+- case: AUT-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_009_unverified_account_gets_403_and_no_session
+- case: AUT-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_010_sixth_attempt_in_a_minute_is_limited
+- case: AUT-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_011_sign_out_ends_the_session
+- case: AUT-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_012_authenticated_route_needs_a_session
+- case: AUT-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_013_forgot_password_answers_the_same
+- case: AUT-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_014_reset_sets_password_and_revokes_every_session
+- case: AUT-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_015_used_reset_link_is_rejected
+schema: 1
+repo: fitos-backend
+task: T09
+proposal: 01-member-identity-strength-logging
+revision: eaa917881fb6ec21701321efd6497b105f36bff4
+base: 06f85be51061407625f76358ea3c1a46de79d8b2
+agreement: 17bc9bd5852072f2ca1abb58339d0d29b6d613a6bc752047507599d6c214a3b4
+task_definition:
+  id: T09
+  repo: fitos-backend
+  title: Accredit identity against the clarified auth contract
+  cases:
+  - AUT-001
+  - AUT-002
+  - AUT-003
+  - AUT-004
+  - AUT-005
+  - AUT-006
+  - AUT-007
+  - AUT-008
+  - AUT-009
+  - AUT-010
+  - AUT-011
+  - AUT-012
+  - AUT-013
+  - AUT-014
+  - AUT-015
+  depends_on:
+  - T02
+  addresses:
+  - T02
+review:
+  reason: Clarify the auth contract and include web password recovery; accredit the
+    existing producer
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: shared contract changed
+    source: derived
+  - task: T02
+    repo: fitos-web
+    reason: shared contract changed; task definition changed
+    source: derived
+  - task: T03
+    repo: fitos-backend
+    reason: depends on affected task T02
+    source: derived
+  - task: T03
+    repo: fitos-web
+    reason: depends on affected task T02
+    source: derived
+  - task: T04
+    repo: fitos-backend
+    reason: depends on affected task T03
+    source: derived
+  - task: T04
+    repo: fitos-web
+    reason: depends on affected task T03
+    source: derived
+  - task: T05
+    repo: fitos-backend
+    reason: depends on affected task T04
+    source: derived
+  - task: T05
+    repo: fitos-web
+    reason: depends on affected task T04
+    source: derived
+  - task: T06
+    repo: fitos-backend
+    reason: depends on affected task T05
+    source: derived
+  - task: T06
+    repo: fitos-web
+    reason: depends on affected task T05
+    source: derived
+  - task: T07
+    repo: fitos-backend
+    reason: depends on affected task T06
+    source: derived
+  - task: T07
+    repo: fitos-web
+    reason: depends on affected task T06
+    source: derived
+  - task: T08
+    repo: fitos-backend
+    reason: depends on affected task T07
+    source: derived
+  - task: T08
+    repo: fitos-web
+    reason: depends on affected task T07
+    source: derived
+  - task: T09
+    repo: fitos-backend
+    reason: depends on affected task T02; shared contract changed; task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T01-F652a448627354745875eb3c7a14ab618
+    decision: resolved
+  - finding: fitos-web-T01-F750fcf514f6241399dd84ec96f082aed
+    decision: resolved
+  - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
+    decision: resolved
+state: implemented
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: 42e6ba8aca5bf08ae274212aa814a04d45543553
+    tested: 76f568f7ed0e172a4b76e56ab1d9ec2376e93f06
+independent_review: &id001
+  examined:
+  - 'plan.yaml and plan.md (hashes in request): phases contract-sync and contract-tests,
+    decisions, impact, verification parts'
+  - 'fitos-backend@06f85be: app/security/csrf.py, app/mail.py, app/errors.py, app/config.py,
+    app/auth/*.py, app/main.py, Dockerfile, dsdd.yaml, .github/workflows/ci.yml, tests/conftest.py,
+    tests/test_auth_*.py, tests/test_security.py, tests/test_acc_security.py, contracts.lock,
+    requirements*.txt, .dockerignore'
+  - fitos-docs@2342f8e contracts/auth-api.md and profile-api.md versus fitos-backend
+    contracts/ at 06f85be and fitos-docs@b8d757e
+  - T02 dependency pin (42e6ba8 / 76f568f) as cited by the request
+  evidence:
+  - 'sha256 of fitos-docs@2342f8e auth-api.md is de8abaf5...fe63, matching the request;
+    backend copy is b24a9c3e... (old revision b8d757e, identical to the lock entry);
+    profile-api.md sha b112f58e... is identical in docs@2342f8e and backend and the
+    lock. diff old/new shows exactly: intro sentences on Origin/Referer and logout
+    CSRF, logout row (request cell and 403 csrf_failed), and the closing sentence
+    on email links and invalid_request; no other row changed.'
+  - 'csrf.py: Origin, falling back to the Referer scheme://netloc, must be in settings.allowed_origins
+    else 403 csrf_failed; logout with find_session requires fitos_csrf cookie and
+    X-CSRF-Token equal (compare_digest, empty rejected). mail.py builds {public_url}/verify-email?token=
+    and /reset-password?token=. errors.py maps RequestValidationError to 422 invalid_request.
+    All as the plan states; csrf()/csrf_dependency() duplication exists as stated.'
+  - 'Dockerfile: test-deps copies only requirements-dev.txt and tests on top of base,
+    so contracts/ and contracts.lock are absent there; ci.yml builds --target test-deps
+    and runs python -m pytest in it; .dockerignore does not exclude contracts. dsdd.yaml
+    default suite is python -m pytest, no install step, complete [0,1]; plan treats
+    pyyaml install as a precondition with a verification step. requirements-dev.txt
+    currently lacks pyyaml and no code imports yaml, so the in-function import design
+    is coherent.'
+  - 'Seven POST routes under /api/auth (register, verify, verify/resend, login, logout,
+    password/forgot, password/reset) exist in registration.py, sessions.py, password_reset.py;
+    router-level post_csrf dependency runs before body validation, so a foreign Origin
+    with {} gives 403 and would give 422 if csrf were removed. Existing coverage claims
+    hold: AUT-001 asserts /verify-email?token=; test_logout_with_session_requires_the_csrf_header
+    covers a missing header; test_http_and_validation_errors_use_the_error_envelope
+    (tests/test_security.py) covers invalid_request for register only with {}; only
+    a foreign Origin is tested (test_register_requires_an_allowed_origin, test_security_mutations_require_csrf).'
+  - 'Test feasibility: client fixture sets Origin via TestClient headers (client.headers.pop
+    works, cookies deletable); outbox records (recipient, purpose, token) only; engine
+    fixture and Member model exist; AUT-001 shows the SmtpMailer + aiosmtpd Controller
+    pattern and aiosmtpd is in requirements-dev. Login sets fitos_csrf cookie, so
+    mismatched-header and no-cookie logout tests can reach 403 for the stated reason;
+    Referer fallback tests (allowed 202, foreign 403, none 403, foreign Origin wins)
+    map directly to the csrf.py branches. Nine behaviour tests plus the lock test
+    equal the ten stated and the nine contract-tests test_links.'
+  - 'verification_parts: all 15 names exist in tests/test_auth_register.py (001-003),
+    test_auth_verify.py (004-006), test_auth_session.py (007-012), test_auth_reset.py
+    (013-015) with matching classname tests.test_auth_*; no tests/__init__.py, but
+    junit classnames derive from nodeids and existing tests already use tests.* names.'
+  - 'Data: no model, migration or persisted-data change in any phase; app/ not listed
+    in paths; changes_data false is correct in both phases. Limit: I read code and
+    did not execute the new tests or the Docker build, so the FastAPI error-ordering
+    and non-JSON body behaviour were verified by reading, not by running.'
+  conclusion: 'The plan covers the reviewed scope: paths suffice for both the DSDD
+    worktree (pyyaml precondition declared with verification) and the test-deps image
+    (Dockerfile COPY of contracts and contracts.lock), claims about the code and the
+    contract diff are accurate, case links are valid, and no persisted data changes.
+    No findings or questions.'
+phase_reviews:
+  contract-sync:
+    fingerprint: 97993a479ad562f71ae318d708a022606d3cc9f1e13c0e9e07749045e068169a
+    review: *id001
+  contract-tests:
+    fingerprint: 998b0b3de5778f2eaec28c447a7bcbb0f9babb505e0a4c77bf412dfd32a9ef98
+    review: *id001
+markdown_sha256: acfdaaefd7d9e88deb127bb538098f7af102e28541c1dfacb67f446d9e0a9fbf
+completed_phases:
+- contract-sync
+- contract-tests
+plan_check:
+  tested: c03ce04b50ac773bd971f6c80071ec235bd90bc8
+  markdown_sha256: acfdaaefd7d9e88deb127bb538098f7af102e28541c1dfacb67f446d9e0a9fbf
+  review:
+    examined:
+    - Reviewed plan.md for phases contract-sync and contract-tests, decisions, impact
+      and verification parts
+    - 'Tested commit c03ce04 (base 06f85be): commit contents and diff for Dockerfile,
+      contracts/auth-api.md, contracts.lock, requirements-dev.txt and tests/test_auth_contract.py'
+    - JUnit report junit-0.xml of local suite attempt 88b6fbf228fa4342 and its suite.log
+    - fitos-docs@2342f8e contracts/auth-api.md for the frozen revision hash
+    - Prior suite attempt bbb12cd97092413b, which failed before running tests because
+      uv resolved python to an environment without pytest
+    evidence:
+    - 'Phase contract-sync: in c03ce04, contracts/auth-api.md hashes to de8abaf5b32e19334a658fd142f4b8cb682edc80565bfa3072e669fe9a69fe63,
+      matching the reviewed auth-api revision 2342f8e; contracts.lock names revision
+      2342f8e5936b95457c3761ca0287576aa6324d31 with that sha256 and keeps the unchanged
+      profile-api entry; requirements-dev.txt adds pyyaml>=6,<7; the Dockerfile adds
+      COPY contracts ./contracts and COPY contracts.lock . only to the test-deps stage,
+      leaving base and runtime unchanged.'
+    - 'Phase contract-sync test: test_contract_copies_match_the_lock imports yaml
+      inside the function, parses the entries key of contracts.lock and compares each
+      entry sha256 with the matching file under contracts/, covering auth-api.md and
+      profile-api.md; it appears in the JUnit report with classname tests.test_auth_contract
+      and name test_contract_copies_match_the_lock.'
+    - 'Phase contract-tests: the nine behaviour tests in tests/test_auth_contract.py
+      appear in the JUnit report with the exact classname and names declared as phase
+      test_links. The file enumerates POST /api/auth routes from app.routes (handling
+      the nested included-routers shape of the installed FastAPI) and asserts a foreign
+      Origin returns 403 csrf_failed on all seven; covers allowed, foreign and absent
+      Referer with client.headers.pop(''Origin'') and an engine assertion that no
+      member is created; asserts a foreign Origin wins over an allowed Referer; asserts
+      logout with a session rejects a mismatched X-CSRF-Token and a missing fitos_csrf
+      cookie while the session survives; asserts the reset email body contains settings.public_url
+      followed by /reset-password?token= using an aiosmtpd controller and the SmtpMailer
+      override only for the forgot request; and asserts 422 invalid_request for both
+      {} and a non-JSON body on register, verify, verify/resend, login, password/forgot
+      and password/reset, excluding logout as planned.'
+    - 'Scope: c03ce04 changes only the five declared files in both phases'' paths;
+      app/ and alembic/ are untouched, and docs/plans changes come from the earlier
+      plan commits on the branch, not the implementation commit.'
+    - 'Local verification: the accepted suite attempt 88b6fbf228fa4342 ran python
+      -m pytest --junitxml=artifacts/backend-tests.xml in the task checkout against
+      tested commit c03ce044 and reports 76 tests, 0 failures, 0 errors, 0 skipped,
+      with suite.log ending in ''76 passed''. The earlier attempt bbb12cd97092413b
+      exited 1 before producing a report only because uv-run resolved python to an
+      interpreter without pytest; the retry under the project virtual environment
+      with requirements-dev.txt installed (including pyyaml) passed.'
+    - 'Data: neither phase declares changes_data, and the diff contains no model,
+      migration or schema change.'
+    conclusion: 'Both reviewed phases are implemented as planned: the contract copy
+      and lock match revision 2342f8e, the dev dependency and test-deps image support
+      the lock test, and all nine clarified-behaviour tests exist with the declared
+      links. The full default suite passes at the tested commit (76 passed, 0 failures),
+      so no missing or incomplete phase work was found and there are no findings to
+      report.'
+tested: c03ce04b50ac773bd971f6c80071ec235bd90bc8
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: 88b6fbf228fa4342
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: c03ce04b50ac773bd971f6c80071ec235bd90bc8
+    contracts:
+      contracts:
+        auth-api:
+          path: auth-api.md
+          revision: 2342f8e5936b95457c3761ca0287576aa6324d31
+          sha256: de8abaf5b32e19334a658fd142f4b8cb682edc80565bfa3072e669fe9a69fe63
+      points:
+        AUT-001/task-part: 3286f47d488ff488ef253090e7b30a04d43404f5ba3191ab49514f2f7e8ee7a9
+        AUT-002/task-part: 7fa98b73a9c10eac9aae5ad1c98c03454daf4884864b091f265315151248e54e
+        AUT-003/task-part: 7e52fe0edfce4f9a3e6b69f74580f0c73944441e8750000c82b4b8db4a810b28
+        AUT-004/task-part: ede82f23e226ff9a7f0a788f5e73f98ade8a593f55029c2020a3b1d6b4a2efd9
+        AUT-005/task-part: 1ab9df463ea6b0b49217584bc1b5ad3eaf06f0625043b8914b89445106202ca6
+        AUT-006/task-part: 5a1b576440b1d6ac5eb5d9adbd4fd8419414e0bfc30c654b5d5e1d4de1043093
+        AUT-007/task-part: 1db94a1eb0f09670116f8106a79c01c6b9fa511743ecaf26d70198823c4f2cb2
+        AUT-008/task-part: dde525397678f0db0ce9ab9fa06a705b181fc68cb54d535193df34e7136114b5
+        AUT-009/task-part: 1e183aa5a18c56ee5a0e9d5753539ff8ae9921f43519318aedafbcab7799695d
+        AUT-010/task-part: 93edc3541ff5911db3b6f7af26fe4b2c38d47ae336372c951cc93c7c2a4ba008
+        AUT-011/task-part: 8fea629aa27c6d045fa6392fbb562905885831fafe5c64dfd0cbe43e9e69dab5
+        AUT-012/task-part: bd73c4304bd8caab16a9f62a781e98fd2d70a06104db588c9395eca902fbd72d
+        AUT-013/task-part: dc84686f382d721de8b1ea39a69c6dd45c4e43847ed7c8bfb0b790322da9cdb0
+        AUT-014/task-part: cda67e8726d8988c1ce9795c61a75347727f1875ee5b938ebf7c2350a785e5ec
+        AUT-015/task-part: c8ae9c3e8fa96b8dd31f6991688381ee8504ae6bb8c70d7dae99e454174996da
+        TASK/phase-contract-sync: a8e1d0580e39d705a0522cc2230a77f3c1a869f7c63027116c7286496c3fe658
+        TASK/phase-contract-tests: 0d9959b0b86b13e159693b146e49147082168c22254d541c3954ba8a5a124c2c
+    environment: {}
+  reports:
+    junit-0.xml: fe888180b9c9acce4cf7cbcff079184f623d881b6eb4ddc9667d861a71dbcf15
+  log: e23ccb76fbb6e4615c4589b1e2a2f1af4614a171b8df08ba8bf2cec79a732da4
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T09-fitos-backend/c3d0fb8d18c4af31a1a793cf00454d9697aa2638d4c3aa5994d826f632242b86/88b6fbf228fa4342
