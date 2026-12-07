@@ -272,7 +272,7 @@ review:
     decision: resolved
   - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
     decision: resolved
-state: implementing
+state: implemented
 dependencies:
   T02:
     repo: fitos-backend
@@ -345,4 +345,117 @@ phase_reviews:
     fingerprint: 998b0b3de5778f2eaec28c447a7bcbb0f9babb505e0a4c77bf412dfd32a9ef98
     review: *id001
 markdown_sha256: acfdaaefd7d9e88deb127bb538098f7af102e28541c1dfacb67f446d9e0a9fbf
-completed_phases: []
+completed_phases:
+- contract-sync
+- contract-tests
+plan_check:
+  tested: c03ce04b50ac773bd971f6c80071ec235bd90bc8
+  markdown_sha256: acfdaaefd7d9e88deb127bb538098f7af102e28541c1dfacb67f446d9e0a9fbf
+  review:
+    examined:
+    - Reviewed plan.md for phases contract-sync and contract-tests, decisions, impact
+      and verification parts
+    - 'Tested commit c03ce04 (base 06f85be): commit contents and diff for Dockerfile,
+      contracts/auth-api.md, contracts.lock, requirements-dev.txt and tests/test_auth_contract.py'
+    - JUnit report junit-0.xml of local suite attempt 88b6fbf228fa4342 and its suite.log
+    - fitos-docs@2342f8e contracts/auth-api.md for the frozen revision hash
+    - Prior suite attempt bbb12cd97092413b, which failed before running tests because
+      uv resolved python to an environment without pytest
+    evidence:
+    - 'Phase contract-sync: in c03ce04, contracts/auth-api.md hashes to de8abaf5b32e19334a658fd142f4b8cb682edc80565bfa3072e669fe9a69fe63,
+      matching the reviewed auth-api revision 2342f8e; contracts.lock names revision
+      2342f8e5936b95457c3761ca0287576aa6324d31 with that sha256 and keeps the unchanged
+      profile-api entry; requirements-dev.txt adds pyyaml>=6,<7; the Dockerfile adds
+      COPY contracts ./contracts and COPY contracts.lock . only to the test-deps stage,
+      leaving base and runtime unchanged.'
+    - 'Phase contract-sync test: test_contract_copies_match_the_lock imports yaml
+      inside the function, parses the entries key of contracts.lock and compares each
+      entry sha256 with the matching file under contracts/, covering auth-api.md and
+      profile-api.md; it appears in the JUnit report with classname tests.test_auth_contract
+      and name test_contract_copies_match_the_lock.'
+    - 'Phase contract-tests: the nine behaviour tests in tests/test_auth_contract.py
+      appear in the JUnit report with the exact classname and names declared as phase
+      test_links. The file enumerates POST /api/auth routes from app.routes (handling
+      the nested included-routers shape of the installed FastAPI) and asserts a foreign
+      Origin returns 403 csrf_failed on all seven; covers allowed, foreign and absent
+      Referer with client.headers.pop(''Origin'') and an engine assertion that no
+      member is created; asserts a foreign Origin wins over an allowed Referer; asserts
+      logout with a session rejects a mismatched X-CSRF-Token and a missing fitos_csrf
+      cookie while the session survives; asserts the reset email body contains settings.public_url
+      followed by /reset-password?token= using an aiosmtpd controller and the SmtpMailer
+      override only for the forgot request; and asserts 422 invalid_request for both
+      {} and a non-JSON body on register, verify, verify/resend, login, password/forgot
+      and password/reset, excluding logout as planned.'
+    - 'Scope: c03ce04 changes only the five declared files in both phases'' paths;
+      app/ and alembic/ are untouched, and docs/plans changes come from the earlier
+      plan commits on the branch, not the implementation commit.'
+    - 'Local verification: the accepted suite attempt 88b6fbf228fa4342 ran python
+      -m pytest --junitxml=artifacts/backend-tests.xml in the task checkout against
+      tested commit c03ce044 and reports 76 tests, 0 failures, 0 errors, 0 skipped,
+      with suite.log ending in ''76 passed''. The earlier attempt bbb12cd97092413b
+      exited 1 before producing a report only because uv-run resolved python to an
+      interpreter without pytest; the retry under the project virtual environment
+      with requirements-dev.txt installed (including pyyaml) passed.'
+    - 'Data: neither phase declares changes_data, and the diff contains no model,
+      migration or schema change.'
+    conclusion: 'Both reviewed phases are implemented as planned: the contract copy
+      and lock match revision 2342f8e, the dev dependency and test-deps image support
+      the lock test, and all nine clarified-behaviour tests exist with the declared
+      links. The full default suite passes at the tested commit (76 passed, 0 failures),
+      so no missing or incomplete phase work was found and there are no findings to
+      report.'
+tested: c03ce04b50ac773bd971f6c80071ec235bd90bc8
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: 88b6fbf228fa4342
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: c03ce04b50ac773bd971f6c80071ec235bd90bc8
+    contracts:
+      contracts:
+        auth-api:
+          path: auth-api.md
+          revision: 2342f8e5936b95457c3761ca0287576aa6324d31
+          sha256: de8abaf5b32e19334a658fd142f4b8cb682edc80565bfa3072e669fe9a69fe63
+      points:
+        AUT-001/task-part: 3286f47d488ff488ef253090e7b30a04d43404f5ba3191ab49514f2f7e8ee7a9
+        AUT-002/task-part: 7fa98b73a9c10eac9aae5ad1c98c03454daf4884864b091f265315151248e54e
+        AUT-003/task-part: 7e52fe0edfce4f9a3e6b69f74580f0c73944441e8750000c82b4b8db4a810b28
+        AUT-004/task-part: ede82f23e226ff9a7f0a788f5e73f98ade8a593f55029c2020a3b1d6b4a2efd9
+        AUT-005/task-part: 1ab9df463ea6b0b49217584bc1b5ad3eaf06f0625043b8914b89445106202ca6
+        AUT-006/task-part: 5a1b576440b1d6ac5eb5d9adbd4fd8419414e0bfc30c654b5d5e1d4de1043093
+        AUT-007/task-part: 1db94a1eb0f09670116f8106a79c01c6b9fa511743ecaf26d70198823c4f2cb2
+        AUT-008/task-part: dde525397678f0db0ce9ab9fa06a705b181fc68cb54d535193df34e7136114b5
+        AUT-009/task-part: 1e183aa5a18c56ee5a0e9d5753539ff8ae9921f43519318aedafbcab7799695d
+        AUT-010/task-part: 93edc3541ff5911db3b6f7af26fe4b2c38d47ae336372c951cc93c7c2a4ba008
+        AUT-011/task-part: 8fea629aa27c6d045fa6392fbb562905885831fafe5c64dfd0cbe43e9e69dab5
+        AUT-012/task-part: bd73c4304bd8caab16a9f62a781e98fd2d70a06104db588c9395eca902fbd72d
+        AUT-013/task-part: dc84686f382d721de8b1ea39a69c6dd45c4e43847ed7c8bfb0b790322da9cdb0
+        AUT-014/task-part: cda67e8726d8988c1ce9795c61a75347727f1875ee5b938ebf7c2350a785e5ec
+        AUT-015/task-part: c8ae9c3e8fa96b8dd31f6991688381ee8504ae6bb8c70d7dae99e454174996da
+        TASK/phase-contract-sync: a8e1d0580e39d705a0522cc2230a77f3c1a869f7c63027116c7286496c3fe658
+        TASK/phase-contract-tests: 0d9959b0b86b13e159693b146e49147082168c22254d541c3954ba8a5a124c2c
+    environment: {}
+  reports:
+    junit-0.xml: fe888180b9c9acce4cf7cbcff079184f623d881b6eb4ddc9667d861a71dbcf15
+  log: e23ccb76fbb6e4615c4589b1e2a2f1af4614a171b8df08ba8bf2cec79a732da4
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T09-fitos-backend/c3d0fb8d18c4af31a1a793cf00454d9697aa2638d4c3aa5994d826f632242b86/88b6fbf228fa4342
