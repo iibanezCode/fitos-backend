@@ -1,5 +1,6 @@
 import uuid
-from sqlalchemy import String, DateTime, ForeignKey, Uuid
+from decimal import Decimal
+from sqlalchemy import String, DateTime, ForeignKey, Uuid, Integer, Numeric, Boolean, Index
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from app import clock
 
@@ -39,3 +40,64 @@ class EmailToken(Base):
     expires_at: Mapped[object] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), default=clock.now)
+
+
+class Exercise(Base):
+    __tablename__ = 'exercises'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    slug: Mapped[str] = mapped_column(String(100), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    muscle_group: Mapped[str] = mapped_column(String(32), nullable=False)
+    equipment: Mapped[str] = mapped_column(String(32), nullable=False)
+
+
+class Routine(Base):
+    __tablename__ = 'routines'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    notes: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+
+
+class RoutineExercise(Base):
+    __tablename__ = 'routine_exercises'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    routine_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('routines.id'), nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    exercise_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('exercises.id'), nullable=False, index=True)
+    target_sets: Mapped[int] = mapped_column(Integer, nullable=False)
+    target_reps: Mapped[int] = mapped_column(Integer, nullable=False)
+    notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    __table_args__ = (Index('ix_routine_exercises_position', 'routine_id', 'position', unique=True),)
+
+
+class WorkoutSession(Base):
+    __tablename__ = 'workout_sessions'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
+    routine_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('routines.id'), nullable=False, index=True)
+    routine_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    started_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    finished_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class WorkoutSessionExercise(Base):
+    __tablename__ = 'workout_session_exercises'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('workout_sessions.id'), nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    exercise_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('exercises.id'), nullable=False, index=True)
+    notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class WorkoutSessionSet(Base):
+    __tablename__ = 'workout_session_sets'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    session_exercise_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('workout_session_exercises.id'), nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    target_reps: Mapped[int] = mapped_column(Integer, nullable=False)
+    weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(7, 2), nullable=True)
+    reps: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default='false')

@@ -1,0 +1,463 @@
+phases:
+- id: schema
+  goal: Catalog, routine and workout-session tables with one reversible migration
+    that seeds the exercise catalog
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - the database is at 0002_profile with members, sessions and email_tokens rows and
+    none of the catalog, routine or workout-session tables
+  transformation: create exercises, routines, routine_exercises, workout_sessions,
+    workout_session_exercises and workout_session_sets; insert the reviewed seed of
+    60 exercises with ids derived from the slug; members, sessions and email_tokens
+    are not touched; downgrade drops the six tables
+  paths:
+  - app/models.py
+  - app/catalog/__init__.py
+  - app/catalog/seed.py
+  - alembic/versions/0003_catalog_routines.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_catalog_migration_keeps_existing_members_and_seeds_the_catalog
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_catalog_migration_seed_matches_the_seed_module
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_catalog_migration_downgrade_and_upgrade
+- id: catalog
+  goal: Authenticated exercise search that matches the Spanish name ignoring letter
+    case only and never exposes muscle group or equipment
+  review_depends_on:
+  - schema
+  paths:
+  - app/catalog/router.py
+  - app/catalog/schemas.py
+  - app/catalog/__init__.py
+  - app/main.py
+  - tests/conftest.py
+  - tests/test_rtn.py
+  tests:
+  - tests/test_rtn.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_requests_without_a_session_are_unauthenticated
+- id: routines
+  goal: Create, read, list and replace routines scoped to the signed-in member
+  review_depends_on:
+  - schema
+  - catalog
+  paths:
+  - app/routines/__init__.py
+  - app/routines/router.py
+  - app/routines/schemas.py
+  - app/routines/service.py
+  - app/main.py
+  - tests/test_rtn.py
+  tests:
+  - tests/test_rtn.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_routine_rejects_unknown_exercises_and_invalid_targets
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_editing_a_routine_replaces_its_exercises_in_order
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_routine_writes_need_the_csrf_header
+- id: performed
+  goal: Snapshot a routine into a workout session and derive last performed from finished
+    sessions
+  review_depends_on:
+  - schema
+  - routines
+  paths:
+  - app/routines/snapshot.py
+  - app/routines/service.py
+  - app/routines/schemas.py
+  - app/models.py
+  - tests/test_rtn.py
+  tests:
+  - tests/test_rtn.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_deleted_session_does_not_count_as_performed
+- id: contract
+  goal: Vendor the routines-api contract and prove the OpenAPI document describes
+    every new route
+  review_depends_on:
+  - catalog
+  - routines
+  paths:
+  - contracts/routines-api.md
+  - contracts.lock
+  - tests/test_rtn_openapi.py
+  tests:
+  - tests/test_rtn_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_openapi
+    name: test_openapi_describes_every_catalog_and_routine_route
+verification_parts:
+- case: RTN-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_search_matches_the_spanish_name_ignoring_case
+- case: RTN-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_search_does_not_ignore_accents
+- case: RTN-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_the_seed_has_unique_slugs_and_hides_muscle_and_equipment
+- case: RTN-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_member_creates_a_routine
+- case: RTN-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_routine_needs_an_exercise
+- case: RTN-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_editing_a_routine_does_not_change_a_finished_session
+- case: RTN-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_another_member_s_routine_is_not_found
+- case: RTN-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_routines_are_ordered_by_last_performed_then_name
+schema: 1
+repo: fitos-backend
+task: T04
+proposal: 01-member-identity-strength-logging
+revision: eaa917881fb6ec21701321efd6497b105f36bff4
+base: 1d5cf2c51d1870664b4c450884f4d35c488b20fd
+agreement: 8a5eceebc7adf4a7a8fac6ceb56507662d51c100d63dc3a89a7c908a33bd2d5e
+task_definition:
+  id: T04
+  repo: fitos-backend
+  title: Exercise catalog seed and routines
+  cases:
+  - RTN-001
+  - RTN-002
+  - RTN-003
+  - RTN-004
+  - RTN-005
+  - RTN-006
+  - RTN-007
+  - RTN-008
+  depends_on:
+  - T03
+review:
+  reason: Clarify the auth contract and include web password recovery; accredit the
+    existing producer
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: shared contract changed
+    source: derived
+  - task: T02
+    repo: fitos-web
+    reason: shared contract changed; task definition changed
+    source: derived
+  - task: T03
+    repo: fitos-backend
+    reason: depends on affected task T02
+    source: derived
+  - task: T03
+    repo: fitos-web
+    reason: depends on affected task T02
+    source: derived
+  - task: T04
+    repo: fitos-backend
+    reason: depends on affected task T03
+    source: derived
+  - task: T04
+    repo: fitos-web
+    reason: depends on affected task T03
+    source: derived
+  - task: T05
+    repo: fitos-backend
+    reason: depends on affected task T04
+    source: derived
+  - task: T05
+    repo: fitos-web
+    reason: depends on affected task T04
+    source: derived
+  - task: T06
+    repo: fitos-backend
+    reason: depends on affected task T05
+    source: derived
+  - task: T06
+    repo: fitos-web
+    reason: depends on affected task T05
+    source: derived
+  - task: T07
+    repo: fitos-backend
+    reason: depends on affected task T06
+    source: derived
+  - task: T07
+    repo: fitos-web
+    reason: depends on affected task T06
+    source: derived
+  - task: T08
+    repo: fitos-backend
+    reason: depends on affected task T07
+    source: derived
+  - task: T08
+    repo: fitos-web
+    reason: depends on affected task T07
+    source: derived
+  - task: T09
+    repo: fitos-backend
+    reason: depends on affected task T02; shared contract changed; task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T01-F652a448627354745875eb3c7a14ab618
+    decision: resolved
+  - finding: fitos-web-T01-F750fcf514f6241399dd84ec96f082aed
+    decision: resolved
+  - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
+    decision: resolved
+state: implemented
+dependencies:
+  T03:
+    repo: fitos-backend
+    commit: bad7e12ea48a3e773188b25a01ca87ba1e4a608b
+    tested: 334ced5e12d7e57883113c44c52d5c710a3ce262
+independent_review: &id001
+  examined:
+  - request.json, plan.yaml and plan.md (hashes as listed in the request)
+  - DSDD model 4.7.1, 4.7.2, 4.7.4 and roles.md result format
+  - show.py --propose case IDs RTN-001..RTN-010 for T04
+  - contracts/routines-api.md (sha256 991362a0... matches the request and the plan),
+    session-api.md, delta_RTN.md, decisions.md, propose.yaml test names
+  - 'pinned fitos-backend 1d5cf2c: app/main.py, models.py, errors.py, security/csrf.py,
+    auth/deps.py, db.py, clock.py, me/router.py, alembic 0002_profile.py and env.py,
+    tests/conftest.py, test_migrations.py, test_acc_profile.py, test_auth_session.py,
+    test_auth_contract.py, test_profile_openapi.py, contracts.lock, dsdd.yaml, Dockerfile'
+  evidence:
+  - 'Coverage: RTN-001 q=press includes Press banca; RTN-002 casefold substring check
+    means ''triceps'' does not match ''tríceps'', so Extensión de tríceps is omitted
+    unaccented and returned accented (D22); RTN-003 the 60-item seed has 11+10+9+5+5+15+5=60
+    entries, the response model is only id/slug/name; RTN-004/005 map to 201 ordered
+    and 422 with nothing stored; RTN-006 snapshot copies name, exercises and sets
+    so a PUT cannot alter a finished session, and a new snapshot reflects the edit;
+    RTN-007 member-scoped queries give 404 on GET and PUT; RTN-008 Python sort with
+    three performed, two never-performed and equal-timestamp fallback.'
+  - Test names and classname tests.test_rtn for all eight cases match the names recorded
+    in propose.yaml; every verification part has an automated link and phase test_links
+    use the same suite 'default' as dsdd.yaml.
+  - 'Code claims verified: ApiError/RequestValidationError(422 invalid_request)/HTTPException
+    mapping in errors.py; csrf_dependency skips GET and, for mutating requests with
+    a session, checks origin plus the fitos_csrf cookie against X-CSRF-Token; me router
+    uses prefix plus csrf_dependency; main.py includes auth and me routers last; conftest
+    builds the schema with create_all, has client_factory for a second member, and
+    no catalog seeding; contracts/ and contracts.lock hold only auth-api and profile-api;
+    test_contract_copies_match_the_lock checks lock sha256 against files; Dockerfile
+    runs python -m app.migrate before uvicorn; Alembic head is 0002_profile with down_revision
+    0001_identity; alembic/env.py uses Base.metadata.'
+  - 'Data handling: only phase schema (alembic/versions/0003_catalog_routines.py)
+    matches migration paths and declares changes_data true, previous_states, transformation,
+    tests and three automated test_links, including test_catalog_migration_keeps_existing_members_and_seeds_the_catalog
+    with existing member and session rows (pattern of test_profile_migration_defaults_existing_rows).
+    Routine and session rows are written only at runtime by the API or by tests; seed.load(db)
+    is test-only; no route calls snapshot.start_from_routine. No existing table is
+    altered, so no undeclared data change was found. Limit: inspection was of the
+    plan text and pinned base, not of code not yet written.'
+  - 'Phase dependencies: catalog->schema, routines->schema+catalog, performed->schema+routines,
+    contract->catalog+routines match the files each phase edits (main.py, service.py
+    and schemas.py, test_rtn.py are shared and ordered).'
+  - 'Scope and contract: routes, status codes, 404 for foreign routes and no delete/archive/duplicate
+    match routines-api.md; extra slug/name per routine exercise is additive; D11 (60
+    exercises, hidden muscle/equipment, owner review gate in Decision 10), D22 and
+    D23 are honored; workout-session tables are declared as a confirmable scope call,
+    no /sessions routes, drafts/versions left to T05/T06 and deleted_at left for T07,
+    so no overlap with those tasks.'
+  - 'Observations that are not defects: plan.md writes contract revision as short
+    ''b8d757e'' while the request and existing lock entries use the full 40-char revision,
+    so the implementer should write the full revision in contracts.lock; the fake_clock
+    does not affect model column defaults bound at class definition, which the plan
+    already avoids by setting finished_at explicitly and passing now to start_from_routine;
+    replacing routine_exercises under a unique (routine_id, position) index needs
+    delete-flush before insert in the implementation, which test_editing_a_routine_replaces_its_exercises_in_order
+    would expose.'
+  conclusion: 'The plan covers the reviewed scope: all RTN-001..RTN-008 have real
+    automated contributions that would satisfy their Given/When/Then, claims about
+    the pinned code are accurate, phase paths and review_depends_on are sound, the
+    one persisted-data phase is fully declared, and no conflict with the frozen contract,
+    D11/D22/D23 or T05/T06/T07 was found. No findings.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 6a66816293ba6ebd1c74a7821b68764de7022d3d2b319c00c70baab8b99b224f
+    review: *id001
+  catalog:
+    fingerprint: 191e8f853a8daa1b3d21658a58f358c6452ba235b724d8ea3d9957f8c3fcea73
+    review: *id001
+  routines:
+    fingerprint: d6740b6599c17a14cdd5f556d74e418e4289e0fb05baa2310e94cdf8ba2dc7d7
+    review: *id001
+  performed:
+    fingerprint: fa02f8c6e5930308d6708a570c75e3f4f5e265771e4d0b98f4ef61243b5dfb29
+    review: *id001
+  contract:
+    fingerprint: 1841907cfd916720790c0bc8a0bc4c01a0e239a58aec1c2d7eaa56528ce4d536
+    review: *id001
+markdown_sha256: c7aeb8d67f1ef1afb498fc3e2048dd996db3315b20ef02def3b468a387a077e2
+completed_phases:
+- schema
+- catalog
+- routines
+- performed
+- contract
+plan_check:
+  tested: 6460bea39c0e1174d43c527fcdaf406e71a79bd5
+  markdown_sha256: c7aeb8d67f1ef1afb498fc3e2048dd996db3315b20ef02def3b468a387a077e2
+  review:
+    examined:
+    - Reviewed plan.md artifact sha256 c7aeb8d67f1ef1afb498fc3e2048dd996db3315b20ef02def3b468a387a077e2,
+      phases schema/catalog/routines/performed/contract and their intended test links
+    - 'Tested Git commit 6460bea39c0e1174d43c527fcdaf406e71a79bd5: models, migration,
+      seed, catalog and routine schemas/routers/services/snapshot, fixtures, migration
+      and RTN/OpenAPI tests, contract and lock'
+    - 'Official default suite attempt 38d9f2f492fd4e52: suite.log and junit-0.xml,
+      candidate binding and report SHA; task checkout clean'
+    evidence:
+    - 'schema: six new tables use portable SQLAlchemy UUID/FK/DateTime/Numeric declarations
+      and matching ORM columns/indexes. Frozen migration copy and seed module contain
+      the exact 60 planned rows and the same UUID5 namespace. Three migration tests
+      pass: existing member/authentication session rows survive unchanged, seed matches
+      stable IDs and unique slugs/names, rollback preserves old tables and upgrade
+      reseeds. Downgrade drops new workout/routine/catalog data as declared in the
+      plan. PostgreSQL execution was not performed, matching the documented limit.'
+    - 'catalog: GET /api/exercises uses authenticated current_member, trims and casefolds
+      the query and Spanish name without accent folding; response exposes only id/slug/name.
+      RTN-001/002/003 and anonymous-route tests pass. Seeding remains opt-in in create_all
+      test fixtures; production seeding occurs in migration.'
+    - 'routines: all four routes use authenticated member and CSRF dependency. Member-scoped
+      lookups return 404 for foreign routines; schema enforces the reviewed limits,
+      strict integers and trimmed nonblank names. Unknown catalog IDs are validated
+      before writes. PUT replaces exercise rows in a single transaction with deletion
+      before ordered insert; duplicate exercises are supported. RTN-004/005/007 plus
+      invalid target, unchanged failed edit, replacement-order and CSRF tests pass.'
+    - 'performed: start_from_routine copies routine name, ordered exercise IDs/notes
+      and one pending set per target set; there are no session routes. Finished snapshot
+      content including stored load/reps/completed flags survives routine edits, next
+      snapshot reflects new routine and pending sets have empty loads. Grouped max(finished_at)
+      excludes unfinished and deleted sessions; sort is performed descending then
+      name, with equal timestamp fallback. RTN-006/008 and deleted/older session tests
+      pass.'
+    - 'contract: vendored routines-api.md matches the frozen sha256 991362a0a495aa2442ff1d2ff284a3cdf041256654646100344ab0aefa5d12e5
+      and full revision b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a. Contract lock test
+      and OpenAPI test pass for the five methods, statuses and intended response fields;
+      no delete/archive/duplicate routes were added.'
+    - 'Official isolated checkout suite executed python -m pytest --junitxml=artifacts/backend-tests.xml
+      at 6460bea: 93 tests, zero failures/errors/skips; all RTN contribution and phase
+      test links present and passed. Persisted report sha256 b0870ac94e224811083c9301b0e9ff70fcd7a0e58e6f5f30cff8eaea640a7566
+      matches request. No edits were made during this assessment.'
+    conclusion: All five reviewed phases and their automated contributions are implemented
+      at the tested commit, with all 93 official suite tests passing. No missing implementation
+      work or undeclared persisted-data change found in the examined diff. Owner confirmation
+      of the planned 60-exercise seed remains required before integration per plan
+      Decision 10; this assessment does not assert that approval or PostgreSQL/manual
+      validation.
+    data_changes: []
+tested: 6460bea39c0e1174d43c527fcdaf406e71a79bd5
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: 38d9f2f492fd4e52
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 6460bea39c0e1174d43c527fcdaf406e71a79bd5
+    contracts:
+      contracts:
+        routines-api:
+          path: routines-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: 991362a0a495aa2442ff1d2ff284a3cdf041256654646100344ab0aefa5d12e5
+      points:
+        RTN-001/task-part: d97d1f512654d240800fb4e435858c0231c0598fd253be1861bbf9b45f449db6
+        RTN-002/task-part: 92a63e0ce844244859efb719f5ad81ef70ab823303eed056dadb82f9a6db6b71
+        RTN-003/task-part: 8487804d13c1cae36f90c94dd4d9b324123bdd824f9f6ba2e0461b2b64356739
+        RTN-004/task-part: 1632210a54d218a0827a739c29916cd9c8c16d0560b8067c2e332de7720ab056
+        RTN-005/task-part: 19457a55b02e0f998485fbdefaad5a658f1a49adb68c9aba21ba008eb21ab242
+        RTN-006/task-part: 222d7a070e2da680589cfa405323318fb1b4f440c4a46526655775f33a83e908
+        RTN-007/task-part: 68067f33aaba43596c9b5a66af9be6ec908c1369fd37e1c879407999421b941d
+        RTN-008/task-part: 93d5da5f44d7bf1f9efd2dcdff353c674ee866a65a2f4bf7be7e361109c04b74
+        TASK/phase-schema: 26725c0fd28711a24eb092c7a01c91b331f6b208149d7091b08177b7f9311bb0
+        TASK/phase-catalog: 264802ddeadfde117c2e50782bdf0a6ef14b1209dbf12d7f96e8b190c632fbed
+        TASK/phase-routines: 668876a25176ebb25028940d8e108e15b96ad02cbbff6f7db519a111b201ce12
+        TASK/phase-performed: 7e7bd4a1cb4b01e487dca8cc338e205fb8a93e05f87c08f538265fc4fd23c30a
+        TASK/phase-contract: a85233288c879c9869134b25f3a8ff5e131577562e22a2a498d9eebbf477d169
+    environment: {}
+  reports:
+    junit-0.xml: b0870ac94e224811083c9301b0e9ff70fcd7a0e58e6f5f30cff8eaea640a7566
+  log: 3b141510ef7630f718e0c91d5bc119bba6d92ba5dcfdb3cfc996aef3ef9c287e
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T04-fitos-backend/a6dedf3ef8416acf3422decba16aee60a240142f903d456723eb1f4f5436a630/38d9f2f492fd4e52

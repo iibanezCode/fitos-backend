@@ -27,3 +27,8 @@ install_handlers(app)
 app.include_router(router)
 from app.me import router as me_router
 app.include_router(me_router)
+
+from app.catalog.router import router as catalog_router
+from app.routines.router import router as routines_router
+app.include_router(catalog_router)
+app.include_router(routines_router)

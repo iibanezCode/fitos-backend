@@ -6,3 +6,6 @@ entries:
   profile-api.md:
     revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
     sha256: b112f58e95bf9f4966859e9f5c800baf1b3dc45eacdcf8841e5f8425f66ba8cc
+  routines-api.md:
+    revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+    sha256: 991362a0a495aa2442ff1d2ff284a3cdf041256654646100344ab0aefa5d12e5

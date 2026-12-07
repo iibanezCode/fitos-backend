@@ -59,3 +59,12 @@ def outbox():
     app.dependency_overrides[get_mailer] = lambda: result
     yield result
     app.dependency_overrides.pop(get_mailer, None)
+
+
+@pytest.fixture
+def seeded(engine):
+    from sqlalchemy.orm import Session
+    from app.catalog.seed import load
+    with Session(engine) as db:
+        load(db)
+        db.commit()
