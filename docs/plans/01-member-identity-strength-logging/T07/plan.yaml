@@ -220,7 +220,7 @@ review:
     decision: resolved
   - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
     decision: resolved
-state: implementing
+state: implemented
 dependencies:
   T06:
     repo: fitos-backend
@@ -290,4 +290,109 @@ phase_reviews:
     fingerprint: 32cf0f57edb831bcdcf98c1073a61b6d0c0ef41f3a66e16520407cad7394acb9
     review: *id001
 markdown_sha256: d8564cf7d2a8886fa9059da66e3eba1a04d95138cf272daccd5080520fe80757
-completed_phases: []
+completed_phases:
+- list
+- detail
+- delete
+- contract
+plan_check:
+  tested: 7aebf5796e7163072fc0ea01b47b26e8b12d3211
+  markdown_sha256: d8564cf7d2a8886fa9059da66e3eba1a04d95138cf272daccd5080520fe80757
+  review:
+    examined:
+    - request.json and the reviewed plan.md artifact (sha256 d8564cf7...)
+    - fitos-backend@7aebf57 app/history/__init__.py, schemas.py, service.py, router.py
+    - fitos-backend@7aebf57 app/main.py router inclusion order
+    - fitos-backend@7aebf57 tests/test_his.py and tests/test_his_openapi.py
+    - fitos-backend@7aebf57 contracts/history-api.md and contracts.lock
+    - git diff 32fa506..7aebf57 for the changed paths
+    - local suite attempt af6eb9f8ebf04096 junit-0.xml and suite inputs (candidate
+      7aebf57)
+    evidence:
+    - 'list phase: app/history/service.py list_sessions filters member_id, finished_at
+      IS NOT NULL and deleted_at IS NULL, orders by started_at desc then id desc with
+      a keyset cursor (base64url of the UTC ISO microsecond timestamp and the id),
+      fetches PAGE_SIZE+1=21 rows to decide next_cursor, rejects malformed cursors
+      with ApiError 422 invalid_request, and obtains sets/volume from one grouped
+      join over the page ids; the four linked tests are present and green (test_finished_sessions_are_listed_newest_first,
+      test_history_pages_with_an_opaque_cursor, test_history_lists_only_the_member_s_finished_sessions,
+      test_history_needs_a_session_and_rejects_a_bad_cursor), and the paging test
+      covers 23 sessions with tied started_at values and no gaps or repeats'
+    - 'detail phase: session_detail builds on workouts ordered_exercises/ordered_sets,
+      returns routine_id, routine_name, started_at, finished_at, duration_s, total
+      sets/volume and per-exercise exercise_id, slug, name, notes, volume_kg and ordered
+      sets with numeric loads; another member''s, a deleted, a draft and an unknown
+      UUID all answer the same 404 body, and GET/DELETE /api/sessions/draft still
+      reach the workouts routes (workouts router is included first in app/main.py);
+      the three linked tests are present and green'
+    - 'delete phase: delete_session runs one conditional UPDATE on id, member_id,
+      finished_at IS NOT NULL and deleted_at IS NULL, then commits on rowcount 1 (204)
+      and rolls back with 404 otherwise; rows and children stay stored and previous
+      tests show last_time already filters deleted_at. test_deleting_a_session_needs_confirmation
+      asserts list, detail, last-time and routines last_performed_at before and after
+      the 204, including the fallback to the previous session; test_delete_needs_a_session_and_the_csrf_header
+      covers 401 and 403 without deleting; test_deleting_twice_or_another_member_s_session_is_404_and_changes_nothing
+      covers repeat delete, another member''s session and a draft'
+    - 'contract phase: contracts/history-api.md is byte-identical to fitos-docs@b8d757e
+      (sha256 a57781c314c1b1c3365197ea252811f5229d8a03d4cd51bd74df70ea6bf40fd0, matching
+      the request), contracts.lock carries the same revision and hash in the existing
+      format, and test_openapi_describes_the_history_routes asserts get on /api/sessions
+      (200), get on /api/sessions/{session_id} (200, 404) and delete on it (204, 404)'
+    - 'the suite attempt ran the default suite against candidate 7aebf57: 139 testcases,
+      0 failures/errors, including every test_link declared by the four phases and
+      the contract lock hash test'
+    - no schema change or migration is present and the plan declares changes_data
+      false for all phases; the delete phase only writes the existing workout_sessions.deleted_at
+      column at runtime, as declared
+    conclusion: The tested commit implements all four reviewed phases with their intended
+      behavior and tests; the local automated evidence covers HIS-001..HIS-004 task
+      parts, and no missing or incomplete phase work was found. The weekly-figure
+      exclusion of HIS-004 remains explicitly T08 scope, as the plan and the case
+      verification parts state.
+    data_changes: []
+tested: 7aebf5796e7163072fc0ea01b47b26e8b12d3211
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: af6eb9f8ebf04096
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 7aebf5796e7163072fc0ea01b47b26e8b12d3211
+    contracts:
+      contracts:
+        history-api:
+          path: history-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: a57781c314c1b1c3365197ea252811f5229d8a03d4cd51bd74df70ea6bf40fd0
+      points:
+        HIS-001/task-part: 0cfb238410a5789492381ea86645e9e5f9ad9ed8e2ef2e95ee5bde764f56dcbf
+        HIS-002/task-part: ab64de215d084c81a7139c562446fc522094e44f767134a9c619db8d90635182
+        HIS-003/task-part: 4452a51286990c5b1c3679ddb23b6e82e9e569e1413cb9941d202c28a7efb3ce
+        HIS-004/task-part: 4a9c19e086f421c88fb93965d13cfac7ec931e7a9b54c584b087ca51be5dd791
+        TASK/phase-list: 49c666e30f1271ccdfd964eec7908e292b300bec6f9bf3aea26cb7e522c71e98
+        TASK/phase-detail: c0852561169c787fbfb577a2fdfd4ed5bf739a5403e6ecd3cc181ebe764b1477
+        TASK/phase-delete: f10b89c599b5bc74865a44ac8d90d22fb32a66d901004981d2bf169039f8770a
+        TASK/phase-contract: 35a4596e543c6790e51f755e72f7f4f968a95a0ac5ebc078138fe0825a5c93bf
+    environment: {}
+  reports:
+    junit-0.xml: a114f3437def2e3399274ece53977740019b7a79d6b9cb5f921fbfa86d20aa24
+  log: da1000c4d64e03d48d8fd90a1ff08c25645729466e1d8461166d21e195285039
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T07-fitos-backend/9f8ff7324ac11290328147fa70f812471327e029c2c2c7c2180cca1a75358641/af6eb9f8ebf04096
