@@ -285,7 +285,7 @@ review:
     decision: resolved
   - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
     decision: resolved
-state: planned
+state: implementing
 dependencies:
   T02:
     repo: fitos-backend
