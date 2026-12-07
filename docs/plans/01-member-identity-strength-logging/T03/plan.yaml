@@ -1,0 +1,604 @@
+phases:
+- id: schema
+  goal: Profile columns on members and a device column on sessions, with a reversible
+    migration that backfills existing rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - members rows created by 0001_identity hold email, password hash, verification
+    time, an optional display name and a creation time, and no timezone, units or
+    theme
+  - sessions rows created by 0001_identity hold the token hashes, rotation and expiry
+    times, and no device
+  transformation: add members.timezone, members.units and members.theme as not-null
+    columns with the server defaults Europe/Madrid, kg and light so existing rows
+    are backfilled in place; add a nullable sessions.device; no existing value is
+    rewritten
+  paths:
+  - app/models.py
+  - alembic/versions/0002_profile.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_profile_migration_defaults_existing_rows
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_profile_migration_downgrade_and_upgrade
+- id: profile
+  goal: Authenticated profile, onboarding and preference routes under /api/me
+  review_depends_on:
+  - schema
+  paths:
+  - app/me/__init__.py
+  - app/me/router.py
+  - app/me/schemas.py
+  - app/me/profile.py
+  - app/main.py
+  - app/security/csrf.py
+  - requirements.txt
+  - tests/test_acc_profile.py
+  tests:
+  - tests/test_acc_profile.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_001_saving_the_display_name_completes_onboarding
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_002_blank_display_name_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_004_new_profiles_get_defaults
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_005_member_updates_profile
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_006_unknown_timezone_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_009_theme_choice_is_kept
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_profile_write_needs_the_csrf_header
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_profile_read_is_not_blocked_by_csrf
+- id: security
+  goal: Password change, session listing and revocation, device capture and OpenAPI
+    coverage
+  review_depends_on:
+  - schema
+  - profile
+  paths:
+  - app/auth/deps.py
+  - app/auth/sessions.py
+  - app/me/__init__.py
+  - app/me/router.py
+  - app/me/schemas.py
+  - app/me/security.py
+  - tests/conftest.py
+  - tests/test_acc_security.py
+  - tests/test_profile_openapi.py
+  tests:
+  - tests/test_acc_security.py
+  - tests/test_profile_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_010_password_change_keeps_current_session_and_revokes_others
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_011_wrong_current_password_is_refused
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_012_member_ends_another_session
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_ending_another_members_session_is_not_found
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_sessions_list_marks_the_current_session
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_sessions_read_is_not_blocked_by_csrf
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_profile_openapi
+    name: test_openapi_describes_every_profile_route
+verification_parts:
+- case: ACC-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_001_saving_the_display_name_completes_onboarding
+- case: ACC-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_002_blank_display_name_is_rejected
+- case: ACC-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_004_new_profiles_get_defaults
+- case: ACC-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_005_member_updates_profile
+- case: ACC-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_006_unknown_timezone_is_rejected
+- case: ACC-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_009_theme_choice_is_kept
+- case: ACC-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_010_password_change_keeps_current_session_and_revokes_others
+- case: ACC-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_011_wrong_current_password_is_refused
+- case: ACC-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_012_member_ends_another_session
+schema: 1
+repo: fitos-backend
+task: T03
+proposal: 01-member-identity-strength-logging
+revision: eaa917881fb6ec21701321efd6497b105f36bff4
+base: 6d5243c79673f318de5bc0de20078f4d8930be26
+agreement: 6abbb299767fc1ea0dedbf6771f2dacc4a915a245c5ecaf9f6940e1e37e9e58f
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: Profile, onboarding and security settings
+  cases:
+  - ACC-001
+  - ACC-002
+  - ACC-004
+  - ACC-005
+  - ACC-006
+  - ACC-009
+  - ACC-010
+  - ACC-011
+  - ACC-012
+  depends_on:
+  - T02
+review:
+  reason: Clarify the auth contract and include web password recovery; accredit the
+    existing producer
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: shared contract changed
+    source: derived
+  - task: T02
+    repo: fitos-web
+    reason: shared contract changed; task definition changed
+    source: derived
+  - task: T03
+    repo: fitos-backend
+    reason: depends on affected task T02
+    source: derived
+  - task: T03
+    repo: fitos-web
+    reason: depends on affected task T02
+    source: derived
+  - task: T04
+    repo: fitos-backend
+    reason: depends on affected task T03
+    source: derived
+  - task: T04
+    repo: fitos-web
+    reason: depends on affected task T03
+    source: derived
+  - task: T05
+    repo: fitos-backend
+    reason: depends on affected task T04
+    source: derived
+  - task: T05
+    repo: fitos-web
+    reason: depends on affected task T04
+    source: derived
+  - task: T06
+    repo: fitos-backend
+    reason: depends on affected task T05
+    source: derived
+  - task: T06
+    repo: fitos-web
+    reason: depends on affected task T05
+    source: derived
+  - task: T07
+    repo: fitos-backend
+    reason: depends on affected task T06
+    source: derived
+  - task: T07
+    repo: fitos-web
+    reason: depends on affected task T06
+    source: derived
+  - task: T08
+    repo: fitos-backend
+    reason: depends on affected task T07
+    source: derived
+  - task: T08
+    repo: fitos-web
+    reason: depends on affected task T07
+    source: derived
+  - task: T09
+    repo: fitos-backend
+    reason: depends on affected task T02; shared contract changed; task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T01-F652a448627354745875eb3c7a14ab618
+    decision: resolved
+  - finding: fitos-web-T01-F750fcf514f6241399dd84ec96f082aed
+    decision: resolved
+  - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
+    decision: resolved
+state: implemented
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: 42e6ba8aca5bf08ae274212aa814a04d45543553
+    tested: 76f568f7ed0e172a4b76e56ab1d9ec2376e93f06
+independent_review: &id001
+  examined:
+  - /Users/igoribanez/.local/state/dsdd/requests/c4b811766ee54a7b/7682a63f45d430c90b60750f/request.json
+  - /Users/igoribanez/.local/state/dsdd/requests/c4b811766ee54a7b/7682a63f45d430c90b60750f/plan.yaml
+    (sha256 b2b08f31d7049c4a8b77efc6b75fd62b867ed108f4e60f28463c0249d9c9e4cd) and
+    plan.md (sha256 ee1b0b7785c540d7e3a099b4c7c9d55590a5903c8188eedf34e8ca635d167db5),
+    also diffed against the assets copies (assets plan.yaml carries the same phases/parts
+    plus the request metadata block only)
+  - 'fitos-backend @6d5243c79673f318de5bc0de20078f4d8930be26: app/models.py, app/main.py,
+    app/config.py, app/db.py, app/errors.py, app/clock.py, app/migrate.py, app/security/csrf.py,
+    app/security/passwords.py, app/security/tokens.py, app/security/throttle.py, app/auth/__init__.py,
+    app/auth/router.py, app/auth/deps.py, app/auth/sessions.py, app/auth/schemas.py,
+    app/auth/registration.py, app/auth/password_reset.py, alembic.ini, alembic/env.py,
+    alembic/versions/0001_identity.py, requirements.txt, requirements-dev.txt, Dockerfile,
+    dsdd.yaml, contracts.lock, contracts/auth-api.md, README.md, AGENTS.md'
+  - 'fitos-backend @6d5243c tests: conftest.py, test_migrations.py, test_security.py,
+    test_auth_session.py, test_auth_register.py, test_auth_verify.py, test_auth_reset.py,
+    test_auth_openapi.py, test_health.py, test_mailer.py'
+  - fitos-backend @42e6ba8 docs/plans/01-member-identity-strength-logging/T02/plan.yaml
+    (accepted precedent for phase paths, case-prefixed test links and the embedded
+    independent_review)
+  - 'fitos-docs @b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a: contracts/profile-api.md'
+  - 'fitos-docs @2342f8e5936b95457c3761ca0287576aa6324d31: contracts/auth-api.md'
+  - 'fitos-docs @eaa917881fb6ec21701321efd6497b105f36bff4: propose/01-member-identity-strength-logging/propose.yaml
+    (T03 backend task and ACC point definitions), spec-deltas/delta_ACC.md'
+  - 'fitos-docs @eaa91788 docs/release-readiness.md section 2.1 (CSRF: origin checks
+    plus a double-submit token for state-changing requests)'
+  - fitos-docs contracts/session-api.md and history-api.md at b8d757e (for the {id}
+    path-parameter convention used by the other contracts)
+  - 'Previous independent reviews of this plan: assets/plans/T03-fitos-backend/review.json,
+    review-2.json and review-3.json'
+  - 'Worktree state: git rev-parse HEAD = 6d5243c79673f318de5bc0de20078f4d8930be26
+    on develop, git status --porcelain empty, 42e6ba8 and 76f568f both ancestors of
+    HEAD'
+  - 'Local interpreter/SQLite: Python 3.15.2, sqlite 3.54.1 (ALTER TABLE DROP COLUMN
+    available since 3.35); no pytest/alembic installed outside the repo, so nothing
+    was executed'
+  evidence:
+  - 'Pinned inputs match: plan.yaml declares repo fitos-backend, task T03, proposal
+    01-member-identity-strength-logging, revision eaa917881fb6..., base 6d5243c79673...,
+    the exact task_definition (ACC-001/002/004/005/006/009/010/011/012, depends_on
+    T02) and dependencies.T02 = 42e6ba8 tested 76f568f. HEAD is the T02 merge commit,
+    both the feat commit 76f568f and the docs commit 42e6ba8 are ancestors, and the
+    worktree is clean, so the dependency is integrated at the pinned base.'
+  - 'Review-3 finding 1 (profile phase path): fixed. The profile phase paths now list
+    tests/test_acc_profile.py alongside app/me/__init__.py, app/me/router.py, app/me/schemas.py,
+    app/me/profile.py, app/main.py, app/security/csrf.py and requirements.txt, so
+    the closed write scope admits the six ACC-001/002/004/005/006/009 tests plus the
+    CSRF-header, unauthenticated-read and read-not-blocked tests.'
+  - 'Review-3 finding 2 (auth CSRF): fixed. Decision 4 now states that /api/auth keeps
+    exactly what auth-api 2342f8e records (allowed Origin or allowed Referer origin
+    on every POST, X-CSRF-Token only on logout with a valid session), that this plan
+    does not change it and that T09 re-accredits identity, while the new mutations
+    under /api/me use a separate csrf_dependency. That matches the contract text verbatim
+    and matches app/auth/router.py post_csrf + app/security/csrf.py (path check ''/api/auth/logout'')
+    at the base, so the producer T09 must accredit is not altered.'
+  - 'Does T03 change /api/auth behaviour: no contract-visible change. app/auth/sessions.py
+    login only gains the User-Agent write into the new nullable sessions.device column
+    (login already receives Request), app/auth/deps.py is refactored so current_session
+    exposes the authenticated row while current_member keeps returning the Member
+    with the same 15-minute rotation and 60-second previous-token overlap, and logout/me/register/verify/resend/forgot/reset
+    keep their routes and bodies. The Regression section pins the existing suite (test_auth_*.py,
+    test_csrf_*) as unchanged, which is the code T09 re-accredits.'
+  - 'CSRF split vs release-readiness 2.1: the /api/me dependency enforces the allowed
+    origin on POST/PUT/PATCH/DELETE, adds the double-submit pair when a valid session
+    cookie is present, and no-ops for GET/HEAD/OPTIONS, so GET /profile and GET /sessions
+    answer 401 and not 403, as profile-api declares. 2.1 asks for origin plus double-submit
+    on state-changing requests; the split satisfies it for /api/me, while the non-logout
+    /api/auth POSTs deliberately keep origin-only behaviour because the clarified
+    auth-api records that, so the ''exactly this split'' sentence should be read as
+    scoped to /api/me, not to the whole backend. Requiring the header on /api/me writes
+    is not in profile-api and is correctly marked confirm (decision 4) with the web
+    obligation stated.'
+  - 'Case coverage: verification_parts holds exactly nine parts, one per assigned
+    case, all mode automated, none duplicated or extra. ACC-001/002/004/005/006/009
+    link tests.test_acc_profile and ACC-010/011/012 link tests.test_acc_security,
+    suite default. Every one of the nine names also appears in the test_links of the
+    phase that owns the file (profile or security), so each verification part is bound
+    to a reviewed phase. Names follow the accepted T02 convention of case-prefixed
+    test names (test_aut_NNN_...) rather than the proposal''s provisional links (tests.test_acc
+    / test_new_profiles_get_the_defaults), which T02 precedent and the proposal notes
+    allow.'
+  - 'Plausible contributions: ACC-001 stores the name and reads onboarded through
+    GET /api/auth/me (member_data derives it from display_name, unchanged); ACC-002
+    whitespace name gives 422 and the member stays not onboarded; ACC-004 reads the
+    profile after onboarding (kg, es-ES, light); ACC-005 reads back the new name/timezone/unit;
+    ACC-006 Mars/Olympus gives 422 and leaves the profile untouched; ACC-009 PUT /preferences
+    dark then a fresh session still reads dark (a re-login with the existing client
+    is enough, so this test does not need the client_factory introduced later in security);
+    ACC-010 204 keeping the first session, second 401, old password fails, new works;
+    ACC-011 403 wrong_current_password with no revocation; ACC-012 204, the list marks
+    the current row, the ended session 401 and gone from the list.'
+  - 'Markdown/YAML binding: plan.md contains exactly ''## Phase schema'', ''## Phase
+    profile'' and ''## Phase security'', matching the three YAML phase ids and the
+    request''s verify_phases, and each phase body is non-empty. A mechanical filename
+    extraction from each Phase section (schema: app/models.py, alembic/versions/0002_profile.py,
+    tests/test_migrations.py; profile: app/me/{router,schemas,profile}.py, app/me/__init__.py,
+    app/main.py, app/security/csrf.py, requirements.txt, tests/test_acc_profile.py;
+    security: app/auth/deps.py, app/auth/sessions.py, app/me/{security,schemas,router,__init__}.py,
+    tests/conftest.py, tests/test_acc_security.py, tests/test_profile_openapi.py)
+    finds no file mentioned in a phase body that is missing from that phase''s paths
+    and no declared path left unmentioned.'
+  - 'review_depends_on reflects real coupling: schema is [] (models plus the new revision
+    only); profile depends on schema because GET/PUT /profile read and write the new
+    member columns; security depends on schema and profile because device capture
+    needs sessions.device and the password/session routes extend the app/me router,
+    schemas and the router-level dependency created in profile. Including the transitive
+    schema edge mirrors the accepted T02 plan (session depended on foundation, primitives
+    and register-verify).'
+  - 'Persisted data: phase schema sets changes_data: true with two previous_states
+    (0001 members without timezone/units/theme; 0001 sessions without device), a transformation
+    that adds not-null members.timezone/units/theme with server defaults Europe/Madrid,
+    kg and light plus a nullable sessions.device and rewrites no existing value, a
+    tests list and two test_links. test_profile_migration_defaults_existing_rows is
+    the executable existing-data link (upgrade to 0001_identity, insert a member and
+    a session, upgrade to head, check the email survives, defaults filled, device
+    null) and test_profile_migration_downgrade_and_upgrade covers reversibility; both
+    reuse the existing tmp_path plus monkeypatched settings.database_url pattern in
+    tests/test_migrations.py. The request''s data_review candidates (alembic/versions/0002_profile.py,
+    tests/test_migrations.py) are exactly the schema phase paths, so data_changes
+    stays empty.'
+  - 'Migration chain and SQLite: alembic/versions holds only 0001_identity (revision
+    ''0001_identity'', down_revision None, no branches), so 0002_profile chained to
+    it is the only head; alembic/env.py reads settings.database_url, which is why
+    monkeypatching settings makes the new tests work; there is no render_as_batch,
+    but the plan uses plain ADD COLUMN with constant server defaults and DROP COLUMN
+    on four non-indexed, non-constrained columns, which SQLite 3.54.1 (and the Python
+    3.13-slim image) supports, so the two new tests and the existing test_upgrade_downgrade_upgrade
+    stay executable.'
+  - 'Referenced modules and patterns exist at the base: Member.display_name drives
+    onboarded through member_data; app/auth/deps.py has find_session plus the rotation/overlap
+    logic the refactor must preserve (test_session_rotates_after_15_minutes_and_keeps_previous_token_for_60s
+    depends on it); login already takes Request for User-Agent capture; app/auth/router.py
+    post_csrf keeps its signature; app/security/passwords.py exposes hash_password/verify_password
+    and registration.py/password_reset.py show the 12-character 422 password_too_short
+    rule POST /password reuses; app/errors.py gives the 422 invalid_request and 403
+    envelopes the plan relies on; tests/conftest.py supplies engine, client (with
+    a default Origin header overridable per request), fake_clock, outbox and throttle
+    reset that client_factory extends; tests/test_auth_openapi.py already asserts
+    /api/openapi.json so test_profile_openapi.py follows an existing pattern; the
+    Dockerfile installs requirements.txt, so adding tzdata reaches the runtime image.'
+  - 'Frozen profile-api alignment: the plan implements GET|PUT /api/me/profile (display_name,
+    timezone, units in; display_name, timezone, units, locale es-ES, theme out), PUT
+    /api/me/preferences (theme), POST /api/me/password (204, current session kept,
+    others revoked, 403 wrong_current_password, 422), GET /api/me/sessions ([{id,
+    device, created_at, current}]) and DELETE /api/me/sessions/{session_id} (204/404)
+    — five paths, six operations, exactly the contract table. Units stay kg with lb
+    as presentation only and onboarding completes on the first non-blank display_name,
+    as the contract states.'
+  - 'Accepted minor limits (non-blocking): the contract writes the delete path as
+    /sessions/{id} while decision 7 and the OpenAPI test use /sessions/{session_id}
+    — only the placeholder name differs and the URL is identical, the same informal
+    {id} style other contracts use; the Impact section says ''OpenAPI gains five /api/me/*
+    operations'' where the contract has six operations over five paths (the case tests
+    still exercise all six, and the OpenAPI test checks the five path keys); ACC-004
+    onboards with an explicit kg rather than proving the migration/ORM default by
+    itself.'
+  - 'Confirm and runtime-only items, not defects: decision 4''s header requirement
+    on /api/me writes is not in profile-api (confirmed in the plan, the web obligation
+    is stated, and the auth-api behaviour stays unchanged), decision 6 leaves the
+    device content to the producer because the contract names the field without its
+    format, PostgreSQL Uuid and server-default behaviour are unexecuted, tzdata resolution
+    inside python:3.13-slim is unexecuted, the friendly device label, the browser-zone
+    fallback, the timezone warning and lb presentation are web-side, and revocation
+    is asserted through the API rather than the database.'
+  - 'Not executed: no pytest run or alembic upgrade in the worktree; this review is
+    read-only and every statement comes from the pinned sources plus the T02 suite
+    that already runs at the base.'
+  conclusion: 'The plan covers the reviewed scope and is implementable at 6d5243c
+    against the frozen profile-api contract, the re-frozen auth-api 2342f8e and release-readiness
+    2.1. The two review-3 findings are resolved: phase profile declares tests/test_acc_profile.py,
+    and the double-submit requirement is confined to a separate safe-method-aware
+    csrf_dependency for /api/me so that /api/auth keeps origin-on-every-POST plus
+    header-on-logout and T03 changes no contract-visible auth behaviour (only the
+    sessions.device write on login and a behaviour-preserving current_session/current_member
+    refactor), leaving the producer T09 re-accredits intact. The three Markdown phase
+    sections match the YAML ids, review_depends_on mirrors the real coupling, every
+    file each phase writes is declared, all nine ACC cases have exactly one plausible
+    automated verification part bound to its owning phase, and the schema phase declares
+    its persisted-data transition with previous states, transformation, executability
+    on SQLite and an existing-data test link. No finding must be fixed before implementation;
+    the {id} vs {session_id} placeholder name, the ''five operations'' wording, the
+    confirm-marked profile-api header and device content, and the unexecuted PostgreSQL/tzdata
+    checks are accepted limits or runtime/web-side checks.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 33f496ec47d6163bae9338c9ac7aa25acfa80407fc08fd5a865ae06ac8a3a21f
+    review: *id001
+  profile:
+    fingerprint: 30d81c96510bbf00c35b6d92918aab569204654152c0d68113425b4ffb117081
+    review: *id001
+  security:
+    fingerprint: f234f1d9764c0b9c408b045aa8056138d95176426951501f9dbcee34bc82a6d8
+    review: *id001
+markdown_sha256: ee1b0b7785c540d7e3a099b4c7c9d55590a5903c8188eedf34e8ca635d167db5
+completed_phases:
+- schema
+- profile
+- security
+plan_check:
+  tested: 334ced5e12d7e57883113c44c52d5c710a3ce262
+  markdown_sha256: ee1b0b7785c540d7e3a099b4c7c9d55590a5903c8188eedf34e8ca635d167db5
+  review:
+    examined:
+    - Immutable reviewed plan.md ee1b0b7785c540d7e3a099b4c7c9d55590a5903c8188eedf34e8ca635d167db5,
+      all schema/profile/security phases, decisions and verification parts
+    - 'Tested commit 334ced5e12d7e57883113c44c52d5c710a3ce262 relative to base 6d5243c79673f318de5bc0de20078f4d8930be26:
+      models, migration, authentication dependencies and login, me package, CSRF,
+      main, requirements and tests'
+    - Default suite attempt 8b0e35ca9eeb4136, persisted suite.log and JUnit evidence
+      bound to tested commit
+    - Previous assessment of 8cde85d and the corrective diff for current-session cookie
+      deletion
+    evidence:
+    - 'Schema: Member has non-null timezone/units/theme with matching ORM and server
+      defaults Europe/Madrid/kg/light; Session.device is nullable. 0002_profile adds
+      and drops precisely those columns. test_profile_migration_defaults_existing_rows
+      preserves an existing member name/email and a session token/timestamp while
+      checking backfilled defaults and null device; test_profile_migration_downgrade_and_upgrade
+      verifies columns disappear and return. Both pass, as does existing head/base/head
+      regression.'
+    - 'Profile: router exposes authenticated GET/PUT profile and PUT preferences with
+      response schemas. Updates trim names, reject blanks and overlong names, validate
+      ZoneInfo before mutation, and constrain units/theme. Locale is es-ES. Assigned
+      ACC-001/002/004/005/006/009 tests assert onboarding, defaults, persisted edits,
+      unchanged values after invalid input and theme persistence across login. All
+      13 profile tests pass; preference changes alone do not complete onboarding.'
+    - 'CSRF: new safe-method-aware dependency applies origin plus double-submit to
+      me mutations. Read tests with foreign Origin return 401 without a session. Tests
+      reject absent/mismatched headers and foreign origins on writes. Existing auth
+      csrf and auth router policies remain unchanged, and the complete existing authentication
+      suite passes.'
+    - 'Security: current_session retains token rotation and previous-token overlap;
+      current_member still resolves the same member. Login captures truncated User-Agent.
+      Session listing filters revoked/expired rows, orders newest first and marks
+      the current row. Password length is checked before current password; correct
+      updates keep the current row and revoke other active rows in the same commit.
+      Assigned ACC-010/011/012 tests verify login with old/new passwords, continued
+      current access, revoked client 401 and unchanged sessions on wrong password.
+      Ownership/unknown-id 404, device truncation, expiry filtering, short passwords
+      and unauthenticated reads also pass.'
+    - 'Prior defect resolved: DELETE current session now returns an explicit 204 response
+      with only deletion cookies, discarding dependency rotation headers. test_ending_current_session_clears_cookies
+      advances 15 minutes, deletes the current row, verifies both cookies are absent
+      and auth/me returns 401. It passes in the new pinned attempt.'
+    - OpenAPI test checks all six methods on the five planned paths. client_factory
+      shares the database and fake clock across clients while ExitStack cleans clients
+      and the get_db override. Full official command python -m pytest --junitxml=artifacts/backend-tests.xml
+      reports 66 passed, zero failures, 12 dependency/config deprecation warnings.
+      Checkout is clean and git diff --check passes.
+    - 'Limits match the reviewed plan: migrations execute on SQLite, not PostgreSQL;
+      browser timezone fallback, unit rendering, friendly device labels and manual
+      product validation belong to web/delivery. No additional persisted-data transformation
+      or shared-contract change was introduced.'
+    conclusion: All reviewed schema, profile and security phases and their intended
+      automated tests are implemented at tested commit 334ced5e12d7e57883113c44c52d5c710a3ce262.
+      All nine task verification parts and the complete regression suite pass. The
+      previous assessed cookie deletion issue is corrected with executable regression
+      evidence. No unresolved implementation finding remains; ready for harness-controlled
+      integration approval.
+tested: 334ced5e12d7e57883113c44c52d5c710a3ce262
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: 8b0e35ca9eeb4136
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 334ced5e12d7e57883113c44c52d5c710a3ce262
+    contracts:
+      contracts:
+        profile-api:
+          path: profile-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: b112f58e95bf9f4966859e9f5c800baf1b3dc45eacdcf8841e5f8425f66ba8cc
+      points:
+        ACC-001/task-part: 3cb079344f7582070f07a7fb168def9a61dbb5877527ef4ed196363253abc37d
+        ACC-002/task-part: 02dcfd65aa6ece21e4ede60e0660acf96d4a8872d6f7db5498476c51fc98e3c7
+        ACC-004/task-part: 38164621012f049195cb97bbde9cc084d68f0dbcdccd7e97e861dcaef911daf7
+        ACC-005/task-part: 2f2657384d02a94f1c14d024a8d1856232d0a95b444deee87693867b23193743
+        ACC-006/task-part: d65b15bc423e2dca63dd91cfed8030d76bed975e7f04a319bceebd195174ac9d
+        ACC-009/task-part: f98142a07fdad31c96b96461d0dcf15d3288d50486ffcce011bc09f9a2112794
+        ACC-010/task-part: f32b7020edc84f864a7faccd4c95998fec1bfaefc5d55f9a4a17ebef51521a66
+        ACC-011/task-part: 728c5d2e7fc6baeeead1d8cd0f47a529393da45356af7313d7a273d7acc6fd61
+        ACC-012/task-part: 7fe344ec63235a8ff61df1fafe45f646ea4f1af768ee1abd1b8bf3d1334355d6
+        TASK/phase-schema: 495eb75c5ac3dc05f4d9434c761089d9442e3c9fcf7581fe50a22be4a5a7b763
+        TASK/phase-profile: 3ae863d213ec4ce71eec37c45bca21230ff46b0d7c1e07c12da64dd98e6820c1
+        TASK/phase-security: fe4893cdf0587538050dd4cc8a354c5934256af16e50fd3680c235b2fa329bed
+    environment: {}
+  reports:
+    junit-0.xml: a191c527ba21d6a70771ced3935b3c9711c2e086371b2d953c69747a201d3472
+  log: b41e7da653dc9d1d71ac36fdbc1697743c19302e091ba51a4537657070e7dd52
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T03-fitos-backend/74e3b4ee0ad8fd3d4fa808160eca056a41eff5a5c03aca88e94054367f68e2d1/8b0e35ca9eeb4136

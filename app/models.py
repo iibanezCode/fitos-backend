@@ -13,6 +13,9 @@ class Member(Base):
     password_hash: Mapped[str] = mapped_column(String(512))
     email_verified_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
     display_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    timezone: Mapped[str] = mapped_column(String(64), default='Europe/Madrid', server_default='Europe/Madrid')
+    units: Mapped[str] = mapped_column(String(2), default='kg', server_default='kg')
+    theme: Mapped[str] = mapped_column(String(8), default='light', server_default='light')
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), default=clock.now)
 
 class Session(Base):
@@ -25,6 +28,7 @@ class Session(Base):
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), default=clock.now)
     expires_at: Mapped[object] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    device: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
 class EmailToken(Base):
     __tablename__ = 'email_tokens'

@@ -35,3 +35,34 @@ def test_migrate_retries_until_database_is_ready(monkeypatch):
     monkeypatch.setattr(migrate.time, 'sleep', lambda _: None)
     migrate.migrate()
     assert len(calls) == 3
+
+
+def test_profile_migration_defaults_existing_rows(tmp_path, monkeypatch):
+    url = f'sqlite:///{tmp_path}/profile.sqlite'
+    monkeypatch.setattr(settings, 'database_url', url)
+    config = Config('alembic.ini')
+    command.upgrade(config, '0001_identity')
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("insert into members (id, email, password_hash, display_name, created_at) values (:id, 'old@example.com', 'hash', 'Old name', '2026-01-01')"), {'id': '1' * 32})
+        conn.execute(text("insert into sessions (id, member_id, token_hash, rotated_at, created_at, expires_at) values (:id, :member, 'token-hash', '2026-01-01', '2026-01-01', '2026-02-01')"), {'id': '2' * 32, 'member': '1' * 32})
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        assert conn.execute(text('select email, display_name, timezone, units, theme from members')).one() == ('old@example.com', 'Old name', 'Europe/Madrid', 'kg', 'light')
+        assert conn.execute(text('select token_hash, device, created_at from sessions')).one() == ('token-hash', None, '2026-01-01')
+    engine.dispose()
+
+
+def test_profile_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
+    url = f'sqlite:///{tmp_path}/profile.sqlite'
+    monkeypatch.setattr(settings, 'database_url', url)
+    config = Config('alembic.ini')
+    command.upgrade(config, 'head')
+    command.downgrade(config, '0001_identity')
+    engine = create_engine(url)
+    assert not {'timezone', 'units', 'theme'} & {col['name'] for col in inspect(engine).get_columns('members')}
+    assert 'device' not in {col['name'] for col in inspect(engine).get_columns('sessions')}
+    command.upgrade(config, 'head')
+    assert {'timezone', 'units', 'theme'} <= {col['name'] for col in inspect(engine).get_columns('members')}
+    assert 'device' in {col['name'] for col in inspect(engine).get_columns('sessions')}
+    engine.dispose()

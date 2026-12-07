@@ -1,3 +1,4 @@
+from contextlib import ExitStack
 from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
@@ -27,14 +28,22 @@ def engine():
     result.dispose()
 
 @pytest.fixture
-def client(engine, fake_clock):
+def client_factory(engine, fake_clock):
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     def override():
         with factory() as db: yield db
     app.dependency_overrides[get_db] = override
-    with TestClient(app, headers={'Origin': 'http://localhost:8080'}) as client:
-        yield client
-    app.dependency_overrides.clear()
+    try:
+        with ExitStack() as stack:
+            def create(**kwargs):
+                return stack.enter_context(TestClient(app, headers={'Origin': 'http://localhost:8080'}, **kwargs))
+            yield create
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+@pytest.fixture
+def client(client_factory):
+    return client_factory()
 
 @pytest.fixture(autouse=True)
 def reset_throttles():

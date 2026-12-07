@@ -21,7 +21,7 @@ def login(data: Credentials, request: Request, response: Response, db: DBSession
     if not member or not valid: raise ApiError(401, 'invalid_credentials')
     if not member.email_verified_at: raise ApiError(403, 'email_unverified')
     token = tokens.new_token(); now = clock.now()
-    db.add(Session(member_id=member.id, token_hash=tokens.hash_token(token), rotated_at=now, created_at=now, expires_at=now+timedelta(days=30))); db.commit()
+    db.add(Session(member_id=member.id, token_hash=tokens.hash_token(token), rotated_at=now, created_at=now, expires_at=now+timedelta(days=30), device=request.headers.get('user-agent', '')[:255] or None)); db.commit()
     set_session_cookie(response, token, 30*24*60*60)
     response.set_cookie('fitos_csrf', tokens.new_token(), httponly=False, samesite='lax', secure=settings.cookie_secure, max_age=30*24*60*60)
     return {'member': member_data(member)}

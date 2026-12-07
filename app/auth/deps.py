@@ -21,7 +21,7 @@ def find_session(db, token):
 def set_session_cookie(response, token, max_age):
     response.set_cookie('fitos_session', token, httponly=True, samesite='lax', secure=settings.cookie_secure, max_age=max_age)
 
-def current_member(request: Request, response: Response, db: DBSession = Depends(get_db)):
+def current_session(request: Request, response: Response, db: DBSession = Depends(get_db)):
     token = request.cookies.get('fitos_session')
     row = find_session(db, token)
     if not row: raise ApiError(401, 'unauthenticated')
@@ -29,6 +29,10 @@ def current_member(request: Request, response: Response, db: DBSession = Depends
     if row.token_hash == hash_token(token) and clock.aware(row.rotated_at) + timedelta(minutes=15) <= now:
         new = new_token(); row.previous_token_hash = row.token_hash; row.token_hash = hash_token(new); row.rotated_at = now
         db.commit(); set_session_cookie(response, new, int((clock.aware(row.expires_at)-now).total_seconds()))
+    return row
+
+
+def current_member(row: Session = Depends(current_session), db: DBSession = Depends(get_db)):
     return db.get(Member, row.member_id)
 
 def member_data(member):
