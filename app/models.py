@@ -81,6 +81,9 @@ class WorkoutSession(Base):
     started_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
     finished_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default='1')
+    draft_of: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    __table_args__ = (Index('uq_workout_sessions_draft_of', 'draft_of', unique=True),)
 
 
 class WorkoutSessionExercise(Base):
@@ -97,7 +100,7 @@ class WorkoutSessionSet(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     session_exercise_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('workout_session_exercises.id'), nullable=False, index=True)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
-    target_reps: Mapped[int] = mapped_column(Integer, nullable=False)
+    target_reps: Mapped[int | None] = mapped_column(Integer, nullable=True)
     weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(7, 2), nullable=True)
     reps: Mapped[int | None] = mapped_column(Integer, nullable=True)
     completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default='false')

@@ -1,0 +1,58 @@
+from datetime import datetime
+from decimal import Decimal, ROUND_HALF_UP
+from uuid import UUID
+from pydantic import BaseModel, Field, field_validator
+
+
+class StartDraft(BaseModel):
+    routine_id: UUID
+
+
+class SetInput(BaseModel):
+    weight_kg: Decimal | None = Field(ge=0, le=Decimal('99999.99'), allow_inf_nan=False)
+    reps: int | None = Field(strict=True, ge=0, le=1000)
+    completed: bool = Field(strict=True)
+
+    @field_validator('weight_kg')
+    @classmethod
+    def round_load(cls, value):
+        return value.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP) if value is not None else None
+
+
+class ExerciseInput(BaseModel):
+    exercise_id: UUID
+    notes: str | None = Field(default=None, max_length=500)
+    sets: list[SetInput] = Field(max_length=40)
+
+
+class SaveDraft(BaseModel):
+    base_version: int = Field(strict=True, ge=1)
+    exercises: list[ExerciseInput] = Field(max_length=40)
+
+
+class SetResponse(BaseModel):
+    weight_kg: float | None
+    reps: int | None
+    target_reps: int | None
+    completed: bool
+
+
+class DraftExerciseResponse(BaseModel):
+    exercise_id: UUID
+    slug: str
+    name: str
+    notes: str | None
+    sets: list[SetResponse]
+
+
+class DraftResponse(BaseModel):
+    id: UUID
+    routine_id: UUID
+    routine_name: str
+    started_at: datetime
+    version: int
+    exercises: list[DraftExerciseResponse]
+
+
+class DraftEnvelope(BaseModel):
+    draft: DraftResponse
