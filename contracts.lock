@@ -15,3 +15,6 @@ entries:
   history-api.md:
     revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
     sha256: a57781c314c1b1c3365197ea252811f5229d8a03d4cd51bd74df70ea6bf40fd0
+  progress-api.md:
+    revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+    sha256: a7592747fd140c987e4c55c219f1e71171c6f4db187bb6d793fb846f4f30f823
