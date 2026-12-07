@@ -36,5 +36,8 @@ app.include_router(routines_router)
 from app.workouts.router import router as workouts_router
 app.include_router(workouts_router)
 
+from app.progress.router import router as progress_router
+app.include_router(progress_router)
+
 from app.history.router import router as history_router
 app.include_router(history_router)
