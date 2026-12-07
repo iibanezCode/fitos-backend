@@ -9,3 +9,6 @@ entries:
   routines-api.md:
     revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
     sha256: 991362a0a495aa2442ff1d2ff284a3cdf041256654646100344ab0aefa5d12e5
+  session-api.md:
+    revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+    sha256: bea6e634fcb1bf71cc475505b32e6e68a198dde447d93764159ac8c574562c7d

@@ -128,3 +128,65 @@ def test_catalog_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
     with engine.connect() as conn:
         assert conn.execute(text('select count(*) from exercises')).scalar_one() == 60
     engine.dispose()
+
+
+
+def draft_database(tmp_path, monkeypatch):
+    config, engine, _ = catalog_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0003_catalog_routines')
+    with engine.begin() as conn:
+        exercise = conn.execute(text('select id from exercises limit 1')).scalar_one()
+        conn.execute(text("insert into routines (id, member_id, name, notes, created_at) values (:id, :member, 'Old routine', 'Routine note', '2026-01-01')"), {'id': '3'*32, 'member': '1'*32})
+        conn.execute(text("insert into workout_sessions (id, member_id, routine_id, routine_name, started_at, finished_at, deleted_at) values (:id, :member, :routine, 'Old routine', '2026-01-01', '2026-01-02', null)"), {'id': '4'*32, 'member': '1'*32, 'routine': '3'*32})
+        conn.execute(text("insert into workout_session_exercises (id, session_id, position, exercise_id, notes) values (:id, :session, 0, :exercise, 'Old note')"), {'id': '5'*32, 'session': '4'*32, 'exercise': exercise})
+        conn.execute(text("insert into workout_session_sets (id, session_exercise_id, position, target_reps, weight_kg, reps, completed) values (:id, :exercise, 0, 8, 42.5, 7, true)"), {'id': '6'*32, 'exercise': '5'*32})
+        before = {table: [dict(row) for row in conn.execute(text(f'select * from {table}')).mappings()] for table in ('members', 'routines', 'workout_sessions', 'workout_session_exercises', 'workout_session_sets')}
+    return config, engine, before
+
+
+def test_draft_migration_keeps_existing_sessions(tmp_path, monkeypatch):
+    config, engine, before = draft_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        for table, rows in before.items():
+            actual = [dict(row) for row in conn.execute(text(f'select * from {table}')).mappings()]
+            assert [{k: row[k] for k in rows[0]} for row in actual] == rows
+        assert conn.execute(text('select version, draft_of from workout_sessions')).one() == (1, None)
+    engine.dispose()
+
+
+def test_draft_migration_allows_one_draft_per_member(tmp_path, monkeypatch):
+    import pytest
+    from sqlalchemy.exc import IntegrityError
+    config, engine, _ = draft_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    insert = text("insert into workout_sessions (id, member_id, routine_id, routine_name, started_at, draft_of) values (:id, :member, :routine, 'Draft', '2026-01-01', :owner)")
+    with engine.begin() as conn:
+        for identity, owner in [('7'*32, None), ('8'*32, None), ('9'*32, '1'*32)]:
+            conn.execute(insert, {'id': identity, 'member': '1'*32, 'routine': '3'*32, 'owner': owner})
+    with pytest.raises(IntegrityError):
+        with engine.begin() as conn:
+            conn.execute(insert, {'id': 'a'*32, 'member': '1'*32, 'routine': '3'*32, 'owner': '1'*32})
+    with engine.connect() as conn:
+        assert conn.execute(text('select count(*) from workout_sessions')).scalar_one() == 4
+    engine.dispose()
+
+
+def test_draft_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
+    config, engine, before = draft_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    with engine.begin() as conn:
+        conn.execute(text('update workout_session_sets set target_reps = null'))
+        conn.execute(text("insert into workout_session_sets (id, session_exercise_id, position, target_reps, reps, completed) values (:id, :exercise, 1, null, null, false)"), {'id': '7'*32, 'exercise': '5'*32})
+    command.downgrade(config, '0003_catalog_routines')
+    with engine.connect() as conn:
+        assert conn.execute(text('select target_reps from workout_session_sets order by position')).scalars().all() == [7, 1]
+        assert conn.execute(text('select count(*) from workout_sessions')).scalar_one() == 1
+        for table in ('members', 'routines', 'workout_sessions', 'workout_session_exercises'):
+            assert [dict(row) for row in conn.execute(text(f'select * from {table}')).mappings()] == before[table]
+    assert not {'version', 'draft_of'} & {c['name'] for c in inspect(engine).get_columns('workout_sessions')}
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        assert conn.execute(text('select version, draft_of from workout_sessions')).one() == (1, None)
+        assert conn.execute(text('select target_reps from workout_session_sets order by position')).scalars().all() == [7, 1]
+    engine.dispose()
