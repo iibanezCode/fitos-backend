@@ -266,9 +266,90 @@ review:
     decision: resolved
   - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
     decision: resolved
-state: draft
+state: planned
 dependencies:
   T03:
     repo: fitos-backend
     commit: bad7e12ea48a3e773188b25a01ca87ba1e4a608b
     tested: 334ced5e12d7e57883113c44c52d5c710a3ce262
+independent_review: &id001
+  examined:
+  - request.json, plan.yaml and plan.md (hashes as listed in the request)
+  - DSDD model 4.7.1, 4.7.2, 4.7.4 and roles.md result format
+  - show.py --propose case IDs RTN-001..RTN-010 for T04
+  - contracts/routines-api.md (sha256 991362a0... matches the request and the plan),
+    session-api.md, delta_RTN.md, decisions.md, propose.yaml test names
+  - 'pinned fitos-backend 1d5cf2c: app/main.py, models.py, errors.py, security/csrf.py,
+    auth/deps.py, db.py, clock.py, me/router.py, alembic 0002_profile.py and env.py,
+    tests/conftest.py, test_migrations.py, test_acc_profile.py, test_auth_session.py,
+    test_auth_contract.py, test_profile_openapi.py, contracts.lock, dsdd.yaml, Dockerfile'
+  evidence:
+  - 'Coverage: RTN-001 q=press includes Press banca; RTN-002 casefold substring check
+    means ''triceps'' does not match ''tríceps'', so Extensión de tríceps is omitted
+    unaccented and returned accented (D22); RTN-003 the 60-item seed has 11+10+9+5+5+15+5=60
+    entries, the response model is only id/slug/name; RTN-004/005 map to 201 ordered
+    and 422 with nothing stored; RTN-006 snapshot copies name, exercises and sets
+    so a PUT cannot alter a finished session, and a new snapshot reflects the edit;
+    RTN-007 member-scoped queries give 404 on GET and PUT; RTN-008 Python sort with
+    three performed, two never-performed and equal-timestamp fallback.'
+  - Test names and classname tests.test_rtn for all eight cases match the names recorded
+    in propose.yaml; every verification part has an automated link and phase test_links
+    use the same suite 'default' as dsdd.yaml.
+  - 'Code claims verified: ApiError/RequestValidationError(422 invalid_request)/HTTPException
+    mapping in errors.py; csrf_dependency skips GET and, for mutating requests with
+    a session, checks origin plus the fitos_csrf cookie against X-CSRF-Token; me router
+    uses prefix plus csrf_dependency; main.py includes auth and me routers last; conftest
+    builds the schema with create_all, has client_factory for a second member, and
+    no catalog seeding; contracts/ and contracts.lock hold only auth-api and profile-api;
+    test_contract_copies_match_the_lock checks lock sha256 against files; Dockerfile
+    runs python -m app.migrate before uvicorn; Alembic head is 0002_profile with down_revision
+    0001_identity; alembic/env.py uses Base.metadata.'
+  - 'Data handling: only phase schema (alembic/versions/0003_catalog_routines.py)
+    matches migration paths and declares changes_data true, previous_states, transformation,
+    tests and three automated test_links, including test_catalog_migration_keeps_existing_members_and_seeds_the_catalog
+    with existing member and session rows (pattern of test_profile_migration_defaults_existing_rows).
+    Routine and session rows are written only at runtime by the API or by tests; seed.load(db)
+    is test-only; no route calls snapshot.start_from_routine. No existing table is
+    altered, so no undeclared data change was found. Limit: inspection was of the
+    plan text and pinned base, not of code not yet written.'
+  - 'Phase dependencies: catalog->schema, routines->schema+catalog, performed->schema+routines,
+    contract->catalog+routines match the files each phase edits (main.py, service.py
+    and schemas.py, test_rtn.py are shared and ordered).'
+  - 'Scope and contract: routes, status codes, 404 for foreign routes and no delete/archive/duplicate
+    match routines-api.md; extra slug/name per routine exercise is additive; D11 (60
+    exercises, hidden muscle/equipment, owner review gate in Decision 10), D22 and
+    D23 are honored; workout-session tables are declared as a confirmable scope call,
+    no /sessions routes, drafts/versions left to T05/T06 and deleted_at left for T07,
+    so no overlap with those tasks.'
+  - 'Observations that are not defects: plan.md writes contract revision as short
+    ''b8d757e'' while the request and existing lock entries use the full 40-char revision,
+    so the implementer should write the full revision in contracts.lock; the fake_clock
+    does not affect model column defaults bound at class definition, which the plan
+    already avoids by setting finished_at explicitly and passing now to start_from_routine;
+    replacing routine_exercises under a unique (routine_id, position) index needs
+    delete-flush before insert in the implementation, which test_editing_a_routine_replaces_its_exercises_in_order
+    would expose.'
+  conclusion: 'The plan covers the reviewed scope: all RTN-001..RTN-008 have real
+    automated contributions that would satisfy their Given/When/Then, claims about
+    the pinned code are accurate, phase paths and review_depends_on are sound, the
+    one persisted-data phase is fully declared, and no conflict with the frozen contract,
+    D11/D22/D23 or T05/T06/T07 was found. No findings.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 6a66816293ba6ebd1c74a7821b68764de7022d3d2b319c00c70baab8b99b224f
+    review: *id001
+  catalog:
+    fingerprint: 191e8f853a8daa1b3d21658a58f358c6452ba235b724d8ea3d9957f8c3fcea73
+    review: *id001
+  routines:
+    fingerprint: d6740b6599c17a14cdd5f556d74e418e4289e0fb05baa2310e94cdf8ba2dc7d7
+    review: *id001
+  performed:
+    fingerprint: fa02f8c6e5930308d6708a570c75e3f4f5e265771e4d0b98f4ef61243b5dfb29
+    review: *id001
+  contract:
+    fingerprint: 1841907cfd916720790c0bc8a0bc4c01a0e239a58aec1c2d7eaa56528ce4d536
+    review: *id001
+markdown_sha256: c7aeb8d67f1ef1afb498fc3e2048dd996db3315b20ef02def3b468a387a077e2
+completed_phases: []
