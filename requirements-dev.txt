@@ -2,3 +2,4 @@
 httpx>=0.28,<1
 pytest>=8,<10
 aiosmtpd>=1.4,<2
+pyyaml>=6,<7

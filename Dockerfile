@@ -10,6 +10,8 @@ COPY alembic ./alembic
 FROM base AS test-deps
 COPY requirements-dev.txt .
 RUN pip install --no-cache-dir -r requirements-dev.txt
+COPY contracts ./contracts
+COPY contracts.lock .
 COPY tests ./tests
 
 FROM test-deps AS test
