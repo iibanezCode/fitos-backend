@@ -1,0 +1,274 @@
+phases:
+- id: schema
+  goal: Catalog, routine and workout-session tables with one reversible migration
+    that seeds the exercise catalog
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - the database is at 0002_profile with members, sessions and email_tokens rows and
+    none of the catalog, routine or workout-session tables
+  transformation: create exercises, routines, routine_exercises, workout_sessions,
+    workout_session_exercises and workout_session_sets; insert the reviewed seed of
+    60 exercises with ids derived from the slug; members, sessions and email_tokens
+    are not touched; downgrade drops the six tables
+  paths:
+  - app/models.py
+  - app/catalog/__init__.py
+  - app/catalog/seed.py
+  - alembic/versions/0003_catalog_routines.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_catalog_migration_keeps_existing_members_and_seeds_the_catalog
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_catalog_migration_seed_matches_the_seed_module
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_catalog_migration_downgrade_and_upgrade
+- id: catalog
+  goal: Authenticated exercise search that matches the Spanish name ignoring letter
+    case only and never exposes muscle group or equipment
+  review_depends_on:
+  - schema
+  paths:
+  - app/catalog/router.py
+  - app/catalog/schemas.py
+  - app/catalog/__init__.py
+  - app/main.py
+  - tests/conftest.py
+  - tests/test_rtn.py
+  tests:
+  - tests/test_rtn.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_requests_without_a_session_are_unauthenticated
+- id: routines
+  goal: Create, read, list and replace routines scoped to the signed-in member
+  review_depends_on:
+  - schema
+  - catalog
+  paths:
+  - app/routines/__init__.py
+  - app/routines/router.py
+  - app/routines/schemas.py
+  - app/routines/service.py
+  - app/main.py
+  - tests/test_rtn.py
+  tests:
+  - tests/test_rtn.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_routine_rejects_unknown_exercises_and_invalid_targets
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_editing_a_routine_replaces_its_exercises_in_order
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_routine_writes_need_the_csrf_header
+- id: performed
+  goal: Snapshot a routine into a workout session and derive last performed from finished
+    sessions
+  review_depends_on:
+  - schema
+  - routines
+  paths:
+  - app/routines/snapshot.py
+  - app/routines/service.py
+  - app/routines/schemas.py
+  - app/models.py
+  - tests/test_rtn.py
+  tests:
+  - tests/test_rtn.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_deleted_session_does_not_count_as_performed
+- id: contract
+  goal: Vendor the routines-api contract and prove the OpenAPI document describes
+    every new route
+  review_depends_on:
+  - catalog
+  - routines
+  paths:
+  - contracts/routines-api.md
+  - contracts.lock
+  - tests/test_rtn_openapi.py
+  tests:
+  - tests/test_rtn_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_openapi
+    name: test_openapi_describes_every_catalog_and_routine_route
+verification_parts:
+- case: RTN-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_search_matches_the_spanish_name_ignoring_case
+- case: RTN-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_search_does_not_ignore_accents
+- case: RTN-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_the_seed_has_unique_slugs_and_hides_muscle_and_equipment
+- case: RTN-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_member_creates_a_routine
+- case: RTN-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_routine_needs_an_exercise
+- case: RTN-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_editing_a_routine_does_not_change_a_finished_session
+- case: RTN-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_another_member_s_routine_is_not_found
+- case: RTN-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_routines_are_ordered_by_last_performed_then_name
+schema: 1
+repo: fitos-backend
+task: T04
+proposal: 01-member-identity-strength-logging
+revision: eaa917881fb6ec21701321efd6497b105f36bff4
+base: 1d5cf2c51d1870664b4c450884f4d35c488b20fd
+agreement: 8a5eceebc7adf4a7a8fac6ceb56507662d51c100d63dc3a89a7c908a33bd2d5e
+task_definition:
+  id: T04
+  repo: fitos-backend
+  title: Exercise catalog seed and routines
+  cases:
+  - RTN-001
+  - RTN-002
+  - RTN-003
+  - RTN-004
+  - RTN-005
+  - RTN-006
+  - RTN-007
+  - RTN-008
+  depends_on:
+  - T03
+review:
+  reason: Clarify the auth contract and include web password recovery; accredit the
+    existing producer
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: shared contract changed
+    source: derived
+  - task: T02
+    repo: fitos-web
+    reason: shared contract changed; task definition changed
+    source: derived
+  - task: T03
+    repo: fitos-backend
+    reason: depends on affected task T02
+    source: derived
+  - task: T03
+    repo: fitos-web
+    reason: depends on affected task T02
+    source: derived
+  - task: T04
+    repo: fitos-backend
+    reason: depends on affected task T03
+    source: derived
+  - task: T04
+    repo: fitos-web
+    reason: depends on affected task T03
+    source: derived
+  - task: T05
+    repo: fitos-backend
+    reason: depends on affected task T04
+    source: derived
+  - task: T05
+    repo: fitos-web
+    reason: depends on affected task T04
+    source: derived
+  - task: T06
+    repo: fitos-backend
+    reason: depends on affected task T05
+    source: derived
+  - task: T06
+    repo: fitos-web
+    reason: depends on affected task T05
+    source: derived
+  - task: T07
+    repo: fitos-backend
+    reason: depends on affected task T06
+    source: derived
+  - task: T07
+    repo: fitos-web
+    reason: depends on affected task T06
+    source: derived
+  - task: T08
+    repo: fitos-backend
+    reason: depends on affected task T07
+    source: derived
+  - task: T08
+    repo: fitos-web
+    reason: depends on affected task T07
+    source: derived
+  - task: T09
+    repo: fitos-backend
+    reason: depends on affected task T02; shared contract changed; task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T01-F652a448627354745875eb3c7a14ab618
+    decision: resolved
+  - finding: fitos-web-T01-F750fcf514f6241399dd84ec96f082aed
+    decision: resolved
+  - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
+    decision: resolved
+state: draft
+dependencies:
+  T03:
+    repo: fitos-backend
+    commit: bad7e12ea48a3e773188b25a01ca87ba1e4a608b
+    tested: 334ced5e12d7e57883113c44c52d5c710a3ce262
