@@ -1,0 +1,344 @@
+phases:
+- id: foundation
+  goal: Settings, database layer, identity schema migration, error envelope and runtime
+    wiring
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - no identity tables; the database holds only what other tools created (the backend
+    has no schema yet)
+  transformation: create members, sessions, email_tokens tables with unique lower-cased
+    email and hashed-token columns; no row is rewritten
+  paths:
+  - app/config.py
+  - app/db.py
+  - app/models.py
+  - app/errors.py
+  - app/clock.py
+  - app/migrate.py
+  - app/main.py
+  - alembic.ini
+  - alembic/env.py
+  - alembic/versions/0001_identity.py
+  - requirements.txt
+  - requirements-dev.txt
+  - Dockerfile
+  - tests/conftest.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py::test_upgrade_keeps_existing_rows
+  - tests/test_migrations.py::test_upgrade_downgrade_upgrade
+  - tests/test_migrations.py::test_migrate_retries_until_database_is_ready
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_upgrade_keeps_existing_rows
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_upgrade_downgrade_upgrade
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_migrate_retries_until_database_is_ready
+- id: primitives
+  goal: Argon2id hashing, hashed single-use tokens, throttling, CSRF checks and the
+    SMTP mailer
+  review_depends_on:
+  - foundation
+  paths:
+  - app/security/__init__.py
+  - app/security/passwords.py
+  - app/security/tokens.py
+  - app/security/throttle.py
+  - app/security/csrf.py
+  - app/mail.py
+  - app/auth/__init__.py
+  - app/auth/schemas.py
+  - app/auth/router.py
+  - app/main.py
+  - requirements.txt
+  - requirements-dev.txt
+  - tests/conftest.py
+  - tests/test_security.py
+  - tests/test_mailer.py
+  tests:
+  - tests/test_security.py
+  - tests/test_mailer.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_security
+    name: test_password_hash_is_argon2id_and_verifies
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_security
+    name: test_token_is_stored_only_as_hash
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_security
+    name: test_csrf_rejects_foreign_origin_and_missing_double_submit
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_mailer
+    name: test_smtp_mailer_delivers_to_the_configured_server
+- id: register-verify
+  goal: Register, verify and resend routes
+  review_depends_on:
+  - foundation
+  - primitives
+  paths:
+  - app/auth/__init__.py
+  - app/auth/registration.py
+  - tests/test_auth_register.py
+  - tests/test_auth_verify.py
+  tests:
+  - tests/test_auth_register.py
+  - tests/test_auth_verify.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_register_requires_an_allowed_origin
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_resend_for_unknown_email_answers_202
+- id: session
+  goal: Sign in, sign out, /me, the authenticated-member dependency and session rotation
+  review_depends_on:
+  - foundation
+  - primitives
+  - register-verify
+  paths:
+  - app/auth/__init__.py
+  - app/auth/sessions.py
+  - app/auth/deps.py
+  - tests/test_auth_session.py
+  tests:
+  - tests/test_auth_session.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_logout_with_session_requires_the_csrf_header
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_session_rotates_after_15_minutes_and_keeps_previous_token_for_60s
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_session_expires_after_30_days
+- id: reset
+  goal: Forgot-password and reset routes that revoke every session, plus OpenAPI coverage
+  review_depends_on:
+  - foundation
+  - primitives
+  - session
+  paths:
+  - app/auth/__init__.py
+  - app/auth/password_reset.py
+  - tests/test_auth_reset.py
+  - tests/test_auth_openapi.py
+  tests:
+  - tests/test_auth_reset.py
+  - tests/test_auth_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_forgot_password_never_answers_429
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_reset_with_short_password_is_422_and_keeps_the_token
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_openapi
+    name: test_openapi_describes_every_auth_route
+verification_parts:
+- case: AUT-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_001_new_email_gets_check_email_and_one_mail
+- case: AUT-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_002_existing_email_gets_identical_response
+- case: AUT-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_003_short_password_is_rejected
+- case: AUT-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_004_valid_link_verifies_the_account
+- case: AUT-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_005_expired_or_used_link_is_410
+- case: AUT-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_006_resend_is_limited_by_cooldown
+- case: AUT-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_007_verified_member_signs_in_with_httponly_samesite_lax_cookie
+- case: AUT-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_008_wrong_credentials_are_generic
+- case: AUT-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_009_unverified_account_gets_403_and_no_session
+- case: AUT-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_010_sixth_attempt_in_a_minute_is_limited
+- case: AUT-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_011_sign_out_ends_the_session
+- case: AUT-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_012_authenticated_route_needs_a_session
+- case: AUT-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_013_forgot_password_answers_the_same
+- case: AUT-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_014_reset_sets_password_and_revokes_every_session
+- case: AUT-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_015_used_reset_link_is_rejected
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: 01-member-identity-strength-logging
+revision: ca426305854e4ad531492697b24cc1001b6ae955
+base: f425b728296e27f8baf7d0a9c950e086c64e7d69
+agreement: 37e3f3e0910125b3c6265ba5887d8aee26ca9b8d4466753016547a0603347f03
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: 'Identity: register, verify, sign in and out, reset, SMTP wiring to Mailpit'
+  cases:
+  - AUT-001
+  - AUT-002
+  - AUT-003
+  - AUT-004
+  - AUT-005
+  - AUT-006
+  - AUT-007
+  - AUT-008
+  - AUT-009
+  - AUT-010
+  - AUT-011
+  - AUT-012
+  - AUT-013
+  - AUT-014
+  - AUT-015
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (5 phases, 15 verification_parts)
+  - 'fitos-backend at f425b72: Dockerfile, app/main.py, requirements*.txt, tests/test_health.py,
+    .dockerignore, dsdd.yaml, ci.yml'
+  - fitos-infra/compose.yaml (backend, db, mailpit, healthchecks)
+  - delta_AUT.md, propose.yaml T02 and contracts/auth-api.md
+  evidence:
+  - Single runtime CMD (sh -c app.migrate then uvicorn); alembic files copied in the
+    base stage so test-deps and runtime inherit them.
+  - Foundation conftest holds only engine, client and fake clock; mail outbox and
+    throttle fixtures are added in primitives after those modules exist.
+  - AUT-004 checks email_verified_at and no longer depends on login; sign-in is covered
+    by AUT-007 in session.
+  - primitives creates the app/auth skeleton and main.py include; later phases add
+    only an import line each.
+  - Default DB URL uses the literal password fitos-dev-only matching compose; mailpit
+    SMTP 1025 on the Compose network.
+  - Healthcheck 12 x 5 s covers the 30 s migration retry; start_period or depends_on
+    db recorded as infra follow-up.
+  - review_depends_on matches real dependencies; 15 cases each have one test_aut_NNN
+    test, classname tests.test_<module>, suite default.
+  - No alembic directory at base so 0001_identity.py is first; changes_data, previous_states,
+    transformation and tests declared. No undeclared data change found. Nothing executed
+    (read-only); PostgreSQL behaviour of Uuid and the lower-case email unique index
+    is untested.
+  conclusion: The plan matches the pinned code and compose.yaml, covers all 15 cases
+    with linked automated tests and declares the migration. Only the confirm-marked
+    contract deviations remain, which go to proposal review.
+  data_changes: []
+phase_reviews:
+  foundation:
+    fingerprint: 9ac2737f51f2986d85e388e2d52f89ad669450e10a74823f52d8a746ce205ec4
+    review: *id001
+  primitives:
+    fingerprint: 25343227db222ab3e602ec21b05d406a7495870178b168e0c14afbc62a0f2555
+    review: *id001
+  register-verify:
+    fingerprint: 12772d1c88f1370bdaa66142321a9dcbfca8b16a75415d3105ee80a09c56d16c
+    review: *id001
+  session:
+    fingerprint: b2fa615a3c2ce009801f43afcc9376847e8a16e2dec8a7259f0a148fd744b387
+    review: *id001
+  reset:
+    fingerprint: 2a8b9e7ed36fdc7bede33ae7044fdf287cd18a0bd453351b2a2d074db2e4b960
+    review: *id001
+markdown_sha256: 904ffe16d18ec2d10df10a677f5068edef236663e19e89b47d9eba8c843893a1
+completed_phases: []
