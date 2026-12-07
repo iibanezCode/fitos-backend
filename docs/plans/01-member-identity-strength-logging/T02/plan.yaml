@@ -292,7 +292,7 @@ task_definition:
   - AUT-014
   - AUT-015
 review: {}
-state: planned
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -341,4 +341,89 @@ phase_reviews:
     fingerprint: 2a8b9e7ed36fdc7bede33ae7044fdf287cd18a0bd453351b2a2d074db2e4b960
     review: *id001
 markdown_sha256: 904ffe16d18ec2d10df10a677f5068edef236663e19e89b47d9eba8c843893a1
-completed_phases: []
+completed_phases:
+- foundation
+- primitives
+- register-verify
+- session
+- reset
+plan_check:
+  tested: 76f568f7ed0e172a4b76e56ab1d9ec2376e93f06
+  markdown_sha256: 904ffe16d18ec2d10df10a677f5068edef236663e19e89b47d9eba8c843893a1
+  review:
+    examined:
+    - request.json and reviewed plan.md
+    - git diff f425b72.. in the T02 worktree (39 files)
+    - app/, alembic/, Dockerfile, requirements and all tests
+    evidence:
+    - 'csrf.py: origin check everywhere, double submit only for logout with a valid
+      session; tests for revoked cookies and logout'
+    - Expiry tests for verify (24 h), reset (1 h) and session (30 days); new token
+      invalidates the previous one, with tests
+    - Error envelope test covers 404, 405 and 422 invalid_request; register handles
+      IntegrityError and has a concurrency test
+    - All 30 test_links exist in tests/; AUT-001..015 names match the plan
+    - Migration 0001 with existing-rows, downgrade/upgrade and retry tests; Dockerfile
+      CMD and config defaults match decision 10
+    - Changed paths are the plan paths plus contracts and plan files; pytest 38 passed
+    conclusion: The plan is fully implemented; only accepted minor points remain (throttle
+      without purge, email format unchecked, PostgreSQL untested).
+    data_changes: []
+tested: 76f568f7ed0e172a4b76e56ab1d9ec2376e93f06
+configuration_specs_sha: ca426305854e4ad531492697b24cc1001b6ae955
+local_attempts:
+- attempt: 9f64fe0a0be94c97
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 76f568f7ed0e172a4b76e56ab1d9ec2376e93f06
+    contracts:
+      contracts:
+        auth-api:
+          path: auth-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: b24a9c3e1a437eb8fb98eb1a1075340cc1be79ee00ef3ee21fcc81f5cfcbcaa4
+      points:
+        AUT-001/task-part: ca3fd28e5c6559c1f1fdfde0f4c6a00ed3bad53ea2d54fd39c27e29bae96dcbb
+        AUT-002/task-part: 5f9ef3edfef3a65ccc473917b750139606507a968845727daa55124a9293cc2c
+        AUT-003/task-part: 4f2f5f9321b7263d79bfbf8ce6e36a87dbb0b6ee5b2e655c26b9e9aab1da41b1
+        AUT-004/task-part: 05f09cd21336e5484e6faabf70924a06a4ffa597b8f0b358d3b742be5c8a6142
+        AUT-005/task-part: a4ac2badb16a69bd3cb3765e983a04b2da72072e2c21c95410aec49045e1c66b
+        AUT-006/task-part: 1fab009f9a9587e120c6f758ea82f6688713f960e3eb6dac58b9b22dab395f71
+        AUT-007/task-part: 8c372971c1ed6fd203cee614bcb9605fcf51a6311798d56a50a8982f49fb9601
+        AUT-008/task-part: 49148ce2776a5b94d946a0206b9c24060816f5761a81d701dd16d63f99cfa1c5
+        AUT-009/task-part: 212ed6b99fc52d8d645c91d646ec889915fc7c853332f67522970e08a2f880be
+        AUT-010/task-part: 47f01a3cf1b227a18974becb3f598b7443c7df3ac7220b873ccc7dd2d7ebd2f6
+        AUT-011/task-part: 964bea5d060d826ab9f7d46c01d5c949512a5c0d5abf2b37d0f852fa3ff3935c
+        AUT-012/task-part: 104241ecbed513cbf297ea8bd05dcc1fa454d3341b00ddbaf262c2bfdb191276
+        AUT-013/task-part: 7d25f8701c7cc3dde983435840986ea92a566b1493c8d4f7cad7c173fd78e080
+        AUT-014/task-part: 181027e417b30d5be66924eb77845a0ef11801858b3767c40de2659c34140762
+        AUT-015/task-part: fc9058216816ba8e95fc3a2185d2d0cefccfa24e8461f8443010a6000b989190
+        TASK/phase-foundation: 8758ecf37f99d17408ce181584d54c03a6abe6c5befcb5ef80c300fa629f654c
+        TASK/phase-primitives: 4e15210bba0a83d7f4d1760fd9df5dd074f43d6f87827974630ad8e8aef945fc
+        TASK/phase-register-verify: 3e8eef80ca065bd9f5215c506e4970a9f98458bb4e7492edf18355094c0979dc
+        TASK/phase-session: 57f8827a06d7faa113463adf27cdc489fac6d518aa74f2a33f85d6b2625dc73f
+        TASK/phase-reset: 98eddca67108fbd4e1e1db0679be9e78b588d059c5e485af1cea76827c1ecd1f
+    environment: {}
+  reports:
+    junit-0.xml: 7d7b6a3ebfa20fd7ede90924fddddcd9e6f0ff255fd32dd191ab5745495de9b9
+  log: 758d99ddb024aca6f34af73f3db7025ba909ab6865f8dbf4602fbe8208eb7fc1
+  specs_sha: ca426305854e4ad531492697b24cc1001b6ae955
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T02-fitos-backend/777fa9ad87bce12dfafcf93cd94974efd7584f45c5a10a6757b1892579f19b7a/9f64fe0a0be94c97
