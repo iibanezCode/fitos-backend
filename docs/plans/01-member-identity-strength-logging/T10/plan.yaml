@@ -1,0 +1,298 @@
+phases:
+- id: contract-sync
+  goal: Bring the local progress-api copy and its lock entry to revision 9aa8f20
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - contracts/progress-api.md
+  - contracts.lock
+  tests:
+  - tests/test_auth_contract.py::test_contract_copies_match_the_lock
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_contract_copies_match_the_lock
+- id: contract-tests
+  goal: Test the behaviour clarified by progress-api 9aa8f20 that no T08 test pins
+  review_depends_on:
+  - contract-sync
+  changes_data: false
+  paths:
+  - tests/test_progress_contract.py
+  tests:
+  - tests/test_progress_contract.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress_contract
+    name: test_week_dates_are_local_calendar_dates_in_the_member_timezone
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress_contract
+    name: test_week_runs_monday_to_sunday_on_every_weekday
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress_contract
+    name: test_today_orders_by_started_at_then_id
+verification_parts:
+- case: HIS-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_the_week_counts_only_this_weeks_sessions
+- case: HIS-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_volume_sums_load_times_reps_of_completed_sets
+- case: HIS-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_sunday_2330_in_madrid_stays_in_that_week
+- case: HIS-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_a_timezone_change_recalculates_the_week
+- case: HIS-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_deleting_a_session_updates_both_weekly_figures
+- case: HIS-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_an_empty_week_shows_zeros
+- case: HIS-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_today_s_sessions_follow_the_local_day
+schema: 1
+repo: fitos-backend
+task: T10
+proposal: 01-member-identity-strength-logging
+revision: 191dde75405a47e518ee8aeac4314825382b09b0
+base: 018669cf767c770701ba378349fe0d113410d9bb
+agreement: 125d6665a77e8fd0d5d9ac3c89ee93247a5de672ae4688cf6f9960830edf9436
+task_definition:
+  id: T10
+  repo: fitos-backend
+  title: Accredit weekly progress against the clarified progress contract
+  cases:
+  - HIS-005
+  - HIS-006
+  - HIS-007
+  - HIS-008
+  - HIS-009
+  - HIS-010
+  - HIS-011
+  depends_on:
+  - T08
+  addresses:
+  - T08
+review:
+  reason: Add T10/fitos-backend to accredit the already implemented weekly progress
+    (T08) against the clarified progress contract (local YYYY-MM-DD week dates, today
+    ordered by started_at then id).
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T10
+    repo: fitos-backend
+    reason: task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T01-F652a448627354745875eb3c7a14ab618
+    decision: resolved
+  - finding: fitos-web-T01-F750fcf514f6241399dd84ec96f082aed
+    decision: resolved
+  - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
+    decision: resolved
+state: implemented
+dependencies:
+  T08:
+    repo: fitos-backend
+    commit: e11985811f5bca1c047fbbc542af583ba337a31e
+    tested: 3c38d54f67db25f957694bdf56c372f62ff33281
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phases contract-sync, contract-tests, verification_parts,
+    shared context)
+  - 'fitos-backend 018669c: app/progress/service.py, router.py, tests/test_progress.py,
+    tests/test_his.py (finished helper), tests/test_auth_contract.py, tests/conftest.py,
+    contracts.lock, contracts/progress-api.md'
+  - fitos-docs contracts/progress-api.md at 9aa8f20 and propose.yaml HIS-005..011
+    verification entries
+  - diff of app/progress, app/history and tests/test_progress.py between T08 e119858
+    and base 018669c
+  evidence:
+  - sha256 of fitos-docs 9aa8f20 contracts/progress-api.md is 93e318f9...19ca4b67
+    and equals the plan's value; the local copy and lock still hold b8d757e / a7592747...,
+    so contract-sync is needed. The only differences are the two clarified table cells.
+  - local_window derives the Monday from the member-local date; week_end = week_start
+    + 6 days; todays_sessions orders by started_at asc, id asc. This matches the claim
+    that no production change is needed. No diff in app/progress, app/history or test_progress.py
+    between T08 and base.
+  - 'Gap claims are real: the existing timezone-change test has clock 2026-01-05 10:00
+    UTC (local date equals UTC date), the Madrid Sunday test asserts week_end only
+    and sessions==0 after Monday, and the today test uses distinct started_at values
+    only. None checks week dates when local date differs from UTC date, Monday/Sunday
+    on every weekday, or the id tiebreak.'
+  - 'Feasibility: Helsinki 00:30 Mon = 22:30 UTC Sun, so session in [Mon 00:00 Helsinki
+    = 22:00 UTC, +7d) counts, week 2026-01-05..2026-01-11; at 21:59 UTC the week is
+    2025-12-29..2026-01-04. Session TTL is 30 days so moving the clock a few days
+    keeps member_client authenticated. Tie test can set equal started_at via at()
+    and compare against sorted ids (ids are canonical UUID strings, sort order consistent).
+    Helpers finished, at, profile, member_client exist and are importable.'
+  - 'verification_parts: all seven named tests (test_the_week_counts_only_this_weeks_sessions,
+    test_volume_sums_load_times_reps_of_completed_sets, test_sunday_2330_in_madrid_stays_in_that_week,
+    test_a_timezone_change_recalculates_the_week, test_deleting_a_session_updates_both_weekly_figures,
+    test_an_empty_week_shows_zeros, test_today_s_sessions_follow_the_local_day) exist
+    in tests/test_progress.py (classname tests.test_progress) and cover HIS-005..011
+    respectively. propose.yaml names tests.test_his.* which do not exist (test_his.py
+    has only history tests), so the plan''s links are the correct binding ones.'
+  - contract-sync test link tests/test_auth_contract.py::test_contract_copies_match_the_lock
+    exists and hashes every contracts.lock entry against its file, so it validates
+    the new sha.
+  - 'No persisted-data change: service only reads; plan touches contract md, lock
+    and a new test file; changes_data false is correct. review_depends_on (contract-tests
+    on contract-sync) is sensible; contract-sync has none.'
+  conclusion: 'The plan covers the reviewed scope for T10: it updates the contract
+    copy and lock to 9aa8f20 and adds three tests for the two clarified behaviours,
+    with real links for HIS-005..011. I found no inaccurate claim, infeasible test
+    or undeclared data change. Limitation: tests were assessed by reading, not executed.'
+  data_changes: []
+phase_reviews:
+  contract-sync:
+    fingerprint: f80ff98c2b6b6f3627ee59a877a4760f1b7a9eea486c399b633c97e6b40f1c51
+    review: *id001
+  contract-tests:
+    fingerprint: 698031d94c561c4932801da92b140926dae9d7c60ae226062f47f260a890825b
+    review: *id001
+markdown_sha256: 8a1415358fa3af54e0665caff8c0fd0fea571c5e8986a951076996d308853b59
+completed_phases:
+- contract-sync
+- contract-tests
+plan_check:
+  tested: cea75f8de68d4967069768ab28da3954341f8237
+  markdown_sha256: 8a1415358fa3af54e0665caff8c0fd0fea571c5e8986a951076996d308853b59
+  review:
+    examined:
+    - reviewed plan.md at sha256 8a141535...853b59 (phases contract-sync and contract-tests,
+      verification parts, decisions, persisted-data section)
+    - 'git diff 965d827..cea75f8 in fitos-backend: contracts.lock, contracts/progress-api.md
+      and the new tests/test_progress_contract.py'
+    - fitos-docs contracts/progress-api.md at 9aa8f20 and the local copy/lock entry
+      at cea75f8
+    - app/progress/service.py and app/progress/router.py at the tested commit (unchanged
+      from the base)
+    - tests/test_auth_contract.py::test_contract_copies_match_the_lock and the referenced
+      helpers in tests/test_progress.py, tests/test_his.py, tests/test_acc_profile.py
+      and tests/test_rtn.py
+    - 'local suite attempt 7acbe575438a4c70: exit code 0, junit-0.xml report, suite
+      log showing 153 passed'
+    evidence:
+    - 'contract-sync is complete: contracts/progress-api.md at cea75f8 is byte-identical
+      to fitos-docs 9aa8f20 (sha256 93e318f9795940f8f0db1ed671911c071034b6b7ba0745585c21df9ec2ca19d4)
+      and only the progress-api.md lock entry changed to revision 9aa8f20988487be2db5f2702b59d811e334f527c
+      with that sha; every other lock entry is untouched.'
+    - 'contract-tests is complete: the new file adds the three planned tests. test_week_dates_are_local_calendar_dates_in_the_member_timezone
+      sets Europe/Helsinki, a session at Monday 2026-01-05 00:30 local (Sunday 22:30
+      UTC) counting in 2026-01-05..2026-01-11, then Sunday 2026-01-04 23:59 local
+      showing 2025-12-29..2026-01-04 with zero sessions, which is exactly the local-vs-UTC
+      date-boundary gap the plan named. test_week_runs_monday_to_sunday_on_every_weekday
+      checks seven consecutive noon-UTC days, each week_start equal to that day''s
+      Monday with weekday 0 and week_end the Sunday six days later. test_today_orders_by_started_at_then_id
+      pins two sessions to an equal started_at through at(), sets all three rows in
+      an order different from the response, and compares the listing with the tied
+      ids sorted ascending followed by the later session.'
+    - 'No production code was touched: app/progress/service.py, router.py and history
+      helpers are unchanged between the base and cea75f8, consistent with Decision
+      1 and the plan''s claim that local_window and the started_at/id ordering already
+      satisfy the clarified contract.'
+    - 'The phase test links exist and ran: test_contract_copies_match_the_lock hashes
+      every contract copy against the lock (covering the new sha), and the three tests.test_progress_contract
+      nodes passed in suite attempt 7acbe575438a4c70. The seven verification_parts
+      remain bound to the existing tests.test_progress nodes, all collected and passed
+      in the same run.'
+    - Both phases declare changes_data false and the diff confirms no migration, model
+      or schema change; the new tests only create and read rows through the existing
+      routes, matching the persisted-data section.
+    - The recorded suite attempt completed (exit code 0, junit-0.xml present, suite
+      log 153 passed), and the assess request pins the tested commit cea75f8 and plan
+      hash, so the assessment is bound to the verified inputs. I did not detect missing
+      planned work, an undeclared path change, or a phase whose intended tests are
+      absent.
+    conclusion: 'Both reviewed phases are implemented as planned: the vendored progress
+      contract and lock entry match 9aa8f20, and one new test file pins the two clarified
+      behaviours with the intended scenarios. The tested commit changes no app code
+      and no persisted data, the full local suite passed (153 tests), and I found
+      no missing work or undeclared data change. Limits: this is a read-based assessment
+      of the recorded test run; it does not prove semantic completeness beyond the
+      plan and its linked tests.'
+    data_changes: []
+tested: cea75f8de68d4967069768ab28da3954341f8237
+configuration_specs_sha: 191dde75405a47e518ee8aeac4314825382b09b0
+local_attempts:
+- attempt: 7acbe575438a4c70
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: cea75f8de68d4967069768ab28da3954341f8237
+    contracts:
+      contracts:
+        progress-api:
+          path: progress-api.md
+          revision: 9aa8f20988487be2db5f2702b59d811e334f527c
+          sha256: 93e318f9795940f8f0db1ed671911c071034b6b7ba0745585c21df9ec2ca19d4
+      points:
+        HIS-005/task-part: a2c51ffe788b95ef202200d345be60c34421ad34cbe604ce1c1c4ef4e952c59e
+        HIS-006/task-part: a31e4b03d344cf8bc2ada21d90c80fcc840a199a401dab99e6c5d9116fcae66d
+        HIS-007/task-part: 5a9d000e53f1e3f8a53d2b0e5cfcaa69153b587494fb7bd1f544e08aaf7d5b58
+        HIS-008/task-part: 63a65dd80f1ab11fa53a9b26f766ac8d8cbaf073f62504930cf246f1451a2bf1
+        HIS-009/task-part: 9fe9cd14b16f436c9e89813581dc3458748405eed28a990fc5a7827e90e4edd8
+        HIS-010/task-part: 4d5ca0a4bc35e1d6155cf1ca9c100e907b47b70b052e5754b1792bfd85c927fc
+        HIS-011/task-part: a633a907285047864e08c31e6d54c23cced719b936645f41e3210ba4b2b7ee3b
+        TASK/phase-contract-sync: f040a6aaa7f5c9f34f4a12de9851c50398712d1134a93599a9e6c796d679af05
+        TASK/phase-contract-tests: 55cf1ee0df30a885a1a36c0787d0d48aa58a93893e2055500a51d460fab1bb22
+    environment: {}
+  reports:
+    junit-0.xml: bec2b52cc73dea661fe60803997e31d6ea8c15f456766a20b122264d59420b05
+  log: 14d0d1b0b837e2e212404d2e7d6b2b121a2c0205558f4abf94888707b7db81ef
+  specs_sha: 191dde75405a47e518ee8aeac4314825382b09b0
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T10-fitos-backend/8fb6359c26c13a655257d14ee81391b94786230f12f8d324c07f88c8fc8a29b8/7acbe575438a4c70
