@@ -1,0 +1,275 @@
+phases:
+- id: week
+  goal: Answer the current Monday-to-Sunday week in the member's timezone with the
+    count of finished sessions and the volume of their completed sets
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/progress/__init__.py
+  - app/progress/schemas.py
+  - app/progress/service.py
+  - app/progress/router.py
+  - app/main.py
+  - tests/test_progress.py
+  tests:
+  - tests/test_progress.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_the_week_counts_only_this_weeks_sessions
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_volume_sums_load_times_reps_of_completed_sets
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_sunday_2330_in_madrid_stays_in_that_week
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_a_timezone_change_recalculates_the_week
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_an_empty_week_shows_zeros
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_progress_needs_a_session
+- id: today
+  goal: List the member's finished sessions started on the current local day
+  review_depends_on:
+  - week
+  changes_data: false
+  paths:
+  - app/progress/schemas.py
+  - app/progress/service.py
+  - app/progress/router.py
+  - tests/test_progress.py
+  tests:
+  - tests/test_progress.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_today_s_sessions_follow_the_local_day
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_deleting_a_session_updates_both_weekly_figures
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_today_needs_a_session
+- id: contract
+  goal: Vendor the frozen progress contract and prove the OpenAPI document describes
+    both routes
+  review_depends_on:
+  - week
+  - today
+  changes_data: false
+  paths:
+  - contracts/progress-api.md
+  - contracts.lock
+  - tests/test_progress_openapi.py
+  tests:
+  - tests/test_progress_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress_openapi
+    name: test_openapi_describes_the_progress_routes
+verification_parts:
+- case: HIS-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_the_week_counts_only_this_weeks_sessions
+- case: HIS-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_volume_sums_load_times_reps_of_completed_sets
+- case: HIS-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_sunday_2330_in_madrid_stays_in_that_week
+- case: HIS-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_a_timezone_change_recalculates_the_week
+- case: HIS-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_deleting_a_session_updates_both_weekly_figures
+- case: HIS-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_an_empty_week_shows_zeros
+- case: HIS-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_today_s_sessions_follow_the_local_day
+schema: 1
+repo: fitos-backend
+task: T08
+proposal: 01-member-identity-strength-logging
+revision: eaa917881fb6ec21701321efd6497b105f36bff4
+base: bbc85781ab7c8047e5c1a87104a065542648bf6c
+agreement: c2c960153ca1b0711f5aed059b4c13218358ec27501ebdec8cd7d3590e3b8c78
+task_definition:
+  id: T08
+  repo: fitos-backend
+  title: Weekly progress and today's sessions
+  cases:
+  - HIS-005
+  - HIS-006
+  - HIS-007
+  - HIS-008
+  - HIS-009
+  - HIS-010
+  - HIS-011
+  depends_on:
+  - T07
+review:
+  reason: Clarify the auth contract and include web password recovery; accredit the
+    existing producer
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: shared contract changed
+    source: derived
+  - task: T02
+    repo: fitos-web
+    reason: shared contract changed; task definition changed
+    source: derived
+  - task: T03
+    repo: fitos-backend
+    reason: depends on affected task T02
+    source: derived
+  - task: T03
+    repo: fitos-web
+    reason: depends on affected task T02
+    source: derived
+  - task: T04
+    repo: fitos-backend
+    reason: depends on affected task T03
+    source: derived
+  - task: T04
+    repo: fitos-web
+    reason: depends on affected task T03
+    source: derived
+  - task: T05
+    repo: fitos-backend
+    reason: depends on affected task T04
+    source: derived
+  - task: T05
+    repo: fitos-web
+    reason: depends on affected task T04
+    source: derived
+  - task: T06
+    repo: fitos-backend
+    reason: depends on affected task T05
+    source: derived
+  - task: T06
+    repo: fitos-web
+    reason: depends on affected task T05
+    source: derived
+  - task: T07
+    repo: fitos-backend
+    reason: depends on affected task T06
+    source: derived
+  - task: T07
+    repo: fitos-web
+    reason: depends on affected task T06
+    source: derived
+  - task: T08
+    repo: fitos-backend
+    reason: depends on affected task T07
+    source: derived
+  - task: T08
+    repo: fitos-web
+    reason: depends on affected task T07
+    source: derived
+  - task: T09
+    repo: fitos-backend
+    reason: depends on affected task T02; shared contract changed; task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T01-F652a448627354745875eb3c7a14ab618
+    decision: resolved
+  - finding: fitos-web-T01-F750fcf514f6241399dd84ec96f082aed
+    decision: resolved
+  - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
+    decision: resolved
+state: planned
+dependencies:
+  T07:
+    repo: fitos-backend
+    commit: 6f6b5a10fc371f942ef40e2dea8cfbe0b578b59d
+    tested: 7aebf5796e7163072fc0ea01b47b26e8b12d3211
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md artifacts
+  - HIS-005..HIS-011 and HIS-R02 in delta_HIS.md
+  - contracts/progress-api.md at b8d757e and history-api.md
+  - decisions D08, D13, D17
+  - 'fitos-backend@bbc8578: app/history/service.py, router.py, app/main.py, app/models.py,
+    app/me/profile.py, app/clock.py, tests/conftest.py, requirements.txt, contracts.lock'
+  - T07 plan.md
+  evidence:
+  - Each of the seven cases maps to a phase and a named automated test, identical
+    in phase test_links, verification_parts and the md table; the contract phase has
+    test_openapi_describes_the_progress_routes
+  - Plan routes, fields, 401, no target or streak, started_at in the current timezone
+    and read-time recalculation match progress-api.md and D08/D13/D17; vendored sha256
+    a7592747... equals the request pin
+  - visible(), rounded(), duration(), clock.aware, Member.timezone default, ZoneInfo
+    validation and tzdata exist at the base
+  - Route-order hazard between /api/sessions/today and /api/sessions/{session_id}
+    is real; including the progress router before history fixes it
+  - Local-midnight bounds converted to UTC give a correct half-open window across
+    DST weeks
+  - All phases declare changes_data false; no migration, column or write was found,
+    so no undeclared data change
+  conclusion: 'The plan covers HIS-005..HIS-011 and the frozen progress contract,
+    its code claims hold at the base, and it correctly declares no persisted-data
+    change. Implementation notes: the outer join must count distinct sessions with
+    the completed filter in the join condition; the today-not-captured test has no
+    name in the plan.'
+  data_changes: []
+phase_reviews:
+  week:
+    fingerprint: bfc3b3d7b0d16e83b247ffe5f254a5a1e734148945d3e91e47f20f00094d873c
+    review: *id001
+  today:
+    fingerprint: 35681d8b3f4aaa3b21ae0962112e826d505d7cedd4ca847e25fddc6ab77e4fe3
+    review: *id001
+  contract:
+    fingerprint: 5e3a3d3738c90b3590fb49aa08327b42d5ceacc9731777157dc28565a0ca982f
+    review: *id001
+markdown_sha256: 29c5544d8df2cee43b23f58ca0b8bb45c2663997f46bbf4984edced7dce4dd88
+completed_phases: []
