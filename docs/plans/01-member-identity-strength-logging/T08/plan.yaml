@@ -225,7 +225,7 @@ review:
     decision: resolved
   - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
     decision: resolved
-state: implementing
+state: implemented
 dependencies:
   T07:
     repo: fitos-backend
@@ -272,4 +272,90 @@ phase_reviews:
     fingerprint: 5e3a3d3738c90b3590fb49aa08327b42d5ceacc9731777157dc28565a0ca982f
     review: *id001
 markdown_sha256: 29c5544d8df2cee43b23f58ca0b8bb45c2663997f46bbf4984edced7dce4dd88
-completed_phases: []
+completed_phases:
+- week
+- today
+- contract
+plan_check:
+  tested: 3c38d54f67db25f957694bdf56c372f62ff33281
+  markdown_sha256: 29c5544d8df2cee43b23f58ca0b8bb45c2663997f46bbf4984edced7dce4dd88
+  review:
+    examined:
+    - reviewed plan.md artifact (sha256 29c5544d8df2cee43b23f58ca0b8bb45c2663997f46bbf4984edced7dce4dd88)
+      and plan input phases
+    - 'tested commit 3c38d54f67db25f957694bdf56c372f62ff33281: app/progress/{__init__,schemas,service,router}.py,
+      app/main.py, contracts/progress-api.md, contracts.lock, tests/test_progress.py,
+      tests/test_progress_openapi.py'
+    - local suite attempt 98b894ec4a7c4ba0 and its JUnit report
+    - progress-api.md pin a7592747fd140c987e4c55c219f1e71171c6f4db187bb6d793fb846f4f30f823
+    evidence:
+    - 'Phase week: app/progress/service.py provides local_window(member, 7) and week_progress
+      with an outer join that filters completed in the join condition and counts distinct
+      sessions; router exposes GET /api/progress/week; main.py includes the progress
+      router before the history router. Its six test_links exist and all passed.'
+    - 'Phase today: todays_sessions uses local_window(member, 1), a half-open local-day
+      window, visible() and ascending started_at/id ordering; router exposes GET /api/sessions/today.
+      Its three test_links plus the route-order test exist and all passed.'
+    - 'Phase contract: contracts/progress-api.md matches the locked sha256 and contracts.lock
+      entry; tests/test_progress_openapi.py asserts 200 for both documented routes;
+      the contract test and test_auth_contract passed.'
+    - The JUnit report from the tested commit contains every named test link in tests.test_progress
+      and tests.test_progress_openapi with status passed; the full run had 150 passed
+      tests.
+    - All three phases declare changes_data false; the diff adds no migration, column,
+      write or stored week, consistent with the plan and D13.
+    - No reviewed phase or named test is absent, and no edited path lies outside the
+      requested scope.
+    conclusion: The tested commit implements all three reviewed phases (week, today,
+      contract) with their intended behavior, vendored contract and automated tests;
+      the local suite and every task test link pass, and no missing work or undeclared
+      persisted-data change was found.
+    data_changes: []
+tested: 3c38d54f67db25f957694bdf56c372f62ff33281
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: 98b894ec4a7c4ba0
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 3c38d54f67db25f957694bdf56c372f62ff33281
+    contracts:
+      contracts:
+        progress-api:
+          path: progress-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: a7592747fd140c987e4c55c219f1e71171c6f4db187bb6d793fb846f4f30f823
+      points:
+        HIS-005/task-part: f0e14b70388624c2ceeae4d3e4b4074a9b48f4a615a789eb9071da817a954f68
+        HIS-006/task-part: e3ecfb9bda51c360c09d48e8b5bc3e2195411ee76462a6071fbe7f4a9177f604
+        HIS-007/task-part: 3993b0bf2ea9fc33b906ed75c4fe75734297970f31f800f2b0374ebc810b1a6a
+        HIS-008/task-part: 1ded08eaac2b3c57f931effd0ebb4fccb16ad2e3466fe39c851427815ebd29c4
+        HIS-009/task-part: 5440ba21a8f80a54ac8408a90cf3d0bfa5b17c5b68623a35b0e337ef75b6ec21
+        HIS-010/task-part: f62e19b134586bcb6b9bc7dca3dc06c838875ecf89abdf4ed2599a8be61c44e0
+        HIS-011/task-part: dc2647228695c743c641588c008a8a6c774fee1dbb6261f327122d26bb7fad6a
+        TASK/phase-week: b3cc187320b761053b9dd3fd13d630ae30f65dfed246e717fe20a658696eb29b
+        TASK/phase-today: c00fb4b2ddf4d90fa474b1411253da535dfb3b7d6f24da3fbd121ebc6eb1f1d7
+        TASK/phase-contract: efe4025ce3dbddc67c17126abef8c8e90a18a6d073927b7dc8a743fe24997b1e
+    environment: {}
+  reports:
+    junit-0.xml: 9dd40a8f8f68a62355c87a1a6c900cd70947f5627ca9c41ae343deec2b095b2d
+  log: 915e6df23438a3117b587d2ebbb19a25f0623c4bb055a3e7b6d6f79acc96cfc1
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T08-fitos-backend/c7f3006302d9c09ec95fd193e5912d3fe481c3b41954e97075b78c56a367689a/98b894ec4a7c4ba0
