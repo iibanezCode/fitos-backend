@@ -4,6 +4,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY alembic.ini .
+COPY alembic ./alembic
 
 FROM base AS test-deps
 COPY requirements-dev.txt .
@@ -16,4 +18,4 @@ RUN python -m pytest -q
 FROM base AS runtime
 USER 10001
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "python -m app.migrate && exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8000"]

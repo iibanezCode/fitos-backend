@@ -20,3 +20,8 @@ app = FastAPI(
 @app.get("/api/health", tags=["health"])
 def health() -> HealthStatus:
     return HealthStatus()
+
+from app.errors import install_handlers
+from app.auth import router
+install_handlers(app)
+app.include_router(router)
