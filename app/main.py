@@ -25,3 +25,5 @@ from app.errors import install_handlers
 from app.auth import router
 install_handlers(app)
 app.include_router(router)
+from app.me import router as me_router
+app.include_router(me_router)
