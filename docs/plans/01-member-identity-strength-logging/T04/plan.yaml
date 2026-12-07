@@ -266,7 +266,7 @@ review:
     decision: resolved
   - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
     decision: resolved
-state: implementing
+state: implemented
 dependencies:
   T03:
     repo: fitos-backend
@@ -352,4 +352,112 @@ phase_reviews:
     fingerprint: 1841907cfd916720790c0bc8a0bc4c01a0e239a58aec1c2d7eaa56528ce4d536
     review: *id001
 markdown_sha256: c7aeb8d67f1ef1afb498fc3e2048dd996db3315b20ef02def3b468a387a077e2
-completed_phases: []
+completed_phases:
+- schema
+- catalog
+- routines
+- performed
+- contract
+plan_check:
+  tested: 6460bea39c0e1174d43c527fcdaf406e71a79bd5
+  markdown_sha256: c7aeb8d67f1ef1afb498fc3e2048dd996db3315b20ef02def3b468a387a077e2
+  review:
+    examined:
+    - Reviewed plan.md artifact sha256 c7aeb8d67f1ef1afb498fc3e2048dd996db3315b20ef02def3b468a387a077e2,
+      phases schema/catalog/routines/performed/contract and their intended test links
+    - 'Tested Git commit 6460bea39c0e1174d43c527fcdaf406e71a79bd5: models, migration,
+      seed, catalog and routine schemas/routers/services/snapshot, fixtures, migration
+      and RTN/OpenAPI tests, contract and lock'
+    - 'Official default suite attempt 38d9f2f492fd4e52: suite.log and junit-0.xml,
+      candidate binding and report SHA; task checkout clean'
+    evidence:
+    - 'schema: six new tables use portable SQLAlchemy UUID/FK/DateTime/Numeric declarations
+      and matching ORM columns/indexes. Frozen migration copy and seed module contain
+      the exact 60 planned rows and the same UUID5 namespace. Three migration tests
+      pass: existing member/authentication session rows survive unchanged, seed matches
+      stable IDs and unique slugs/names, rollback preserves old tables and upgrade
+      reseeds. Downgrade drops new workout/routine/catalog data as declared in the
+      plan. PostgreSQL execution was not performed, matching the documented limit.'
+    - 'catalog: GET /api/exercises uses authenticated current_member, trims and casefolds
+      the query and Spanish name without accent folding; response exposes only id/slug/name.
+      RTN-001/002/003 and anonymous-route tests pass. Seeding remains opt-in in create_all
+      test fixtures; production seeding occurs in migration.'
+    - 'routines: all four routes use authenticated member and CSRF dependency. Member-scoped
+      lookups return 404 for foreign routines; schema enforces the reviewed limits,
+      strict integers and trimmed nonblank names. Unknown catalog IDs are validated
+      before writes. PUT replaces exercise rows in a single transaction with deletion
+      before ordered insert; duplicate exercises are supported. RTN-004/005/007 plus
+      invalid target, unchanged failed edit, replacement-order and CSRF tests pass.'
+    - 'performed: start_from_routine copies routine name, ordered exercise IDs/notes
+      and one pending set per target set; there are no session routes. Finished snapshot
+      content including stored load/reps/completed flags survives routine edits, next
+      snapshot reflects new routine and pending sets have empty loads. Grouped max(finished_at)
+      excludes unfinished and deleted sessions; sort is performed descending then
+      name, with equal timestamp fallback. RTN-006/008 and deleted/older session tests
+      pass.'
+    - 'contract: vendored routines-api.md matches the frozen sha256 991362a0a495aa2442ff1d2ff284a3cdf041256654646100344ab0aefa5d12e5
+      and full revision b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a. Contract lock test
+      and OpenAPI test pass for the five methods, statuses and intended response fields;
+      no delete/archive/duplicate routes were added.'
+    - 'Official isolated checkout suite executed python -m pytest --junitxml=artifacts/backend-tests.xml
+      at 6460bea: 93 tests, zero failures/errors/skips; all RTN contribution and phase
+      test links present and passed. Persisted report sha256 b0870ac94e224811083c9301b0e9ff70fcd7a0e58e6f5f30cff8eaea640a7566
+      matches request. No edits were made during this assessment.'
+    conclusion: All five reviewed phases and their automated contributions are implemented
+      at the tested commit, with all 93 official suite tests passing. No missing implementation
+      work or undeclared persisted-data change found in the examined diff. Owner confirmation
+      of the planned 60-exercise seed remains required before integration per plan
+      Decision 10; this assessment does not assert that approval or PostgreSQL/manual
+      validation.
+    data_changes: []
+tested: 6460bea39c0e1174d43c527fcdaf406e71a79bd5
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: 38d9f2f492fd4e52
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 6460bea39c0e1174d43c527fcdaf406e71a79bd5
+    contracts:
+      contracts:
+        routines-api:
+          path: routines-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: 991362a0a495aa2442ff1d2ff284a3cdf041256654646100344ab0aefa5d12e5
+      points:
+        RTN-001/task-part: d97d1f512654d240800fb4e435858c0231c0598fd253be1861bbf9b45f449db6
+        RTN-002/task-part: 92a63e0ce844244859efb719f5ad81ef70ab823303eed056dadb82f9a6db6b71
+        RTN-003/task-part: 8487804d13c1cae36f90c94dd4d9b324123bdd824f9f6ba2e0461b2b64356739
+        RTN-004/task-part: 1632210a54d218a0827a739c29916cd9c8c16d0560b8067c2e332de7720ab056
+        RTN-005/task-part: 19457a55b02e0f998485fbdefaad5a658f1a49adb68c9aba21ba008eb21ab242
+        RTN-006/task-part: 222d7a070e2da680589cfa405323318fb1b4f440c4a46526655775f33a83e908
+        RTN-007/task-part: 68067f33aaba43596c9b5a66af9be6ec908c1369fd37e1c879407999421b941d
+        RTN-008/task-part: 93d5da5f44d7bf1f9efd2dcdff353c674ee866a65a2f4bf7be7e361109c04b74
+        TASK/phase-schema: 26725c0fd28711a24eb092c7a01c91b331f6b208149d7091b08177b7f9311bb0
+        TASK/phase-catalog: 264802ddeadfde117c2e50782bdf0a6ef14b1209dbf12d7f96e8b190c632fbed
+        TASK/phase-routines: 668876a25176ebb25028940d8e108e15b96ad02cbbff6f7db519a111b201ce12
+        TASK/phase-performed: 7e7bd4a1cb4b01e487dca8cc338e205fb8a93e05f87c08f538265fc4fd23c30a
+        TASK/phase-contract: a85233288c879c9869134b25f3a8ff5e131577562e22a2a498d9eebbf477d169
+    environment: {}
+  reports:
+    junit-0.xml: b0870ac94e224811083c9301b0e9ff70fcd7a0e58e6f5f30cff8eaea640a7566
+  log: 3b141510ef7630f718e0c91d5bc119bba6d92ba5dcfdb3cfc996aef3ef9c287e
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T04-fitos-backend/a6dedf3ef8416acf3422decba16aee60a240142f903d456723eb1f4f5436a630/38d9f2f492fd4e52
