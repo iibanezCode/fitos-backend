@@ -1,0 +1,340 @@
+phases:
+- id: schema
+  goal: Draft columns on workout sessions (version, draft owner) and a nullable set
+    target, with one reversible migration that keeps existing sessions
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - the database is at 0003_catalog_routines; workout_sessions rows hold member, routine,
+    start, finish and delete times and no version or draft owner
+  - workout_session_sets rows hold a not-null target_reps, so every existing set has
+    a value
+  transformation: add workout_sessions.version as a not-null integer with server default
+    1, so existing rows are backfilled in place; add a nullable workout_sessions.draft_of
+    with a unique index, left null on existing rows; make workout_session_sets.target_reps
+    nullable without rewriting any value; downgrade backfills a null target_reps with
+    the set's reps or 1, drops the index and the two columns, and restores not-null,
+    keeping every session and set row
+  paths:
+  - app/models.py
+  - alembic/versions/0004_session_drafts.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_draft_migration_keeps_existing_sessions
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_draft_migration_allows_one_draft_per_member
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_draft_migration_downgrade_and_upgrade
+- id: drafts
+  goal: Read, start and discard the signed-in member's single draft under /api/sessions/draft
+  review_depends_on:
+  - schema
+  paths:
+  - app/workouts/__init__.py
+  - app/workouts/schemas.py
+  - app/workouts/service.py
+  - app/workouts/router.py
+  - app/main.py
+  - tests/test_ses.py
+  tests:
+  - tests/test_ses.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_reading_without_a_draft_answers_204
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_starting_needs_an_owned_routine
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_racing_start_answers_draft_exists
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_each_member_has_their_own_draft
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_draft_routes_need_a_session_and_the_csrf_header
+- id: save
+  goal: Replace the draft's exercises and sets with an atomic version check that keeps
+    the saved draft on a stale save
+  review_depends_on:
+  - schema
+  - drafts
+  paths:
+  - app/workouts/schemas.py
+  - app/workouts/service.py
+  - app/workouts/router.py
+  - tests/test_ses.py
+  tests:
+  - tests/test_ses.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_save_keeps_target_reps_and_started_at
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_save_replaces_exercises_and_sets_in_order
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_save_rejects_invalid_bodies_and_changes_nothing
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_the_save_route_needs_a_session_and_the_csrf_header
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_another_member_cannot_save_onto_my_draft
+- id: contract
+  goal: Vendor the session-api contract and prove the OpenAPI document describes the
+    draft routes
+  review_depends_on:
+  - drafts
+  - save
+  paths:
+  - contracts/session-api.md
+  - contracts.lock
+  - tests/test_ses_openapi.py
+  tests:
+  - tests/test_ses_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses_openapi
+    name: test_openapi_describes_every_draft_route
+verification_parts:
+- case: SES-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_starting_a_routine_creates_the_draft
+- case: SES-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_starting_with_an_existing_draft_conflicts
+- case: SES-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_draft_saved_on_one_device_resumes_on_another
+- case: SES-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_each_accepted_save_raises_the_version
+- case: SES-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_the_member_discards_the_draft
+- case: SES-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_stale_save_keeps_the_saved_version
+schema: 1
+repo: fitos-backend
+task: T05
+proposal: 01-member-identity-strength-logging
+revision: eaa917881fb6ec21701321efd6497b105f36bff4
+base: fd0c266defe6a3828dc99e6fdd50a65b31e76569
+agreement: c077808e824154bfa8eba5e91615bf34f4495cae54941ed750c7d3037270b809
+task_definition:
+  id: T05
+  repo: fitos-backend
+  title: Session draft, resume and version conflict
+  cases:
+  - SES-001
+  - SES-002
+  - SES-004
+  - SES-005
+  - SES-006
+  - SES-007
+  depends_on:
+  - T04
+review:
+  reason: Clarify the auth contract and include web password recovery; accredit the
+    existing producer
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: shared contract changed
+    source: derived
+  - task: T02
+    repo: fitos-web
+    reason: shared contract changed; task definition changed
+    source: derived
+  - task: T03
+    repo: fitos-backend
+    reason: depends on affected task T02
+    source: derived
+  - task: T03
+    repo: fitos-web
+    reason: depends on affected task T02
+    source: derived
+  - task: T04
+    repo: fitos-backend
+    reason: depends on affected task T03
+    source: derived
+  - task: T04
+    repo: fitos-web
+    reason: depends on affected task T03
+    source: derived
+  - task: T05
+    repo: fitos-backend
+    reason: depends on affected task T04
+    source: derived
+  - task: T05
+    repo: fitos-web
+    reason: depends on affected task T04
+    source: derived
+  - task: T06
+    repo: fitos-backend
+    reason: depends on affected task T05
+    source: derived
+  - task: T06
+    repo: fitos-web
+    reason: depends on affected task T05
+    source: derived
+  - task: T07
+    repo: fitos-backend
+    reason: depends on affected task T06
+    source: derived
+  - task: T07
+    repo: fitos-web
+    reason: depends on affected task T06
+    source: derived
+  - task: T08
+    repo: fitos-backend
+    reason: depends on affected task T07
+    source: derived
+  - task: T08
+    repo: fitos-web
+    reason: depends on affected task T07
+    source: derived
+  - task: T09
+    repo: fitos-backend
+    reason: depends on affected task T02; shared contract changed; task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T01-F652a448627354745875eb3c7a14ab618
+    decision: resolved
+  - finding: fitos-web-T01-F750fcf514f6241399dd84ec96f082aed
+    decision: resolved
+  - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
+    decision: resolved
+state: planned
+dependencies:
+  T04:
+    repo: fitos-backend
+    commit: 3914c2f4770094da13e7d54823eaff5bddb98f3f
+    tested: 6460bea39c0e1174d43c527fcdaf406e71a79bd5
+independent_review: &id001
+  examined:
+  - request.json (inputs, pinned commits, decisions), plan.yaml, plan.md
+  - roles.md and model sections 4.7.1, 4.7.2, 4.7.4
+  - show.py case list for T05 (SES-001/002/004/005/006/007), contracts/session-api.md,
+    decisions.md, delta_SES.md
+  - propose.yaml at eaa9178 (test classname/name links for SES cases)
+  - 'fitos-backend at fd0c266: app/models.py, routines/snapshot.py, routines/router.py,
+    routines/service.py, routines/schemas.py, errors.py, main.py, clock.py, db.py,
+    security/csrf.py, auth/deps.py, alembic 0003, tests/conftest.py, tests/test_migrations.py,
+    tests/test_rtn.py, tests/test_rtn_openapi.py, contracts.lock, dsdd.yaml'
+  evidence:
+  - 'Existing-code claims verified at fd0c266: no /api/sessions route, no version/draft_of
+    columns, target_reps is not-null, start_from_routine flushes and leaves finished_at/deleted_at
+    null with pending sets, ApiError shape {error:{code,**extra}}, routers use prefix
+    /api with csrf_dependency, contracts.lock holds auth/profile/routines only, SQLite
+    create_all conftest with expire_on_commit=False, clock.aware exists.'
+  - T04 test_a_deleted_session_does_not_count_as_performed inserts two sessions via
+    snapshot() while the first stays unfinished, so a partial unique index on unfinished
+    sessions would indeed break it; the draft_of unique index decision is sound and
+    nullable-unique works on SQLite and PostgreSQL.
+  - Test names/classnames in plan.yaml verification_parts match propose.yaml for SES-001,
+    002, 004, 005, 006 and 007 (classname tests.test_ses). Every part's test is described
+    in a phase (SES-001/002/006 in drafts, SES-004/005/007 in save) and uses real
+    routes; SES-004 is correctly deferred to save because PUT only exists there.
+  - 'review_depends_on: schema [] , drafts [schema], save [schema, drafts], contract
+    [drafts, save] is consistent with the content (contract test checks routes and
+    409 docs produced by drafts/save).'
+  - 'Persisted data: schema phase declares changes_data, previous_states, transformation
+    and three test_links including test_draft_migration_keeps_existing_sessions (upgrade
+    to 0003 with data, then head). Migration-like paths are only in the schema phase;
+    drafts/save write rows only through the API, and no other stored data is rewritten
+    (start_from_routine unchanged, draft_of left null on existing rows). Downgrade
+    backfills target_reps before restoring not-null and drops the index before columns.'
+  - 'Design checks: atomic UPDATE ... WHERE id AND draft_of AND version=:base with
+    rowcount check, 0-row path rolls back and re-reads (404 if no draft else 409 with
+    draft) covering both stale-low and base above stored; racing start handled by
+    unique index IntegrityError; target_reps matched by exercise_id order and set
+    position; 409 body via ApiError extra with jsonable_encoder; started_at made aware
+    with clock.aware; router declares 204/404/409 via responses= in drafts and save
+    phases whose paths include app/workouts/router.py; contract phase only adds the
+    contract file, lock and the OpenAPI test.'
+  - 'Auth/CSRF behavior read in csrf.py and deps.py: anonymous mutating request with
+    allowed Origin yields 401, signed-in request without X-CSRF-Token yields 403,
+    matching the planned tests; cross-member isolation is covered for GET/DELETE (drafts
+    phase) and PUT (save phase).'
+  - 'Markdown/YAML agreement: all 3+5+5+1 phase test_links are described in the matching
+    phase sections; each phase''s paths include every file its text edits (app/main.py
+    in drafts; models, migration and test_migrations in schema; contract, contracts.lock
+    and the openapi test in contract). Contract sha256 in the plan equals the request''s
+    pinned value.'
+  conclusion: 'The plan covers SES-001, 002, 004, 005, 006 and 007 and the session-api
+    draft routes (finish and last-time correctly left to T06), the claims about the
+    pinned code are true, persisted-data changes are fully declared with an existing-data
+    test, and the Markdown and YAML agree. Limits: I read the code and plans statically
+    and did not run any suite or migration; PostgreSQL behavior is argued from portable
+    constructs only; implementer hazards such as refreshing ORM state after the core
+    UPDATE (expire_on_commit is False) are not plan defects but should be watched,
+    and SES-005 would catch them. Observation (not a finding): SES-007''s proposal
+    text says version 3 with base_version 2 while the plan''s test uses version 2
+    and base_version 1.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: dd9f2e9222c1f1db9898f6a17bfff1b7801ef8677228d45883145889db85d498
+    review: *id001
+  drafts:
+    fingerprint: 46feabb9faeb8cb696a85de8414ba64e51b861a530f7bd70ec5a8604d3d0de97
+    review: *id001
+  save:
+    fingerprint: d625901a9982b8b1b38fd2294eac69d4996b961a400acf1d94e18e35f7a0fd90
+    review: *id001
+  contract:
+    fingerprint: 4c444ac169b4b483bec877a9aba586fd611efdb55fb9f54b4e816429fe564060
+    review: *id001
+markdown_sha256: 44d0ae2b06a700754c430553938d267e94e0ca88b40d837f6462901a59ed5e87
+completed_phases: []
