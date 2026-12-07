@@ -12,3 +12,6 @@ entries:
   session-api.md:
     revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
     sha256: bea6e634fcb1bf71cc475505b32e6e68a198dde447d93764159ac8c574562c7d
+  history-api.md:
+    revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+    sha256: a57781c314c1b1c3365197ea252811f5229d8a03d4cd51bd74df70ea6bf40fd0

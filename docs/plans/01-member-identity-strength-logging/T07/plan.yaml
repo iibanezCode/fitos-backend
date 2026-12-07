@@ -1,0 +1,398 @@
+phases:
+- id: list
+  goal: List the member's finished, non-deleted sessions newest first with keyset
+    paging and the per-session summary figures
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/history/__init__.py
+  - app/history/schemas.py
+  - app/history/service.py
+  - app/history/router.py
+  - app/main.py
+  - tests/test_his.py
+  tests:
+  - tests/test_his.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_finished_sessions_are_listed_newest_first
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_history_pages_with_an_opaque_cursor
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_history_lists_only_the_member_s_finished_sessions
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_history_needs_a_session_and_rejects_a_bad_cursor
+- id: detail
+  goal: Answer one finished session with its exercises, sets, volume per exercise
+    and notes, and 404 for anything the member cannot see
+  review_depends_on:
+  - list
+  changes_data: false
+  paths:
+  - app/history/schemas.py
+  - app/history/service.py
+  - app/history/router.py
+  - tests/test_his.py
+  tests:
+  - tests/test_his.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_the_detail_shows_exercises_and_sets
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_another_member_s_or_a_deleted_session_is_not_found
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_a_draft_is_not_a_session_and_the_draft_route_keeps_its_path
+- id: delete
+  goal: Soft-delete the member's own finished session so history, last-time and later
+    weekly figures exclude it
+  review_depends_on:
+  - list
+  - detail
+  changes_data: false
+  paths:
+  - app/history/service.py
+  - app/history/router.py
+  - tests/test_his.py
+  tests:
+  - tests/test_his.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_deleting_a_session_needs_confirmation
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_delete_needs_a_session_and_the_csrf_header
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_deleting_twice_or_another_member_s_session_is_404_and_changes_nothing
+- id: contract
+  goal: Prove the OpenAPI document describes the three history routes
+  review_depends_on:
+  - list
+  - detail
+  - delete
+  changes_data: false
+  paths:
+  - contracts/history-api.md
+  - contracts.lock
+  - tests/test_his_openapi.py
+  tests:
+  - tests/test_his_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his_openapi
+    name: test_openapi_describes_the_history_routes
+verification_parts:
+- case: HIS-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_finished_sessions_are_listed_newest_first
+- case: HIS-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_the_detail_shows_exercises_and_sets
+- case: HIS-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_another_member_s_or_a_deleted_session_is_not_found
+- case: HIS-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_deleting_a_session_needs_confirmation
+schema: 1
+repo: fitos-backend
+task: T07
+proposal: 01-member-identity-strength-logging
+revision: eaa917881fb6ec21701321efd6497b105f36bff4
+base: 32fa506cb493e9216dbf8a21f76d81f3857b0565
+agreement: b129d086b93647257d2e44f6552a254f4a4c965c38dcc43633fbd5530286f9c6
+task_definition:
+  id: T07
+  repo: fitos-backend
+  title: History list, detail and delete
+  cases:
+  - HIS-001
+  - HIS-002
+  - HIS-003
+  - HIS-004
+  depends_on:
+  - T06
+review:
+  reason: Clarify the auth contract and include web password recovery; accredit the
+    existing producer
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: shared contract changed
+    source: derived
+  - task: T02
+    repo: fitos-web
+    reason: shared contract changed; task definition changed
+    source: derived
+  - task: T03
+    repo: fitos-backend
+    reason: depends on affected task T02
+    source: derived
+  - task: T03
+    repo: fitos-web
+    reason: depends on affected task T02
+    source: derived
+  - task: T04
+    repo: fitos-backend
+    reason: depends on affected task T03
+    source: derived
+  - task: T04
+    repo: fitos-web
+    reason: depends on affected task T03
+    source: derived
+  - task: T05
+    repo: fitos-backend
+    reason: depends on affected task T04
+    source: derived
+  - task: T05
+    repo: fitos-web
+    reason: depends on affected task T04
+    source: derived
+  - task: T06
+    repo: fitos-backend
+    reason: depends on affected task T05
+    source: derived
+  - task: T06
+    repo: fitos-web
+    reason: depends on affected task T05
+    source: derived
+  - task: T07
+    repo: fitos-backend
+    reason: depends on affected task T06
+    source: derived
+  - task: T07
+    repo: fitos-web
+    reason: depends on affected task T06
+    source: derived
+  - task: T08
+    repo: fitos-backend
+    reason: depends on affected task T07
+    source: derived
+  - task: T08
+    repo: fitos-web
+    reason: depends on affected task T07
+    source: derived
+  - task: T09
+    repo: fitos-backend
+    reason: depends on affected task T02; shared contract changed; task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T01-F652a448627354745875eb3c7a14ab618
+    decision: resolved
+  - finding: fitos-web-T01-F750fcf514f6241399dd84ec96f082aed
+    decision: resolved
+  - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
+    decision: resolved
+state: implemented
+dependencies:
+  T06:
+    repo: fitos-backend
+    commit: e598a4c2ab766cec7aa73701edfc879a04c9e9e4
+    tested: b5b8b2359755307fe2e5459f38f8f3c8eed49cf6
+independent_review: &id001
+  examined:
+  - request.json
+  - plan.yaml
+  - plan.md
+  - fitos-backend@32fa506 app/workouts/router.py, service.py, schemas.py
+  - app/routines/service.py last_performed
+  - app/models.py WorkoutSession*
+  - app/main.py
+  - app/security/csrf.py
+  - app/clock.py
+  - app/errors.py
+  - app/auth/deps.py
+  - contracts.lock
+  - tests/test_auth_contract.py
+  - tests/test_ses_openapi.py
+  - dsdd.yaml
+  - alembic 0004
+  - fitos-docs contracts/history-api.md @b8d757e
+  - propose/01-member-identity-strength-logging/spec-deltas/delta_HIS.md
+  - propose.yaml HIS-001..004 verifications
+  evidence:
+  - sha256 of history-api.md at b8d757e is a57781c314c1b1c3365197ea252811f5229d8a03d4cd51bd74df70ea6bf40fd0,
+    equal to request contracts and the plan; contracts.lock at 32fa506 lacks the entry
+    and test_contract_copies_match_the_lock enforces hashes, so vendoring both together
+    is sound
+  - workouts router registers GET/POST/PUT/DELETE /sessions/draft before the history
+    router would be included in main.py, so draft paths win; no PUT/GET /sessions/{id}
+    exists so no method collision
+  - last_time and routines last_performed already filter deleted_at IS NULL and finished_at
+    NOT NULL; deleted_at exists since 0003 so no migration; changes_data false is
+    correct
+  - 'models: started_at DateTime(timezone=True), SQLite returns naive; clock.aware
+    used throughout workouts, consistent with plan; ApiError 404 not_found gives one
+    uniform body'
+  - csrf_dependency skips GET, checks origin then CSRF header when a session exists;
+    no cookie with allowed origin yields 401 via current_member, matching Decision
+    8
+  - 'propose.yaml test names for HIS-001..004 (tests.test_his: test_finished_sessions_are_listed_newest_first,
+    test_the_detail_shows_exercises_and_sets, test_another_member_s_or_a_deleted_session_is_not_found,
+    test_deleting_a_session_needs_confirmation) match verification_parts exactly and
+    appear in phase test_links; every phase has test_links; contract phase test_his_openapi
+    is not a propose.yaml entry but is a phase-only test, acceptable'
+  - 'review_depends_on: detail and delete edit files created by list/detail; contract
+    depends on all three routes; list has none; ordering is sound'
+  - finish keeps only completed sets so stored sets are all completed, supporting
+    sets/volume computation from stored rows
+  conclusion: The plan covers HIS-001..HIS-004 and the reviewed scope; no defect that
+    should block closure was found.
+  data_changes: []
+phase_reviews:
+  list:
+    fingerprint: 2b07fcb00d8cac948a43608aa30ce9246de6d6416ad0a4798f8e914ba1cd4f33
+    review: *id001
+  detail:
+    fingerprint: 858213e65a8cf9f7fbbd63715b19d9a02656b4ca27eecfb0fddc3e85d1ae7cd5
+    review: *id001
+  delete:
+    fingerprint: 83f1d49dcf3a2bad789ac784a45328ffd69f1bfa45b6a3df4b1ff0228a2b0bb2
+    review: *id001
+  contract:
+    fingerprint: 32cf0f57edb831bcdcf98c1073a61b6d0c0ef41f3a66e16520407cad7394acb9
+    review: *id001
+markdown_sha256: d8564cf7d2a8886fa9059da66e3eba1a04d95138cf272daccd5080520fe80757
+completed_phases:
+- list
+- detail
+- delete
+- contract
+plan_check:
+  tested: 7aebf5796e7163072fc0ea01b47b26e8b12d3211
+  markdown_sha256: d8564cf7d2a8886fa9059da66e3eba1a04d95138cf272daccd5080520fe80757
+  review:
+    examined:
+    - request.json and the reviewed plan.md artifact (sha256 d8564cf7...)
+    - fitos-backend@7aebf57 app/history/__init__.py, schemas.py, service.py, router.py
+    - fitos-backend@7aebf57 app/main.py router inclusion order
+    - fitos-backend@7aebf57 tests/test_his.py and tests/test_his_openapi.py
+    - fitos-backend@7aebf57 contracts/history-api.md and contracts.lock
+    - git diff 32fa506..7aebf57 for the changed paths
+    - local suite attempt af6eb9f8ebf04096 junit-0.xml and suite inputs (candidate
+      7aebf57)
+    evidence:
+    - 'list phase: app/history/service.py list_sessions filters member_id, finished_at
+      IS NOT NULL and deleted_at IS NULL, orders by started_at desc then id desc with
+      a keyset cursor (base64url of the UTC ISO microsecond timestamp and the id),
+      fetches PAGE_SIZE+1=21 rows to decide next_cursor, rejects malformed cursors
+      with ApiError 422 invalid_request, and obtains sets/volume from one grouped
+      join over the page ids; the four linked tests are present and green (test_finished_sessions_are_listed_newest_first,
+      test_history_pages_with_an_opaque_cursor, test_history_lists_only_the_member_s_finished_sessions,
+      test_history_needs_a_session_and_rejects_a_bad_cursor), and the paging test
+      covers 23 sessions with tied started_at values and no gaps or repeats'
+    - 'detail phase: session_detail builds on workouts ordered_exercises/ordered_sets,
+      returns routine_id, routine_name, started_at, finished_at, duration_s, total
+      sets/volume and per-exercise exercise_id, slug, name, notes, volume_kg and ordered
+      sets with numeric loads; another member''s, a deleted, a draft and an unknown
+      UUID all answer the same 404 body, and GET/DELETE /api/sessions/draft still
+      reach the workouts routes (workouts router is included first in app/main.py);
+      the three linked tests are present and green'
+    - 'delete phase: delete_session runs one conditional UPDATE on id, member_id,
+      finished_at IS NOT NULL and deleted_at IS NULL, then commits on rowcount 1 (204)
+      and rolls back with 404 otherwise; rows and children stay stored and previous
+      tests show last_time already filters deleted_at. test_deleting_a_session_needs_confirmation
+      asserts list, detail, last-time and routines last_performed_at before and after
+      the 204, including the fallback to the previous session; test_delete_needs_a_session_and_the_csrf_header
+      covers 401 and 403 without deleting; test_deleting_twice_or_another_member_s_session_is_404_and_changes_nothing
+      covers repeat delete, another member''s session and a draft'
+    - 'contract phase: contracts/history-api.md is byte-identical to fitos-docs@b8d757e
+      (sha256 a57781c314c1b1c3365197ea252811f5229d8a03d4cd51bd74df70ea6bf40fd0, matching
+      the request), contracts.lock carries the same revision and hash in the existing
+      format, and test_openapi_describes_the_history_routes asserts get on /api/sessions
+      (200), get on /api/sessions/{session_id} (200, 404) and delete on it (204, 404)'
+    - 'the suite attempt ran the default suite against candidate 7aebf57: 139 testcases,
+      0 failures/errors, including every test_link declared by the four phases and
+      the contract lock hash test'
+    - no schema change or migration is present and the plan declares changes_data
+      false for all phases; the delete phase only writes the existing workout_sessions.deleted_at
+      column at runtime, as declared
+    conclusion: The tested commit implements all four reviewed phases with their intended
+      behavior and tests; the local automated evidence covers HIS-001..HIS-004 task
+      parts, and no missing or incomplete phase work was found. The weekly-figure
+      exclusion of HIS-004 remains explicitly T08 scope, as the plan and the case
+      verification parts state.
+    data_changes: []
+tested: 7aebf5796e7163072fc0ea01b47b26e8b12d3211
+configuration_specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+local_attempts:
+- attempt: af6eb9f8ebf04096
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - python
+      - -m
+      - pytest
+      - --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 7aebf5796e7163072fc0ea01b47b26e8b12d3211
+    contracts:
+      contracts:
+        history-api:
+          path: history-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: a57781c314c1b1c3365197ea252811f5229d8a03d4cd51bd74df70ea6bf40fd0
+      points:
+        HIS-001/task-part: 0cfb238410a5789492381ea86645e9e5f9ad9ed8e2ef2e95ee5bde764f56dcbf
+        HIS-002/task-part: ab64de215d084c81a7139c562446fc522094e44f767134a9c619db8d90635182
+        HIS-003/task-part: 4452a51286990c5b1c3679ddb23b6e82e9e569e1413cb9941d202c28a7efb3ce
+        HIS-004/task-part: 4a9c19e086f421c88fb93965d13cfac7ec931e7a9b54c584b087ca51be5dd791
+        TASK/phase-list: 49c666e30f1271ccdfd964eec7908e292b300bec6f9bf3aea26cb7e522c71e98
+        TASK/phase-detail: c0852561169c787fbfb577a2fdfd4ed5bf739a5403e6ecd3cc181ebe764b1477
+        TASK/phase-delete: f10b89c599b5bc74865a44ac8d90d22fb32a66d901004981d2bf169039f8770a
+        TASK/phase-contract: 35a4596e543c6790e51f755e72f7f4f968a95a0ac5ebc078138fe0825a5c93bf
+    environment: {}
+  reports:
+    junit-0.xml: a114f3437def2e3399274ece53977740019b7a79d6b9cb5f921fbfa86d20aa24
+  log: da1000c4d64e03d48d8fd90a1ff08c25645729466e1d8461166d21e195285039
+  specs_sha: 226835a260bb7082991781c64c156ae8dcc5b194
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T07-fitos-backend/9f8ff7324ac11290328147fa70f812471327e029c2c2c7c2180cca1a75358641/af6eb9f8ebf04096
