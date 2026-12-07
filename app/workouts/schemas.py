@@ -56,3 +56,45 @@ class DraftResponse(BaseModel):
 
 class DraftEnvelope(BaseModel):
     draft: DraftResponse
+
+
+class FinishRequest(BaseModel):
+    base_version: int = Field(strict=True, ge=1)
+
+
+class FinishedSetResponse(BaseModel):
+    weight_kg: float
+    reps: int
+
+
+class FinishedExerciseResponse(BaseModel):
+    exercise_id: UUID
+    slug: str
+    name: str
+    notes: str | None
+    sets: list[FinishedSetResponse]
+
+
+class FinishedSessionResponse(BaseModel):
+    id: UUID
+    routine_id: UUID
+    routine_name: str
+    started_at: datetime
+    finished_at: datetime
+    exercises: list[FinishedExerciseResponse]
+
+
+class SummaryResponse(BaseModel):
+    duration_s: int
+    sets: int
+    volume_kg: float
+
+
+class FinishEnvelope(BaseModel):
+    session: FinishedSessionResponse
+    summary: SummaryResponse
+
+
+class LastTimeResponse(BaseModel):
+    sets: list[FinishedSetResponse]
+    performed_at: datetime

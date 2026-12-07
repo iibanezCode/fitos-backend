@@ -106,3 +106,91 @@ def save(db, member, data):
     db.commit()
     db.refresh(draft)
     return detail(db, draft)
+
+
+def finished_detail(db, session):
+    exercises = []
+    for row in ordered_exercises(db, session):
+        catalog = db.get(Exercise, row.exercise_id)
+        exercises.append(dict(exercise_id=row.exercise_id, slug=catalog.slug, name=catalog.name,
+                              notes=row.notes, sets=[dict(weight_kg=float(s.weight_kg), reps=s.reps)
+                              for s in ordered_sets(db, row)]))
+    return dict(id=session.id, routine_id=session.routine_id, routine_name=session.routine_name,
+                started_at=clock.aware(session.started_at), finished_at=clock.aware(session.finished_at),
+                exercises=exercises)
+
+
+def finish(db, member, data):
+    from decimal import Decimal, ROUND_HALF_UP
+    draft = current_draft(db, member)
+    if draft is None:
+        raise ApiError(404, 'not_found')
+    if draft.version != data.base_version:
+        conflict(db, draft, 'version_conflict')
+    kept = []
+    volume = Decimal('0')
+    count = 0
+    for exercise_index, row in enumerate(ordered_exercises(db, draft)):
+        sets = []
+        for set_index, item in enumerate(ordered_sets(db, row)):
+            if not item.completed:
+                continue
+            if item.reps is None or item.reps < 1:
+                raise ApiError(422, 'invalid_set', exercise_index=exercise_index,
+                               set_index=set_index, reason='reps')
+            if item.weight_kg is None or item.weight_kg < 0:
+                raise ApiError(422, 'invalid_set', exercise_index=exercise_index,
+                               set_index=set_index, reason='load')
+            sets.append(item)
+            count += 1
+            volume += item.weight_kg * item.reps
+        kept.append((row, sets))
+    if count == 0:
+        raise ApiError(422, 'no_completed_set')
+    finished_at = clock.now()
+    result = db.execute(update(WorkoutSession).where(
+        WorkoutSession.id == draft.id, WorkoutSession.draft_of == member.id,
+        WorkoutSession.version == data.base_version).values(
+            finished_at=finished_at, draft_of=None, version=WorkoutSession.version + 1
+        ).execution_options(synchronize_session=False))
+    if result.rowcount != 1:
+        db.rollback()
+        saved = current_draft(db, member)
+        if saved is None:
+            raise ApiError(404, 'not_found')
+        conflict(db, saved, 'version_conflict')
+    for row, sets in kept:
+        existing = ordered_sets(db, row)
+        if not sets:
+            db.execute(delete(WorkoutSessionSet).where(WorkoutSessionSet.session_exercise_id == row.id))
+            db.delete(row)
+        else:
+            for item in existing:
+                if item not in sets:
+                    db.delete(item)
+            for position, item in enumerate(sets):
+                item.position = position
+    for position, (row, sets) in enumerate((pair for pair in kept if pair[1])):
+        row.position = position
+    db.commit()
+    db.refresh(draft)
+    duration = max(0, int((clock.aware(draft.finished_at) - clock.aware(draft.started_at)).total_seconds()))
+    return dict(session=finished_detail(db, draft), summary=dict(duration_s=duration, sets=count,
+                volume_kg=float(volume.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))))
+
+
+def last_time(db, member, exercise_id):
+    session = db.scalar(select(WorkoutSession).join(WorkoutSessionExercise,
+        WorkoutSessionExercise.session_id == WorkoutSession.id).where(
+        WorkoutSession.member_id == member.id, WorkoutSession.finished_at.is_not(None),
+        WorkoutSession.deleted_at.is_(None), WorkoutSessionExercise.exercise_id == exercise_id
+    ).order_by(WorkoutSession.finished_at.desc(), WorkoutSession.id.desc()).limit(1))
+    if session is None:
+        return None
+    row = db.scalar(select(WorkoutSessionExercise).where(
+        WorkoutSessionExercise.session_id == session.id,
+        WorkoutSessionExercise.exercise_id == exercise_id
+    ).order_by(WorkoutSessionExercise.position).limit(1))
+    return dict(sets=[dict(weight_kg=float(item.weight_kg), reps=item.reps)
+                      for item in ordered_sets(db, row)],
+                performed_at=clock.aware(session.finished_at))
