@@ -50,5 +50,8 @@ def end_session(session_id: UUID, response: Response, current: Session = Depends
     row.revoked_at = clock.now()
     db.commit()
     if row.id == current.id:
+        # Return only deletion cookies, discarding a token rotated by the dependency.
+        response = Response(status_code=204)
         response.delete_cookie('fitos_session', secure=settings.cookie_secure, httponly=True, samesite='lax')
         response.delete_cookie('fitos_csrf', secure=settings.cookie_secure, samesite='lax')
+        return response
