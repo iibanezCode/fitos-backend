@@ -1,0 +1,203 @@
+phases:
+- id: config
+  goal: Parse the AI environment into one validated config object with defaults and
+    a status, touching no existing setting
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/ai/__init__.py
+  - app/ai/config.py
+  - tests/test_ai_config.py
+  tests:
+  - tests/test_ai_config.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_config
+    name: test_the_ai_config_has_safe_defaults_and_reads_overrides
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_config
+    name: test_a_malformed_configuration_is_reported_without_echoing_values
+- id: provider
+  goal: Add the degradation codes and the provider boundary with the real httpx adapter,
+    the fake provider, one explicit timeout per operation, no retries, error classification
+    and a content-free usage log
+  review_depends_on:
+  - config
+  changes_data: false
+  paths:
+  - app/ai/degradation.py
+  - app/ai/provider.py
+  - requirements.txt
+  - requirements-dev.txt
+  - tests/test_ai_provider.py
+  tests:
+  - tests/test_ai_provider.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_provider
+    name: test_each_provider_failure_maps_to_its_code
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_provider
+    name: test_the_provider_makes_no_call_without_a_usable_configuration
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_provider
+    name: test_the_usage_logger_has_a_handler_only_when_nothing_else_does
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_provider
+    name: test_a_call_is_made_once_with_its_timeout_and_logs_usage_without_content
+- id: status
+  goal: Serve GET /api/ai/status and the reusable flag dependency, register the AI
+    router and prove the flag refuses every other assistant route
+  review_depends_on:
+  - config
+  - provider
+  changes_data: false
+  paths:
+  - app/ai/deps.py
+  - app/ai/router.py
+  - app/main.py
+  - tests/test_ai_status.py
+  tests:
+  - tests/test_ai_status.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_with_the_flag_off_every_assistant_route_is_refused
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_status_reports_the_state_without_the_key
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_the_fake_provider_needs_no_key
+- id: contract
+  goal: Vendor the frozen ai-api contract at its pinned revision and prove OpenAPI
+    describes the status route
+  review_depends_on:
+  - status
+  changes_data: false
+  paths:
+  - contracts/ai-api.md
+  - contracts.lock
+  - tests/test_ai_openapi.py
+  tests:
+  - tests/test_ai_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_openapi
+    name: test_the_lock_pins_the_ai_contract
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_openapi
+    name: test_openapi_describes_the_ai_status_route
+verification_parts:
+- case: AIA-001
+  mode: automated
+  description: The flag dependency refuses with 403 assistant_disabled before any
+    provider call, and every AI route except status carries it (the set is empty until
+    T02 and T03 add routes)
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_with_the_flag_off_every_assistant_route_is_refused
+- case: AIA-002
+  mode: automated
+  description: GET /api/ai/status answers 200 with enabled, provider and configured
+    with the flag on and off, never the key, and 401 without a session
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_status_reports_the_state_without_the_key
+- case: AIA-004
+  mode: automated
+  description: With FITOS_AI_PROVIDER=fake and no key the status is configured and
+    the fake provider answers without any network call
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_the_fake_provider_needs_no_key
+- case: AIA-005
+  mode: automated
+  description: Each provider failure maps to its code and constant message, with one
+    call and no retry
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_provider
+    name: test_each_provider_failure_maps_to_its_code
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: 12bc-ai-assistant-minimum
+revision: b21f8547ddda1a79eed57ae6d39a950b765c1761
+base: 360fc7c3f55cb876c4007138ce6de1350005ecff
+agreement: 60f711079252feb2abd0c57a48c9238a710aadb9d4030555f5254303e28ac43d
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: AI core with provider boundary, fake provider, degradation and flag
+  cases:
+  - AIA-002
+  - AIA-005
+  - AIA-004
+  - AIA-001
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - T01 config, provider, status and contract phases in the immutable plan.yaml and
+    plan.md artifacts
+  - AIA-001, AIA-002, AIA-004 and AIA-005 points and task assignments in the pinned
+    proposal
+  - Pinned ai-api contract and backend base routes, authentication, CSRF, errors,
+    dependencies and contract lock
+  evidence:
+  - Both plan artifact SHA-256 values match request.json; the pinned contracts/ai-api.md
+    SHA-256 matches d0273d4ab3602987db491aceca6b7e28519115541504aa2e97dfc9ee5d69a8f5.
+  - fitos-docs b21f8547:propose/12bc-ai-assistant-minimum/propose.yaml assigns AIA-004
+    and AIA-005 to backend T01, with tests test_the_fake_provider_needs_no_key and
+    test_each_provider_failure_maps_to_its_code; backend T02 lists neither case.
+  - fitos-docs b21f8547:propose/12bc-ai-assistant-minimum/spec-deltas/delta_AIA.md
+    requires a sent message and answered turn for AIA-004, and a degraded answer for
+    AIA-005; fitos-docs 19c3d884:contracts/ai-api.md defines the message route's 200
+    degraded response.
+  - The immutable plan.md Phase status invokes build_provider(config) directly for
+    AIA-004; Phase provider invokes RealProvider via MockTransport for AIA-005. Its
+    Deferred clauses explicitly state the message route does not exist until T02 and
+    that these assertions are provider-layer only.
+  - Backend base 360fc7c3 contains no AI routes; its app/main.py, app/auth/deps.py,
+    app/security/csrf.py, app/errors.py, requirements-dev.txt, contracts.lock and
+    tests/test_auth_contract.py were inspected. No persisted-data change is declared
+    or indicated by the reviewed T01 paths.
+  conclusion: The four phases cover the reviewed T01 scope. AIA-004 and AIA-005 use
+    the explicitly accepted provider-layer coverage; no other verified finding or
+    undeclared persisted-data change was found.
+  data_changes: []
+phase_reviews:
+  config:
+    fingerprint: 57c63fbc0b0256c842c0153dc1ab43d343222fa9ad7fcd7f03c5e68dbbe7fbe4
+    review: *id001
+  provider:
+    fingerprint: 4d8e579825ebc793da7f4a2aa486de5d9b104dbd9a811237e01b9420b919e94d
+    review: *id001
+  status:
+    fingerprint: 3fc4333941a72826c26cb092b2f3e08371608fa10164a6f64da2554fd10b2265
+    review: *id001
+  contract:
+    fingerprint: 8de03b4b32bf25550c2088db24eb1dd95eed6251aa981c01d2e0af611bf27a82
+    review: *id001
+markdown_sha256: cbc13dd537462e69eabb51e60486a45b8524eedc502408c9cba5b76969906aa8
+completed_phases: []
