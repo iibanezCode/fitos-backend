@@ -1,0 +1,461 @@
+phases:
+- id: identity-accreditation
+  goal: Accredit AUT-001 through AUT-015 using the corrected JUnit identities already
+    implemented in the backend
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - tests/test_auth_register.py
+  - tests/test_auth_verify.py
+  - tests/test_auth_session.py
+  - tests/test_auth_reset.py
+  tests:
+  - tests/test_auth_register.py
+  - tests/test_auth_verify.py
+  - tests/test_auth_session.py
+  - tests/test_auth_reset.py
+  test_links:
+  - &id001
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_001_new_email_gets_check_email_and_one_mail
+  - &id002
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_002_existing_email_gets_identical_response
+  - &id003
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_003_short_password_is_rejected
+  - &id004
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_004_valid_link_verifies_the_account
+  - &id005
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_005_expired_or_used_link_is_410
+  - &id006
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_006_resend_is_limited_by_cooldown
+  - &id007
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_007_verified_member_signs_in_with_httponly_samesite_lax_cookie
+  - &id008
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_008_wrong_credentials_are_generic
+  - &id009
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_009_unverified_account_gets_403_and_no_session
+  - &id010
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_010_sixth_attempt_in_a_minute_is_limited
+  - &id011
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_011_sign_out_ends_the_session
+  - &id012
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_012_authenticated_route_needs_a_session
+  - &id013
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_013_forgot_password_answers_the_same
+  - &id014
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_014_reset_sets_password_and_revokes_every_session
+  - &id015
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_015_used_reset_link_is_rejected
+- id: settings-accreditation
+  goal: Accredit ACC-001, ACC-002, ACC-004 through ACC-006 and ACC-009 through ACC-012
+    using the corrected JUnit identities
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - tests/test_acc_profile.py
+  - tests/test_acc_security.py
+  tests:
+  - tests/test_acc_profile.py
+  - tests/test_acc_security.py
+  test_links:
+  - &id016
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_001_saving_the_display_name_completes_onboarding
+  - &id017
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_002_blank_display_name_is_rejected
+  - &id018
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_004_new_profiles_get_defaults
+  - &id019
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_005_member_updates_profile
+  - &id020
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_006_unknown_timezone_is_rejected
+  - &id021
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_009_theme_choice_is_kept
+  - &id022
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_010_password_change_keeps_current_session_and_revokes_others
+  - &id023
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_011_wrong_current_password_is_refused
+  - &id024
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_012_member_ends_another_session
+- id: progress-accreditation
+  goal: Accredit HIS-005 through HIS-011 using the corrected JUnit identities
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - tests/test_progress.py
+  tests:
+  - tests/test_progress.py
+  test_links:
+  - &id025
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_the_week_counts_only_this_weeks_sessions
+  - &id026
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_volume_sums_load_times_reps_of_completed_sets
+  - &id027
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_sunday_2330_in_madrid_stays_in_that_week
+  - &id028
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_a_timezone_change_recalculates_the_week
+  - &id029
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_deleting_a_session_updates_both_weekly_figures
+  - &id030
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_an_empty_week_shows_zeros
+  - &id031
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_today_s_sessions_follow_the_local_day
+verification_parts:
+- case: AUT-001
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-001 against the
+    corrected contract JUnit link
+  tests:
+  - *id001
+- case: AUT-002
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-002 against the
+    corrected backend JUnit link
+  tests:
+  - *id002
+- case: AUT-003
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-003 against the
+    corrected backend JUnit link
+  tests:
+  - *id003
+- case: AUT-004
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-004 against the
+    corrected backend JUnit link
+  tests:
+  - *id004
+- case: AUT-005
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-005 against the
+    corrected backend JUnit link
+  tests:
+  - *id005
+- case: AUT-006
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-006 against the
+    corrected backend JUnit link
+  tests:
+  - *id006
+- case: AUT-007
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-007 against the
+    corrected contract JUnit link
+  tests:
+  - *id007
+- case: AUT-008
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-008 against the
+    corrected backend JUnit link
+  tests:
+  - *id008
+- case: AUT-009
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-009 against the
+    corrected backend JUnit link
+  tests:
+  - *id009
+- case: AUT-010
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-010 against the
+    corrected backend JUnit link
+  tests:
+  - *id010
+- case: AUT-011
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-011 against the
+    corrected backend JUnit link
+  tests:
+  - *id011
+- case: AUT-012
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-012 against the
+    corrected backend JUnit link
+  tests:
+  - *id012
+- case: AUT-013
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-013 against the
+    corrected backend JUnit link
+  tests:
+  - *id013
+- case: AUT-014
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-014 against the
+    corrected backend JUnit link
+  tests:
+  - *id014
+- case: AUT-015
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-015 against the
+    corrected backend JUnit link
+  tests:
+  - *id015
+- case: ACC-001
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-001 against the
+    corrected contract JUnit link
+  tests:
+  - *id016
+- case: ACC-002
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-002 against the
+    corrected backend JUnit link
+  tests:
+  - *id017
+- case: ACC-004
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-004 against the
+    corrected backend JUnit link
+  tests:
+  - *id018
+- case: ACC-005
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-005 against the
+    corrected backend JUnit link
+  tests:
+  - *id019
+- case: ACC-006
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-006 against the
+    corrected backend JUnit link
+  tests:
+  - *id020
+- case: ACC-009
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-009 against the
+    corrected backend JUnit link
+  tests:
+  - *id021
+- case: ACC-010
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-010 against the
+    corrected contract JUnit link
+  tests:
+  - *id022
+- case: ACC-011
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-011 against the
+    corrected backend JUnit link
+  tests:
+  - *id023
+- case: ACC-012
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-012 against the
+    corrected backend JUnit link
+  tests:
+  - *id024
+- case: HIS-005
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-005 against the
+    corrected contract JUnit link
+  tests:
+  - *id025
+- case: HIS-006
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-006 against the
+    corrected backend JUnit link
+  tests:
+  - *id026
+- case: HIS-007
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-007 against the
+    corrected backend JUnit link
+  tests:
+  - *id027
+- case: HIS-008
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-008 against the
+    corrected backend JUnit link
+  tests:
+  - *id028
+- case: HIS-009
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-009 against the
+    corrected backend JUnit link
+  tests:
+  - *id029
+- case: HIS-010
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-010 against the
+    corrected backend JUnit link
+  tests:
+  - *id030
+- case: HIS-011
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-011 against the
+    corrected backend JUnit link
+  tests:
+  - *id031
+schema: 1
+repo: fitos-backend
+task: T11
+proposal: 01-member-identity-strength-logging
+revision: a4fdffebbfe66e3476eec417e2fabe6f489a0f26
+base: 8b8e9ffffaf64b68f518cc51d44b19e5b8c8937d
+agreement: 5900da859d6310b1f77b010dc08d9331586aedd116fa7b7b1c9410cc71825506
+task_definition:
+  id: T11
+  repo: fitos-backend
+  title: Accredit identity, settings and weekly progress against the corrected test
+    links
+  cases:
+  - AUT-001
+  - AUT-002
+  - AUT-003
+  - AUT-004
+  - AUT-005
+  - AUT-006
+  - AUT-007
+  - AUT-008
+  - AUT-009
+  - AUT-010
+  - AUT-011
+  - AUT-012
+  - AUT-013
+  - AUT-014
+  - AUT-015
+  - ACC-001
+  - ACC-002
+  - ACC-004
+  - ACC-005
+  - ACC-006
+  - ACC-009
+  - ACC-010
+  - ACC-011
+  - ACC-012
+  - HIS-005
+  - HIS-006
+  - HIS-007
+  - HIS-008
+  - HIS-009
+  - HIS-010
+  - HIS-011
+  depends_on:
+  - T10
+  addresses:
+  - T02
+  - T03
+  - T08
+  - T09
+  - T10
+review:
+  reason: Add T11/fitos-backend to accredit the implemented identity, settings and
+    weekly-progress behavior against the corrected test links in the agreement (T02,
+    T03, T08, T09 and T10 changed their verification links); no behavior or scope
+    change
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T11
+    repo: fitos-backend
+    reason: task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T01-F652a448627354745875eb3c7a14ab618
+    decision: resolved
+  - finding: fitos-web-T01-F750fcf514f6241399dd84ec96f082aed
+    decision: resolved
+  - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
+    decision: resolved
+  - finding: fitos-web-T04-F9a16178f016a4cf2b188ee939484298b
+    decision: resolved
+  - finding: fitos-web-T05-Fed32dac134aa4e579071a0ffcfede5de
+    decision: resolved
+state: draft
+dependencies:
+  T10:
+    repo: fitos-backend
+    commit: 2226ffeed2c7bb99aa83eb9f0c70361482101072
+    tested: cea75f8de68d4967069768ab28da3954341f8237
