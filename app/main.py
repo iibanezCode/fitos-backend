@@ -46,3 +46,7 @@ from app.nutrition.foods import router as nutrition_foods_router
 app.include_router(nutrition_foods_router)
 from app.nutrition.meals import router as nutrition_meals_router
 app.include_router(nutrition_meals_router)
+from app.nutrition.entries import router as nutrition_entries_router
+app.include_router(nutrition_entries_router)
+from app.nutrition.day import router as nutrition_day_router
+app.include_router(nutrition_day_router)

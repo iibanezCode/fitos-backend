@@ -24,3 +24,16 @@ def test_the_lock_pins_the_nutrition_contract():
     assert lock['revision'] == '414cfa5284dec565efcf33403298ac0bc919357d'
     assert lock['sha256'] == '97abdc11379d3ecd16dd59efbecca709cd72bcf17e34b76bd440666737be11ff'
     assert hashlib.sha256(Path('contracts/nutrition-api.md').read_bytes()).hexdigest() == lock['sha256']
+
+
+def test_openapi_describes_the_entry_and_day_routes():
+    paths = app.openapi()['paths']
+    for path, method, status in [
+        ('/api/nutrition/entries', 'post', '201'),
+        ('/api/nutrition/entries/quick', 'post', '201'),
+        ('/api/nutrition/entries/{id}', 'patch', '200'),
+        ('/api/nutrition/entries/{id}', 'delete', '204'),
+        ('/api/nutrition/day', 'get', '200'),
+        ('/api/nutrition/meals/{id}', 'delete', '204'),
+    ]:
+        assert status in paths[path][method]['responses']

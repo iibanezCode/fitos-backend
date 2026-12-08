@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
 from app.errors import ApiError
-from app.models import NutritionMeal
+from app.models import NutritionMeal, NutritionEntry
 from app.nutrition.schemas import MealOut
 from app.security.csrf import csrf_dependency
 
@@ -115,3 +115,28 @@ def update_meal(id: str, body: object = Body(...), member=Depends(current_member
             db.rollback()
             if attempt:
                 raise ApiError(422, 'invalid_label', fields=['position'])
+
+
+@router.delete('/meals/{id}', status_code=204)
+def delete_meal(id: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    try:
+        key = UUID(id)
+    except ValueError:
+        raise ApiError(404, 'not_found')
+    labels = ensure_defaults(db, member)
+    label = next((row for row in labels if row.id == key), None)
+    if label is None: raise ApiError(404, 'not_found')
+    if db.scalar(select(NutritionEntry.id).where(NutritionEntry.meal_id == key).limit(1)) is not None:
+        raise ApiError(409, 'label_has_entries')
+    try:
+        db.delete(label)
+        db.flush()
+        labels.remove(label)
+        for index, row in enumerate(labels): row.position = -index - 1
+        db.flush()
+        for index, row in enumerate(labels): row.position = index
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ApiError(409, 'label_has_entries')
+    return Response(status_code=204)

@@ -3,13 +3,13 @@ from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.auth.deps import current_member
 from app.db import get_db
 from app.errors import ApiError
-from app.models import NutritionFood
+from app.models import NutritionFood, NutritionEntry
 from app.nutrition.schemas import FoodOut
 from app.security.csrf import csrf_dependency
 
@@ -100,6 +100,7 @@ def update_food(id: str, body: object = Body(...), member=Depends(current_member
 @router.delete('/foods/{id}', status_code=204)
 def delete_food(id: str, member=Depends(current_member), db: Session = Depends(get_db)):
     food = food_or_404(db, member, id)
+    db.execute(update(NutritionEntry).where(NutritionEntry.member_id == member.id, NutritionEntry.food_id == food.id).values(food_id=None))
     db.delete(food)
     db.commit()
     return Response(status_code=204)

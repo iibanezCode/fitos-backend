@@ -1,6 +1,6 @@
 import uuid
 from decimal import Decimal
-from sqlalchemy import String, DateTime, ForeignKey, Uuid, Integer, Numeric, Boolean, Index
+from sqlalchemy import String, Date, DateTime, ForeignKey, Uuid, Integer, Numeric, Boolean, Index
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from app import clock
 
@@ -129,3 +129,30 @@ class NutritionMeal(Base):
     name: Mapped[str] = mapped_column(String(60), nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     __table_args__ = (Index('uq_nutrition_meals_member_position', 'member_id', 'position', unique=True),)
+
+
+class NutritionEntry(Base):
+    __tablename__ = 'nutrition_entries'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    meal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('nutrition_meals.id'), nullable=False)
+    food_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('nutrition_foods.id', ondelete='SET NULL'), nullable=True)
+    date: Mapped[object] = mapped_column(Date, nullable=False)
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    unit: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    quantity: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    kcal: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    protein: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    carbs: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    fat: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    fiber: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    basis: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    serving_size: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    base_kcal: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    base_protein: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    base_carbs: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    base_fat: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    base_fiber: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    __table_args__ = (Index('ix_nutrition_entries_member_date', 'member_id', 'date'), Index('ix_nutrition_entries_meal_id', 'meal_id'))
