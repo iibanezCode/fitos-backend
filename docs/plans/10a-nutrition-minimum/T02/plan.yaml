@@ -235,7 +235,7 @@ task_definition:
   - NUT-008
   - NUT-027
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -295,4 +295,135 @@ phase_reviews:
     fingerprint: 6a3ae22a8812c58810a32d5b96f10f3cae3243edf4950dfc8414bddb0e02e6d7
     review: *id001
 markdown_sha256: 76457d151b3f7cf17bfdc188e52facf649e63c5e7a42c11ca64cb2138871ae8d
-completed_phases: []
+completed_phases:
+- schema
+- foods
+- labels
+- contract
+plan_check:
+  tested: 7cf70a281b39705b5e04621c9987abbe91bb0d7b
+  markdown_sha256: 76457d151b3f7cf17bfdc188e52facf649e63c5e7a42c11ca64cb2138871ae8d
+  review:
+    examined:
+    - request.json (base 738b34c, tested 7cf70a2, changed_paths, suite attempt 8c47dcc5b45a4cd3)
+    - plan.md (identical to docs/plans/.../T02/plan.md at 7cf70a2) and plan.yaml test_links
+    - git diff 738b34c..7cf70a2 for alembic/versions/0005_nutrition.py, app/models.py,
+      app/main.py, app/nutrition/{foods,meals,schemas}.py, contracts.lock, contracts/nutrition-api.md,
+      tests/test_migrations.py, test_nut_foods.py, test_nut_labels.py, test_nut_access.py,
+      test_nut_openapi.py
+    - junit-0.xml and suite.log of the attempt
+    evidence:
+    - 'JUnit: tests=174 failures=0 errors=0 skipped=0; all 21 linked testcases present
+      with no failure/skip children: 2 tests.test_migrations, 9 tests.test_nut_foods,
+      7 tests.test_nut_labels (four_meal_labels_exist_by_default, a_ninth_meal_label_is_rejected,
+      labels_are_renamed_and_reordered_for_all_days, default_labels_are_created_once,
+      label_edits_are_validated, label_ids_and_creation_behave, reordering_keeps_positions_contiguous_and_unique),
+      tests.test_nut_access.test_nutrition_requires_a_session, 2 tests.test_nut_openapi.
+      Log: ''174 passed, 37 warnings'' (only deprecation warnings from dependencies/alembic
+      config), no tracebacks.'
+    - 'Defect 1 fixed: foods.validate only calls math.isfinite for floats (ints skip
+      it); ints go to Decimal(str(value)) and are rejected by the >= 1e8 check, so
+      10**400 gives 422 invalid_food [''kcal'']. test_food_values_outside_the_bounds_are_rejected
+      asserts 10**400 on POST (fields == [''kcal'']) and on PATCH, plus NaN/Infinity
+      raw JSON, 1e8, string, bool, 5 decimals, name 7/121 chars, bad basis, serving_size
+      0/-1, non-object and malformed JSON, kcal=0, trimmed name, unknown key ignored,
+      and that the list is unchanged. (JSON ints above 4300 digits fail in json.loads
+      before the service; FastAPI answers 400/422, never 500 from this code.)'
+    - 'Defect 2 fixed: create_meal loops twice, rolls back on IntegrityError, recomputes
+      labels via ensure_defaults and position; on the second collision it evaluates
+      the limit again (max_labels at >= 8, else 422 invalid_label fields [''position'']);
+      never re-raises IntegrityError. test_label_ids_and_creation_behave asserts:
+      first collision retried -> 201 position 5 (len(calls)==1); competing inserts
+      filling the list -> 422 max_labels and exactly 8 labels via GET.'
+    - 'update_meal now retries once: IntegrityError on the temporary-negative flush
+      rolls back (name change also reverted and reapplied on retry), reloads labels,
+      revalidates position against the fresh count and reapplies; second failure gives
+      422 invalid_label [''position'']. Test asserts one injected flush collision
+      -> 200 with positions == [0,1,2,3] and the moved id at index 2, and a persistent
+      collision -> 422 invalid_label fields [''position''] with the list unchanged
+      afterwards. test_reordering_keeps_positions_contiguous_and_unique asserts contiguous
+      unique positions in API and DB.'
+    - 'Regression review of the fix: all queries and the 404 check are scoped by member.id;
+      rollback expires the member, whose id reloads fine; a stale reorder list never
+      collides with a concurrently appended row (negatives are unique and < 0, final
+      positions 0..n-1 leave n free); ensure_defaults retry on collision re-reads
+      winners so never creates 8 defaults (test asserts exactly 4 with injected IntegrityError);
+      no partial write on any 422 path (validation precedes mutation; tests re-read
+      the list).'
+    - 'Schema/Persisted data: 0005_nutrition creates only nutrition_foods and nutrition_meals
+      (+ix_nutrition_foods_member_id and unique uq_nutrition_meals_member_position),
+      down_revision 0004_session_drafts, downgrade drops only those; models match
+      (tests compare columns, nullability and unique index). Migration tests insert
+      member/session/email_token/workout_session rows and compare full row contents
+      before/after upgrade and after downgrade+upgrade, and assert the new tables
+      are empty.'
+    - 'Contract/scope: contracts/nutrition-api.md hash and revision pinned in contracts.lock
+      and asserted by test_the_lock_pins_the_nutrition_contract; 7 routes registered
+      in main.py; the 401 test enumerates openapi paths and requires >= 7. All 16
+      changed paths are plan-declared (migration, models, nutrition package, main,
+      contracts, plan docs, planned tests); no other table, row or route touched.'
+    - 'Matrix rules checked against code: required/null fields, 4-decimal limit, trimmed
+      names, PATCH only supplied keys with empty/unknown-only body -> fields [], null
+      clears fiber/serving_size, non-UUID id 404, LIKE escaping with lower() ordering,
+      8-label limit after name validation, position must be non-bool int in 0..n-1.'
+    conclusion: 'The plan is implemented completely and the tests assert what the
+      plan claims, non-trivially, and passed. Both earlier defects are fixed and covered.
+      Non-blocking observations only: a persistent create_meal collision with room
+      left answers 422 invalid_label [''position''] (plan decision 8 only fixes the
+      limit re-evaluation; this branch is not asserted by a test, but it is a 4xx,
+      not a 500); a PATCH with an invalid name and invalid position reports only [''name''].
+      Deferred T03 clauses (NUT-003 entries, NUT-008 entries, NUT-027 entry/day routes)
+      remain declared in the plan as partial.'
+    data_changes: []
+tested: 7cf70a281b39705b5e04621c9987abbe91bb0d7b
+configuration_specs_sha: a391405faf0f1569acb7faf58ad4323be5661190
+local_attempts:
+- attempt: 8c47dcc5b45a4cd3
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 7cf70a281b39705b5e04621c9987abbe91bb0d7b
+    contracts:
+      contracts:
+        nutrition-api:
+          path: nutrition-api.md
+          revision: 414cfa5284dec565efcf33403298ac0bc919357d
+          sha256: 97abdc11379d3ecd16dd59efbecca709cd72bcf17e34b76bd440666737be11ff
+      points:
+        NUT-001/task-part: b8bea8c0d09925939869eabcd6ce9680380ccce2f7e6e782764805a15d287e6b
+        NUT-002/task-part: 8985cd5fb281a31393bad1e739f8372a03edec4a0794cc96cd3f9ff1a80b1ab5
+        NUT-003/task-part: b398f4a73d340c00b4df8573ea9f56c707cb9b7a4085fe70445ce36962e95770
+        NUT-004/task-part: de45ff57b27929ff4b8a566f4e18a089872115d51d3823ac9150744acc8bf381
+        NUT-005/task-part: 0cfa5283242f12b13fcfcb966b5db00ff35eae9b536a2d0d2ab9a4a5e19c1bc7
+        NUT-006/task-part: 1decd7553c0ea730738aac943cfce1ce8f90dbe0f129a3f9a5e12fb10f2cd240
+        NUT-007/task-part: a81330a9b82163d0a1e7960c4cea121aff5b9f9d8701cbee4f49dd9a444a1bd9
+        NUT-008/task-part: 435ab6f67bba9b13487df1b9d70712b117a439a00b209efa4795ebc514963600
+        NUT-027/task-part: 7354f930342018dbbc7c6ebff0a22f28e2476e527526f501e6df12de5ad10aa7
+        TASK/phase-schema: 5cd80173347daa84a39861a55f245988ac3d0fe47186b4386dc43277b6e922d8
+        TASK/phase-foods: e013de404a12372aa25c15dbdf6d5c6a2f71295b47a2774e760d2c6d26a4d136
+        TASK/phase-labels: 2049010b44670f9e994e05cb1075ee48035e34d80837148927bb12cc226ce7e0
+        TASK/phase-contract: 97ff743e99fffed64221fbd882431345e8e64b49b854659a6d278817be4d81c2
+    environment: {}
+  reports:
+    junit-0.xml: 607d271cfb5d4e142e2c2b3699d0c467b89969e5f3bdd37eb5b01fcf895adf46
+  log: 38e90385f5948e9cc952b175d131ee4760f679ccd70fe89bf534e8fbaf516c99
+  specs_sha: a391405faf0f1569acb7faf58ad4323be5661190
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10a-nutrition-minimum-T02-fitos-backend/9694213da1b8778b8ee3e7540093a74a363eee0f6d04dce5ac6e346d0d4cacb8/8c47dcc5b45a4cd3
