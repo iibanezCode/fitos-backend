@@ -30,6 +30,9 @@ def test_fiber_is_totaled_only_from_entries_that_have_it(member_client):
     log(member_client, meal, other)
     assert day(member_client)['totals']['fiber'] == 5
     assert day(member_client)['totals']['fiber_partial'] is True
+    log(member_client, meal, other, date='2025-12-31')
+    assert day(member_client, '2025-12-31')['totals']['fiber'] is None
+    assert day(member_client, '2025-12-31')['totals']['fiber_partial'] is False
 
 
 def test_an_empty_day_shows_no_totals(member_client):

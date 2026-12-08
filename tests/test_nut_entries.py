@@ -79,9 +79,11 @@ def test_entry_bodies_are_validated_and_private(member_client, client_factory, o
     entry = log(member_client, meal, food).json()
     assert member_client.patch(URL + '/' + entry['id'], json={}, headers=headers(member_client)).status_code == 422
     assert member_client.delete(URL + '/bad', headers=headers(member_client)).status_code == 404
+    assert member_client.patch(URL + '/bad', json={'quantity': 1}, headers=headers(member_client)).status_code == 404
     for method in ('post', 'patch'):
         endpoint = URL if method == 'post' else URL + '/' + entry['id']
         assert getattr(member_client, method)(endpoint, json=[1], headers=headers(member_client)).json()['error']['code'] == 'invalid_request'
+        assert getattr(member_client, method)(endpoint, content='{bad', headers={**headers(member_client), 'Content-Type': 'application/json'}).json()['error']['code'] == 'invalid_request'
     other = client_factory()
     other.post('/api/auth/register', json={'email': 'private-entry@example.com', 'password': 'long password'})
     other.post('/api/auth/verify', json={'token': outbox.messages[-1][2]})
@@ -105,35 +107,52 @@ def test_a_zero_fiber_is_a_value_and_a_missing_fiber_is_not(member_client, engin
 
 def test_deleting_a_food_nulls_the_entry_reference_and_keeps_the_snapshot(member_client, engine):
     meal, food = setup(member_client)
-    first = log(member_client, meal, food).json()
-    second = log(member_client, meal, food, quantity=75).json()
+    log(member_client, meal, food)
+    log(member_client, meal, food, quantity=75)
+    _, other = setup(member_client, name='Otra comida')
+    other_entry = log(member_client, meal, other).json()
+    fields = ('name', 'unit', 'quantity', 'basis', 'serving_size', 'base_kcal', 'base_protein', 'base_carbs', 'base_fat', 'base_fiber', 'kcal', 'protein', 'carbs', 'fat', 'fiber')
     with Session(engine) as db:
-        before = {row.id: (row.food_id, row.name, row.base_kcal, row.kcal) for row in db.scalars(select(NutritionEntry))}
+        before = {row.id: (row.food_id, tuple(getattr(row, field) for field in fields)) for row in db.scalars(select(NutritionEntry))}
     assert member_client.delete('/api/nutrition/foods/' + food['id'], headers=headers(member_client)).status_code == 204
     with Session(engine) as db:
         for row in db.scalars(select(NutritionEntry)):
-            assert row.food_id is None and (row.name, row.base_kcal, row.kcal) == before[row.id][1:]
+            assert tuple(getattr(row, field) for field in fields) == before[row.id][1]
+            assert row.food_id == (before[row.id][0] if str(row.id) == other_entry['id'] else None)
 
 
-def test_a_label_with_entries_cannot_be_removed(member_client):
+def test_a_label_with_entries_cannot_be_removed(member_client, client_factory, outbox):
     meal, food = setup(member_client)
     log(member_client, meal, food)
     result = member_client.delete('/api/nutrition/meals/' + meal['id'], headers=headers(member_client))
     assert result.status_code == 409 and result.json()['error']['code'] == 'label_has_entries'
     empty = member_client.get('/api/nutrition/meals').json()[1]
     assert member_client.delete('/api/nutrition/meals/' + empty['id'], headers=headers(member_client)).status_code == 204
+    other = client_factory()
+    other.post('/api/auth/register', json={'email': 'foreign-label@example.com', 'password': 'long password'})
+    other.post('/api/auth/verify', json={'token': outbox.messages[-1][2]})
+    assert login(other, email='foreign-label@example.com').status_code == 200
+    foreign_label = other.get('/api/nutrition/meals').json()[0]
+    assert member_client.delete('/api/nutrition/meals/' + foreign_label['id'], headers=headers(member_client)).status_code == 404
 
 
-def test_removing_a_label_keeps_positions_contiguous(member_client):
+def test_removing_a_label_keeps_positions_contiguous(member_client, client_factory, outbox):
     labels = member_client.get('/api/nutrition/meals').json()
+    food = food_create(member_client)
+    entry = log(member_client, labels[2], food).json()
     result = member_client.delete('/api/nutrition/meals/' + labels[1]['id'], headers=headers(member_client))
     assert result.status_code == 204
     remaining = member_client.get('/api/nutrition/meals').json()
     assert [row['position'] for row in remaining] == [0, 1, 2]
     assert [row['id'] for row in remaining] == [labels[i]['id'] for i in (0, 2, 3)]
-    for row in remaining:
-        assert member_client.delete('/api/nutrition/meals/' + row['id'], headers=headers(member_client)).status_code == 204
-    assert [row['name'] for row in member_client.get('/api/nutrition/meals').json()] == ['Desayuno', 'Comida', 'Cena', 'Snacks']
+    assert day(member_client)['meals'][1]['entries'][0]['id'] == entry['id']
+    other = client_factory()
+    other.post('/api/auth/register', json={'email': 'all-labels@example.com', 'password': 'long password'})
+    other.post('/api/auth/verify', json={'token': outbox.messages[-1][2]})
+    assert login(other, email='all-labels@example.com').status_code == 200
+    for row in other.get('/api/nutrition/meals').json():
+        assert other.delete('/api/nutrition/meals/' + row['id'], headers=headers(other)).status_code == 204
+    assert [row['name'] for row in other.get('/api/nutrition/meals').json()] == ['Desayuno', 'Comida', 'Cena', 'Snacks']
 
 
 def test_a_logged_food_stores_values_computed_from_the_quantity(member_client):
@@ -150,7 +169,7 @@ def test_entries_survive_the_deletion_of_their_food(member_client):
     assert day(member_client)['meals'][0]['entries'][0]['name'] == entry['name']
 
 
-def test_deleting_an_entry_updates_the_day(member_client):
+def test_deleting_an_entry_updates_the_day(member_client, client_factory, outbox):
     meal, food = setup(member_client)
     first = log(member_client, meal, food).json()
     log(member_client, meal, food)
@@ -158,13 +177,22 @@ def test_deleting_an_entry_updates_the_day(member_client):
     assert member_client.delete(URL + '/' + first['id'], headers=headers(member_client)).status_code == 204
     assert day(member_client)['totals']['kcal'] == 185
     assert member_client.delete(URL + '/' + first['id'], headers=headers(member_client)).status_code == 404
+    other = client_factory()
+    other.post('/api/auth/register', json={'email': 'foreign-delete@example.com', 'password': 'long password'})
+    other.post('/api/auth/verify', json={'token': outbox.messages[-1][2]})
+    assert login(other, email='foreign-delete@example.com').status_code == 200
+    remaining = day(member_client)['meals'][0]['entries'][0]['id']
+    assert other.delete(URL + '/' + remaining, headers=headers(other)).status_code == 404
 
 
 def test_renamed_and_reordered_labels_apply_to_the_day(member_client):
     labels = member_client.get('/api/nutrition/meals').json()
     food = food_create(member_client)
     log(member_client, labels[3], food)
+    log(member_client, labels[3], food, date='2025-12-31')
     response = member_client.patch('/api/nutrition/meals/' + labels[3]['id'], json={'name': 'Merienda', 'position': 2}, headers=headers(member_client))
     assert response.status_code == 200
     assert day(member_client)['meals'][2]['name'] == 'Merienda'
     assert len(day(member_client)['meals'][2]['entries']) == 1
+    assert day(member_client, '2025-12-31')['meals'][2]['name'] == 'Merienda'
+    assert len(day(member_client, '2025-12-31')['meals'][2]['entries']) == 1
