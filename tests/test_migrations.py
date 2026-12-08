@@ -241,3 +241,34 @@ def test_nutrition_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
         for table, rows in before.items():
             assert [tuple(row) for row in conn.execute(text(f'select * from {table}'))] == rows
     engine.dispose()
+
+
+def test_entries_migration_keeps_existing_rows(tmp_path, monkeypatch):
+    from app.models import NutritionEntry
+    config, engine, _ = nutrition_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0005_nutrition')
+    with engine.begin() as conn:
+        conn.execute(text("insert into nutrition_foods (id, member_id, name, basis, kcal, protein, carbs, fat, source, created_at) values (:id, :member, 'Old food', 'g', 100, 1, 2, 3, 'manual', '2026-01-01')"), {'id': '6'*32, 'member': '1'*32})
+        conn.execute(text("insert into nutrition_meals (id, member_id, name, position) values (:id, :member, 'Old meal', 0)"), {'id': '7'*32, 'member': '1'*32})
+        before = {name: conn.execute(text(f'select * from {name}')).all() for name in ('members', 'nutrition_foods', 'nutrition_meals')}
+    command.upgrade(config, 'head')
+    inspector = inspect(engine)
+    columns = {col['name']: col for col in inspector.get_columns('nutrition_entries')}
+    assert set(columns) == set(NutritionEntry.__table__.columns.keys())
+    assert {key: value['nullable'] for key, value in columns.items()} == {col.name: col.nullable for col in NutritionEntry.__table__.columns}
+    assert {tuple(i['column_names']) for i in inspector.get_indexes('nutrition_entries')} == {('member_id', 'date'), ('meal_id',)}
+    with engine.connect() as conn:
+        for name, rows in before.items(): assert conn.execute(text(f'select * from {name}')).all() == rows
+        assert conn.execute(text('select count(*) from nutrition_entries')).scalar_one() == 0
+    engine.dispose()
+
+
+def test_entries_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
+    config, engine, _ = nutrition_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    command.downgrade(config, '0005_nutrition')
+    tables = set(inspect(engine).get_table_names())
+    assert 'nutrition_entries' not in tables and {'nutrition_foods', 'nutrition_meals'} <= tables
+    command.upgrade(config, 'head')
+    assert 'nutrition_entries' in inspect(engine).get_table_names()
+    engine.dispose()
