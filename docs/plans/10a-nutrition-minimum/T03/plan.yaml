@@ -1,0 +1,350 @@
+phases:
+- id: schema
+  goal: Create nutrition_entries with snapshot columns and indexes without touching
+    existing rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - head is 0005_nutrition; members, sessions, catalog, routines, workout tables,
+    nutrition_foods and nutrition_meals exist and hold member data; no nutrition_entries
+    table exists
+  transformation: create nutrition_entries (member-owned, with a meal foreign key
+    and a nullable food reference and snapshot columns) and its indexes; no existing
+    row is read, rewritten or deleted, and downgrade drops only that table
+  paths:
+  - alembic/versions/0006_nutrition_entries.py
+  - app/models.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_entries_migration_keeps_existing_rows
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_entries_migration_downgrade_and_upgrade
+- id: entries
+  goal: Log a food entry as a computed snapshot, log a quick entry, edit from the
+    snapshot, delete, and keep entries when their food is deleted
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/nutrition/calc.py
+  - app/nutrition/schemas.py
+  - app/nutrition/entries.py
+  - app/nutrition/foods.py
+  - app/main.py
+  - tests/test_nut_entries.py
+  - tests/test_nut_quick.py
+  tests:
+  - tests/test_nut_entries.py
+  - tests/test_nut_quick.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_logged_food_stores_values_computed_from_the_quantity
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_serving_is_converted_with_the_food_s_serving_size
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_entries_keep_the_snapshot_when_the_food_changes
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_entries_survive_the_deletion_of_their_food
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_an_entry_needs_a_valid_quantity_and_meal
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_future_date_is_read_only
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_editing_an_entry_recalculates_from_its_snapshot
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_entry_bodies_are_validated_and_private
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_quick
+    name: test_a_quick_entry_is_saved_and_badged
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_quick
+    name: test_a_quick_entry_needs_positive_kcal_and_non_negative_macros
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_quick
+    name: test_an_incoherent_quick_entry_warns_but_saves
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_quick
+    name: test_a_quick_entry_can_move_but_not_change_quantity
+- id: meal-removal
+  goal: Remove an empty meal label and refuse one with entries
+  review_depends_on:
+  - schema
+  - entries
+  changes_data: false
+  paths:
+  - app/nutrition/meals.py
+  - tests/test_nut_entries.py
+  tests:
+  - tests/test_nut_entries.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_label_with_entries_cannot_be_removed
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_removing_a_label_keeps_positions_contiguous
+- id: day
+  goal: Serve the day with entries by label, unrounded totals, partial fiber, read-only
+    flag and the timezone default
+  review_depends_on:
+  - schema
+  - entries
+  - meal-removal
+  changes_data: false
+  paths:
+  - app/nutrition/day.py
+  - app/nutrition/schemas.py
+  - app/main.py
+  - tests/test_nut_day.py
+  - tests/test_nut_entries.py
+  tests:
+  - tests/test_nut_day.py
+  - tests/test_nut_entries.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_deleting_an_entry_updates_the_day
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_renamed_and_reordered_labels_apply_to_the_day
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_the_day_lists_entries_by_meal_with_computed_totals
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_display_rounding_is_applied_only_when_showing_values
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_fiber_is_totaled_only_from_entries_that_have_it
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_an_empty_day_shows_no_totals
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_the_day_defaults_to_today_in_the_member_s_timezone
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_a_future_day_is_flagged_read_only
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_an_invalid_day_date_is_rejected
+- id: contract
+  goal: Prove OpenAPI describes the new routes and every nutrition route still needs
+    a session
+  review_depends_on:
+  - schema
+  - entries
+  - meal-removal
+  - day
+  changes_data: false
+  paths:
+  - tests/test_nut_openapi.py
+  - tests/test_nut_access.py
+  tests:
+  - tests/test_nut_openapi.py
+  - tests/test_nut_access.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_openapi
+    name: test_openapi_describes_the_entry_and_day_routes
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_access
+    name: test_nutrition_requires_a_session
+verification_parts:
+- case: NUT-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_label_with_entries_cannot_be_removed
+- case: NUT-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_logged_food_stores_values_computed_from_the_quantity
+- case: NUT-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_serving_is_converted_with_the_food_s_serving_size
+- case: NUT-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_entries_keep_the_snapshot_when_the_food_changes
+- case: NUT-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_entries_survive_the_deletion_of_their_food
+- case: NUT-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_an_entry_needs_a_valid_quantity_and_meal
+- case: NUT-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_future_date_is_read_only
+- case: NUT-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_editing_an_entry_recalculates_from_its_snapshot
+- case: NUT-017
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_deleting_an_entry_updates_the_day
+- case: NUT-018
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_quick
+    name: test_a_quick_entry_is_saved_and_badged
+- case: NUT-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_quick
+    name: test_a_quick_entry_needs_positive_kcal_and_non_negative_macros
+- case: NUT-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_quick
+    name: test_an_incoherent_quick_entry_warns_but_saves
+- case: NUT-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_the_day_lists_entries_by_meal_with_computed_totals
+- case: NUT-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_display_rounding_is_applied_only_when_showing_values
+- case: NUT-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_fiber_is_totaled_only_from_entries_that_have_it
+- case: NUT-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_an_empty_day_shows_no_totals
+- case: NUT-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_the_day_defaults_to_today_in_the_member_s_timezone
+schema: 1
+repo: fitos-backend
+task: T03
+proposal: 10a-nutrition-minimum
+revision: a391405faf0f1569acb7faf58ad4323be5661190
+base: cfe16674da810e06f0d0eb94e2b08f1f1b0bdeac
+agreement: 3813f65c5f68a8d81511b47d084bb5ad45080ec9985adf820a595eb2b463f36a
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: Entries, quick entry and day view
+  depends_on:
+  - T02
+  cases:
+  - NUT-009
+  - NUT-010
+  - NUT-011
+  - NUT-012
+  - NUT-013
+  - NUT-014
+  - NUT-015
+  - NUT-016
+  - NUT-017
+  - NUT-018
+  - NUT-019
+  - NUT-020
+  - NUT-021
+  - NUT-022
+  - NUT-023
+  - NUT-024
+  - NUT-025
+review: {}
+state: draft
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: 91ef1888320af9cbc346deb600154f2be08406b5
+    tested: 7cf70a281b39705b5e04621c9987abbe91bb0d7b
