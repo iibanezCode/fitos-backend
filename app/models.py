@@ -104,3 +104,28 @@ class WorkoutSessionSet(Base):
     weight_kg: Mapped[Decimal | None] = mapped_column(Numeric(7, 2), nullable=True)
     reps: Mapped[int | None] = mapped_column(Integer, nullable=True)
     completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default='false')
+
+
+class NutritionFood(Base):
+    __tablename__ = 'nutrition_foods'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    basis: Mapped[str] = mapped_column(String(2), nullable=False)
+    kcal: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    protein: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    carbs: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    fat: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    fiber: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    serving_size: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default='manual')
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+
+
+class NutritionMeal(Base):
+    __tablename__ = 'nutrition_meals'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    name: Mapped[str] = mapped_column(String(60), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    __table_args__ = (Index('uq_nutrition_meals_member_position', 'member_id', 'position', unique=True),)
