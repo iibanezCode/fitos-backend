@@ -31,7 +31,13 @@ phases:
     snapshot, delete, and keep entries when their food is deleted
   review_depends_on:
   - schema
-  changes_data: false
+  changes_data: true
+  previous_states:
+  - nutrition_entries rows may reference a food through food_id; foods, labels and
+    entries are member data
+  transformation: deleting a food sets food_id to null on that member's entries in
+    the same transaction and leaves every snapshot column untouched; no other existing
+    row is rewritten and no entry is deleted
   paths:
   - app/nutrition/calc.py
   - app/nutrition/schemas.py
@@ -47,19 +53,11 @@ phases:
   - repo: fitos-backend
     suite: default
     classname: tests.test_nut_entries
-    name: test_a_logged_food_stores_values_computed_from_the_quantity
-  - repo: fitos-backend
-    suite: default
-    classname: tests.test_nut_entries
     name: test_a_serving_is_converted_with_the_food_s_serving_size
   - repo: fitos-backend
     suite: default
     classname: tests.test_nut_entries
     name: test_entries_keep_the_snapshot_when_the_food_changes
-  - repo: fitos-backend
-    suite: default
-    classname: tests.test_nut_entries
-    name: test_entries_survive_the_deletion_of_their_food
   - repo: fitos-backend
     suite: default
     classname: tests.test_nut_entries
@@ -78,8 +76,12 @@ phases:
     name: test_entry_bodies_are_validated_and_private
   - repo: fitos-backend
     suite: default
-    classname: tests.test_nut_quick
-    name: test_a_quick_entry_is_saved_and_badged
+    classname: tests.test_nut_entries
+    name: test_a_zero_fiber_is_a_value_and_a_missing_fiber_is_not
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_deleting_a_food_nulls_the_entry_reference_and_keeps_the_snapshot
   - repo: fitos-backend
     suite: default
     classname: tests.test_nut_quick
@@ -97,7 +99,14 @@ phases:
   review_depends_on:
   - schema
   - entries
-  changes_data: false
+  changes_data: true
+  previous_states:
+  - the member has contiguous 0-based labels in nutrition_meals, some referenced by
+    entries
+  transformation: deleting a label without entries removes that row and renumbers
+    the remaining labels of the member to 0..n-1 preserving order, using the negative-position
+    two-step of update_meal so the unique member/position index never collides; labels
+    with entries are never deleted and no entry is changed
   paths:
   - app/nutrition/meals.py
   - tests/test_nut_entries.py
@@ -126,10 +135,24 @@ phases:
   - app/main.py
   - tests/test_nut_day.py
   - tests/test_nut_entries.py
+  - tests/test_nut_quick.py
   tests:
   - tests/test_nut_day.py
   - tests/test_nut_entries.py
+  - tests/test_nut_quick.py
   test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_logged_food_stores_values_computed_from_the_quantity
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_entries_survive_the_deletion_of_their_food
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_quick
+    name: test_a_quick_entry_is_saved_and_badged
   - repo: fitos-backend
     suite: default
     classname: tests.test_nut_entries
@@ -166,6 +189,10 @@ phases:
     suite: default
     classname: tests.test_nut_day
     name: test_an_invalid_day_date_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_day
+    name: test_the_day_keeps_the_contract_keys
 - id: contract
   goal: Prove OpenAPI describes the new routes and every nutrition route still needs
     a session
@@ -177,7 +204,6 @@ phases:
   changes_data: false
   paths:
   - tests/test_nut_openapi.py
-  - tests/test_nut_access.py
   tests:
   - tests/test_nut_openapi.py
   - tests/test_nut_access.py
@@ -342,9 +368,54 @@ task_definition:
   - NUT-024
   - NUT-025
 review: {}
-state: draft
+state: planned
 dependencies:
   T02:
     repo: fitos-backend
     commit: 91ef1888320af9cbc346deb600154f2be08406b5
     tested: 7cf70a281b39705b5e04621c9987abbe91bb0d7b
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (hashes per request)
+  - phases schema, entries, meal-removal, day, contract and their review_depends_on
+    order
+  - proposal points NUT-009..NUT-025 backend tests in propose.yaml (D13)
+  - contract nutrition-api.md rows for entries, quick, day, meal delete, food delete
+  - pinned backend foods.py and meals.py at cfe1667
+  evidence:
+  - 'Scripted comparison of the backend test classname/name per case in propose.yaml
+    against plan verification_parts: all 17 cases match exactly; every verification-part
+    test is linked in some phase and no link is duplicated.'
+  - changes_data phases schema, entries and meal-removal each declare previous_states
+    and transformation and have a data-exercising test in the same phase; day and
+    contract change no data.
+  - Entries-phase tests read through POST/PATCH/DELETE responses and direct DB reads;
+    day readbacks are in the day phase, after entries and meal-removal.
+  - 'Code claims confirmed at base: foods.py delete_food uses db.delete(food) with
+    no entry handling, meals.py has no DELETE route and update_meal uses the negative-position
+    two-step, ensure_defaults only creates labels when none exist.'
+  - Plan decisions are consistent with the contract (statuses, error codes, totals/fiber_partial,
+    readonly, coherence 20 %); coherence_warning on all entries is declared as additive;
+    the quick-entry quantity rule is flagged as plan-fixed since the contract is silent.
+  - 'T02 regression addressed: test_nutrition_requires_a_session iterates all routes
+    and the migration downgrade test is called out.'
+  conclusion: The plan covers NUT-009..NUT-025 with exact D13 links, correct phase
+    ordering and declared, tested data changes. No blocking issues.
+phase_reviews:
+  schema:
+    fingerprint: 880b82a94af027323ef79b3fb20ac43ca7bb0bd2bca9bbd73bb6dd71c071fe87
+    review: *id001
+  entries:
+    fingerprint: 07ecb918c8fa536f392b308ec955a196d9702ece3e9d3d97dec088a6dc57df8d
+    review: *id001
+  meal-removal:
+    fingerprint: 20971ccad2014c527e8ac190beb78cbe49548a9296e2ece2d6d34d300296a4d3
+    review: *id001
+  day:
+    fingerprint: fa4c781be6e7ee8fdcef944e621ebfb15f81e56cace502a18a8db64ec684c8e5
+    review: *id001
+  contract:
+    fingerprint: ce2f706a02b780da7d89756f0ae1bf2d53da7ba6b1bf6a0b20e260542e96283c
+    review: *id001
+markdown_sha256: 23c57eaa394e258f6b3d1b481d91493ac89bfe01905ef8e619f22a77257b4103
+completed_phases: []
