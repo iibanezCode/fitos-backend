@@ -368,7 +368,7 @@ task_definition:
   - NUT-024
   - NUT-025
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T02:
     repo: fitos-backend
@@ -418,4 +418,98 @@ phase_reviews:
     fingerprint: ce2f706a02b780da7d89756f0ae1bf2d53da7ba6b1bf6a0b20e260542e96283c
     review: *id001
 markdown_sha256: 23c57eaa394e258f6b3d1b481d91493ac89bfe01905ef8e619f22a77257b4103
-completed_phases: []
+completed_phases:
+- schema
+- entries
+- meal-removal
+- day
+- contract
+plan_check:
+  tested: efa93ac1c88c668b7b94faf5ebd08d02c02444c6
+  markdown_sha256: 23c57eaa394e258f6b3d1b481d91493ac89bfe01905ef8e619f22a77257b4103
+  review:
+    examined:
+    - Reviewed plan.md artifact, plan phases schema, entries, meal-removal, day and
+      contract
+    - Tested commit efa93ac migration, model, routers, calculations, response schemas
+      and tests
+    - Local suite attempt 523484e3c24c4954 and exact linked tests for NUT-009 through
+      NUT-025
+    evidence:
+    - The schema creates only nutrition_entries with member, meal and nullable food
+      references, snapshot columns and indexes; migration tests cover existing rows,
+      downgrade and re-upgrade.
+    - Entry routes compute Decimal snapshots, retain them after food deletion, validate
+      member-scoped lookups, and quick entries derive the coherence warning; the named
+      entry and quick tests pass.
+    - Meal deletion checks references and renumbers surviving labels using negative
+      temporary positions; tests cover a retained entry and default restoration.
+    - Day returns ordered labels and entries, stored-value totals, nullable and partial
+      fiber, timezone default and readonly flag; named day tests pass.
+    - OpenAPI declares the entry, day and meal-delete routes; the existing access
+      test iterates nutrition routes, and the unchanged contract lock remains pinned.
+    - The DSDD local suite attempt completed against efa93ac with a persisted JUnit
+      report; no checkout changes were made during this assessment.
+    conclusion: All five phases are implemented in the tested commit, the prior test
+      coverage findings have been resolved, and no unresolved plan findings remain.
+tested: efa93ac1c88c668b7b94faf5ebd08d02c02444c6
+configuration_specs_sha: a391405faf0f1569acb7faf58ad4323be5661190
+local_attempts:
+- attempt: 523484e3c24c4954
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: efa93ac1c88c668b7b94faf5ebd08d02c02444c6
+    contracts:
+      contracts:
+        nutrition-api:
+          path: nutrition-api.md
+          revision: 414cfa5284dec565efcf33403298ac0bc919357d
+          sha256: 97abdc11379d3ecd16dd59efbecca709cd72bcf17e34b76bd440666737be11ff
+      points:
+        NUT-009/task-part: 5b254aca0eb72baebe58cb257e6a3063cd30f51ce770c0c9da1709abf3e582cb
+        NUT-010/task-part: 1618bcc951f8facc58845795be8f8c46143c64edae641053033e1b22614704c5
+        NUT-011/task-part: 040a27d4423eec2cd9f3eab5d725d26dd68e198cef57ef8164186932e7300c82
+        NUT-012/task-part: 63c3032988c421f85db7e0933860e433faea9a81633618b2ddd388281d38a836
+        NUT-013/task-part: ae4551464df9f53522809c34c8d7ee9bd5ddcd1f5da56a0c50ee2ca0344bf956
+        NUT-014/task-part: 9b0863fd01610602729760a51c5498f7fd6281b1dd469219eb13d5de0e31c5f9
+        NUT-015/task-part: 239b4a18bdf0a1fe2bbb152ca4fe03d1c34d978598d32f529310e6ac1c880314
+        NUT-016/task-part: f3ea41ff29bc056ae7c2b66a6a57366aa39f538c885ef71709ecab0c51df8dd7
+        NUT-017/task-part: 598a6981982545bf10d36929a97e3d5590decb405e4e5ff82e1132371b645d85
+        NUT-018/task-part: 7d472c80146ca0326f9099d403d221ea05b7989f75b5d9e7d8e755caf583a286
+        NUT-019/task-part: 97b9c8791e3cb0bbf92adf2a6b1b68852ba0f47a8a24955e1125b9db13d9b3ab
+        NUT-020/task-part: 4fb10963217b9adf4d96ce58b2c7efa4c2cbc84bb535c15bbd06e1bc09a42820
+        NUT-021/task-part: 6aed05bbd14577f161b5c4479e3df34bb2c5604c35edfa458c9850dcfe6bf057
+        NUT-022/task-part: 45eda9e39eb4a00cd4bad3f4b740b85d23bc05728cafc434783890681dd9ce74
+        NUT-023/task-part: c826e4cb83189c18f86f7ecb3783e1bc171f679da66a176a72abc08665f43769
+        NUT-024/task-part: e3258a4f956d2d9319cbc6a60d419ab6b6b695328576b5b4e81a6243d23dab37
+        NUT-025/task-part: 19bd2a5c845f5074c7fb700c7d407af50683e447edb7dbbcb996807e0ed0d1d6
+        TASK/phase-schema: ee95709d0f0cad08a5a7126ee2d245984439f8d8446ac6cbf51cb8975fc5a0c4
+        TASK/phase-entries: 20bd345f10ebaaed9d5ff85a769a330885fce9a1d1a08ee1ee8985d8f38d72cb
+        TASK/phase-meal-removal: 04c30a37f7b5205886d367463c21b3406f88f9acdc2e947dbc3122dc8a9bf731
+        TASK/phase-day: d5e2e7b189da32bc0a5780173356a5b2c48f2dfdb9a1372a562c53ddc068c499
+        TASK/phase-contract: 8c977eeb2935ad1ae6ddb1f1b5d0c0eb36d2e595ae55b6fa665262f04132fd04
+    environment: {}
+  reports:
+    junit-0.xml: d3736914e3901dd120d5fbe332b14bc649659086a6e5e1db2ca81ce359130a03
+  log: 5e8cec0eec3ea2e2d636c57befe6b0ac16b1763373a46f30086312ce99ca1e79
+  specs_sha: a391405faf0f1569acb7faf58ad4323be5661190
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10a-nutrition-minimum-T03-fitos-backend/10b9676a4b23e140dc95be9096dc53b861d45a84944e5cea8bad295744da5516/523484e3c24c4954
