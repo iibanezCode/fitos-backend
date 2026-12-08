@@ -71,14 +71,15 @@ def test_a_malformed_food_id_answers_404(member_client):
 
 
 def test_search_escapes_wildcards_and_orders_by_name(member_client):
-    for name in ('z_1', 'A%1', 'B_2', 'a%2', 'Normal'):
+    for name in ('z_1', 'A%1', 'B_2', 'a%2', 'Normal', 'C\\3'):
         create(member_client, name=name)
     assert [x['name'] for x in member_client.get(URL, params={'q': '%'}).json()] == ['A%1', 'a%2']
     assert [x['name'] for x in member_client.get(URL, params={'q': '_'}).json()] == ['B_2', 'z_1']
+    assert [x['name'] for x in member_client.get(URL, params={'q': '\\'}).json()] == ['C\\3']
 
 
 def test_food_values_outside_the_bounds_are_rejected(member_client):
-    for key, value in [('kcal', 1e8), ('kcal', -1), ('kcal', '1'), ('kcal', True), ('kcal', 1.12345), ('name', 7), ('name', 'x'*121), ('basis', 'kg'), ('serving_size', 0)]:
+    for key, value in [('kcal', 1e8), ('kcal', 10**400), ('kcal', -1), ('kcal', '1'), ('kcal', True), ('kcal', 1.12345), ('name', 7), ('name', 'x'*121), ('basis', 'kg'), ('serving_size', 0)]:
         invalid(member_client.post(URL, json=payload(**{key: value}), headers=headers(member_client)), 'invalid_food', [key])
     for value in ('NaN', 'Infinity'):
         raw = '{"name":"Avena","basis":"g","kcal":' + value + ',"protein":13,"carbs":60,"fat":7}'
@@ -88,7 +89,7 @@ def test_food_values_outside_the_bounds_are_rejected(member_client):
     assert member_client.get(URL).json() == []
     food = create(member_client, name='  Oats  ', kcal=0, extra='ignored')
     assert food['name'] == 'Oats' and food['kcal'] == 0 and 'extra' not in food
-    for key, value in [('kcal', 1e8), ('name', 7), ('basis', 'kg'), ('serving_size', -1)]:
+    for key, value in [('kcal', 1e8), ('kcal', 10**400), ('name', 7), ('basis', 'kg'), ('serving_size', -1)]:
         invalid(member_client.patch(URL + '/' + food['id'], json={key: value}, headers=headers(member_client)), 'invalid_food', [key])
     for method, endpoint in [('post', URL), ('patch', URL + '/' + food['id'])]:
         invalid(getattr(member_client, method)(endpoint, json=['not an object'], headers=headers(member_client)), 'invalid_request')

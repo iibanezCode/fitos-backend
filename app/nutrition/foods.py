@@ -42,7 +42,7 @@ def validate(raw, creating=False):
         value = values[key]
         if value is None and key in ('fiber', 'serving_size'):
             continue
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or (isinstance(value, float) and not math.isfinite(value)):
             bad.append(key)
             continue
         number = Decimal(str(value))

@@ -62,7 +62,9 @@ def create_meal(body: object = Body(...), member=Depends(current_member), db: Se
         except IntegrityError:
             db.rollback()
             if attempt:
-                raise
+                if len(ensure_defaults(db, member)) >= 8:
+                    raise ApiError(422, 'max_labels')
+                raise ApiError(422, 'invalid_label', fields=['position'])
 
 
 @router.patch('/meals/{id}', response_model=list[MealOut])
@@ -72,8 +74,7 @@ def update_meal(id: str, body: object = Body(...), member=Depends(current_member
         label_id = UUID(id)
     except ValueError:
         raise ApiError(404, 'not_found')
-    label = next((row for row in labels if row.id == label_id), None)
-    if label is None:
+    if not any(row.id == label_id for row in labels):
         raise ApiError(404, 'not_found')
     if not isinstance(body, dict):
         raise ApiError(422, 'invalid_request')
@@ -86,21 +87,31 @@ def update_meal(id: str, body: object = Body(...), member=Depends(current_member
             values['name'] = name_value(values['name'])
         except ApiError:
             bad.append('name')
-    if 'position' in values:
-        position = values['position']
-        if isinstance(position, bool) or not isinstance(position, int) or not 0 <= position < len(labels):
-            bad.append('position')
     if bad:
         raise ApiError(422, 'invalid_label', fields=bad)
-    if 'name' in values:
-        label.name = values['name']
-    if 'position' in values:
-        labels.remove(label)
-        labels.insert(values['position'], label)
-        for index, row in enumerate(labels):
-            row.position = -index - 1
-        db.flush()
-        for index, row in enumerate(labels):
-            row.position = index
-    db.commit()
-    return ordered(db, member)
+    for attempt in range(2):
+        labels = ensure_defaults(db, member)
+        label = next((row for row in labels if row.id == label_id), None)
+        if label is None:
+            raise ApiError(404, 'not_found')
+        if 'position' in values:
+            position = values['position']
+            if isinstance(position, bool) or not isinstance(position, int) or not 0 <= position < len(labels):
+                raise ApiError(422, 'invalid_label', fields=['position'])
+        try:
+            if 'name' in values:
+                label.name = values['name']
+            if 'position' in values:
+                labels.remove(label)
+                labels.insert(values['position'], label)
+                for index, row in enumerate(labels):
+                    row.position = -index - 1
+                db.flush()
+                for index, row in enumerate(labels):
+                    row.position = index
+            db.commit()
+            return ordered(db, member)
+        except IntegrityError:
+            db.rollback()
+            if attempt:
+                raise ApiError(422, 'invalid_label', fields=['position'])

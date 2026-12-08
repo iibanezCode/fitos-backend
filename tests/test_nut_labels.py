@@ -125,6 +125,43 @@ def test_label_ids_and_creation_behave(member_client, client_factory, outbox, mo
     retried = post(other, 'Recena')
     assert retried.status_code == 201 and retried.json()['position'] == 5
     assert len(calls) == 1
+    def filling_commit(db):
+        pending = next((row for row in db.new if isinstance(row, NutritionMeal)), None)
+        if pending is None:
+            return original_commit(db)
+        position, member_id = pending.position, pending.member_id
+        db.rollback()
+        db.add(NutritionMeal(member_id=member_id, name=f'Concurrent {position}', position=position))
+        original_commit(db)
+        raise IntegrityError('insert', {}, Exception('simulated position collision'))
+    monkeypatch.setattr(Session, 'commit', filling_commit)
+    full = post(other, 'Novena')
+    assert full.status_code == 422 and full.json()['error']['code'] == 'max_labels'
+    assert len(other.get(URL).json()) == 8
+
+    monkeypatch.setattr(Session, 'commit', original_commit)
+    original_flush = Session.flush
+    flush_calls = []
+    def colliding_flush(db, *args, **kwargs):
+        if not flush_calls and any(isinstance(row, NutritionMeal) and row.position < 0 for row in db.dirty):
+            flush_calls.append(1)
+            raise IntegrityError('update', {}, Exception('simulated reorder collision'))
+        return original_flush(db, *args, **kwargs)
+    monkeypatch.setattr(Session, 'flush', colliding_flush)
+    moved = patch(member_client, owned, position=2)
+    assert moved.status_code == 200 and len(flush_calls) == 1
+    assert [row['position'] for row in moved.json()] == list(range(4))
+    assert moved.json()[2]['id'] == owned
+
+    before = member_client.get(URL).json()
+    def always_colliding_flush(db, *args, **kwargs):
+        if any(isinstance(row, NutritionMeal) and row.position < 0 for row in db.dirty):
+            raise IntegrityError('update', {}, Exception('persistent reorder collision'))
+        return original_flush(db, *args, **kwargs)
+    monkeypatch.setattr(Session, 'flush', always_colliding_flush)
+    conflict = patch(member_client, owned, position=0)
+    assert conflict.status_code == 422 and conflict.json()['error'] == {'code': 'invalid_label', 'fields': ['position']}
+    assert member_client.get(URL).json() == before
 
 
 def test_reordering_keeps_positions_contiguous_and_unique(member_client, engine):
