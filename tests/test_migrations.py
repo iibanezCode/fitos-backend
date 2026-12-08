@@ -190,3 +190,54 @@ def test_draft_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
         assert conn.execute(text('select version, draft_of from workout_sessions')).one() == (1, None)
         assert conn.execute(text('select target_reps from workout_session_sets order by position')).scalars().all() == [7, 1]
     engine.dispose()
+
+
+def nutrition_database(tmp_path, monkeypatch):
+    url = f'sqlite:///{tmp_path}/nutrition.sqlite'
+    monkeypatch.setattr(settings, 'database_url', url)
+    config = Config('alembic.ini')
+    command.upgrade(config, '0004_session_drafts')
+    engine = create_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("insert into members (id, email, password_hash, created_at) values (:id, 'old@example.com', 'hash', '2026-01-01')"), {'id': '1'*32})
+        conn.execute(text("insert into sessions (id, member_id, token_hash, rotated_at, created_at, expires_at) values (:id, :member, 'token', '2026-01-01', '2026-01-01', '2026-02-01')"), {'id': '2'*32, 'member': '1'*32})
+        conn.execute(text("insert into email_tokens (id, member_id, purpose, token_hash, expires_at, created_at) values (:id, :member, 'verify', 'email-token', '2026-02-01', '2026-01-01')"), {'id': '3'*32, 'member': '1'*32})
+        exercise = conn.execute(text('select id from exercises limit 1')).scalar_one()
+        conn.execute(text("insert into routines (id, member_id, name, created_at) values (:id, :member, 'Old', '2026-01-01')"), {'id': '4'*32, 'member': '1'*32})
+        conn.execute(text("insert into workout_sessions (id, member_id, routine_id, routine_name, started_at) values (:id, :member, :routine, 'Old', '2026-01-01')"), {'id': '5'*32, 'member': '1'*32, 'routine': '4'*32})
+        before = {table: [tuple(row) for row in conn.execute(text(f'select * from {table}'))]
+                  for table in ('members', 'sessions', 'email_tokens', 'workout_sessions')}
+    return config, engine, before
+
+
+def test_nutrition_migration_keeps_existing_members(tmp_path, monkeypatch):
+    from app.models import NutritionFood, NutritionMeal
+    config, engine, before = nutrition_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    inspector = inspect(engine)
+    for model in (NutritionFood, NutritionMeal):
+        table = model.__tablename__
+        assert table in inspector.get_table_names()
+        columns = {column['name']: column for column in inspector.get_columns(table)}
+        assert set(columns) == set(model.__table__.columns.keys())
+        assert {key: value['nullable'] for key, value in columns.items()} == {column.name: column.nullable for column in model.__table__.columns}
+    assert ('member_id', 'position') in {tuple(i['column_names']) for i in inspector.get_indexes('nutrition_meals') if i['unique']}
+    with engine.connect() as conn:
+        for table, rows in before.items():
+            assert [tuple(row) for row in conn.execute(text(f'select * from {table}'))] == rows
+        for table in ('nutrition_foods', 'nutrition_meals'):
+            assert conn.execute(text(f'select count(*) from {table}')).scalar_one() == 0
+    engine.dispose()
+
+
+def test_nutrition_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
+    config, engine, before = nutrition_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    command.downgrade(config, '0004_session_drafts')
+    assert not {'nutrition_foods', 'nutrition_meals'} & set(inspect(engine).get_table_names())
+    command.upgrade(config, 'head')
+    assert {'nutrition_foods', 'nutrition_meals'} <= set(inspect(engine).get_table_names())
+    with engine.connect() as conn:
+        for table, rows in before.items():
+            assert [tuple(row) for row in conn.execute(text(f'select * from {table}'))] == rows
+    engine.dispose()

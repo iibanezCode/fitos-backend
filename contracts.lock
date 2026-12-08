@@ -18,3 +18,6 @@ entries:
   progress-api.md:
     revision: 9aa8f20988487be2db5f2702b59d811e334f527c
     sha256: 93e318f9795940f8f0db1ed671911c071034b6b7ba0745585c21df9ec2ca19d4
+  nutrition-api.md:
+    revision: 414cfa5284dec565efcf33403298ac0bc919357d
+    sha256: 97abdc11379d3ecd16dd59efbecca709cd72bcf17e34b76bd440666737be11ff

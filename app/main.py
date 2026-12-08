@@ -41,3 +41,8 @@ app.include_router(progress_router)
 
 from app.history.router import router as history_router
 app.include_router(history_router)
+
+from app.nutrition.foods import router as nutrition_foods_router
+app.include_router(nutrition_foods_router)
+from app.nutrition.meals import router as nutrition_meals_router
+app.include_router(nutrition_meals_router)
