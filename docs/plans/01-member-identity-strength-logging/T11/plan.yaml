@@ -1,0 +1,612 @@
+phases:
+- id: identity-accreditation
+  goal: Accredit AUT-001 through AUT-015 using the corrected JUnit identities already
+    implemented in the backend
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - tests/test_auth_register.py
+  - tests/test_auth_verify.py
+  - tests/test_auth_session.py
+  - tests/test_auth_reset.py
+  tests:
+  - tests/test_auth_register.py
+  - tests/test_auth_verify.py
+  - tests/test_auth_session.py
+  - tests/test_auth_reset.py
+  test_links:
+  - &id001
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_001_new_email_gets_check_email_and_one_mail
+  - &id002
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_002_existing_email_gets_identical_response
+  - &id003
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_register
+    name: test_aut_003_short_password_is_rejected
+  - &id004
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_004_valid_link_verifies_the_account
+  - &id005
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_005_expired_or_used_link_is_410
+  - &id006
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_verify
+    name: test_aut_006_resend_is_limited_by_cooldown
+  - &id007
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_007_verified_member_signs_in_with_httponly_samesite_lax_cookie
+  - &id008
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_008_wrong_credentials_are_generic
+  - &id009
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_009_unverified_account_gets_403_and_no_session
+  - &id010
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_010_sixth_attempt_in_a_minute_is_limited
+  - &id011
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_011_sign_out_ends_the_session
+  - &id012
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_session
+    name: test_aut_012_authenticated_route_needs_a_session
+  - &id013
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_013_forgot_password_answers_the_same
+  - &id014
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_014_reset_sets_password_and_revokes_every_session
+  - &id015
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_reset
+    name: test_aut_015_used_reset_link_is_rejected
+- id: settings-accreditation
+  goal: Accredit ACC-001, ACC-002, ACC-004 through ACC-006 and ACC-009 through ACC-012
+    using the corrected JUnit identities
+  review_depends_on:
+  - identity-accreditation
+  changes_data: false
+  paths:
+  - tests/test_acc_profile.py
+  - tests/test_acc_security.py
+  tests:
+  - tests/test_acc_profile.py
+  - tests/test_acc_security.py
+  test_links:
+  - &id016
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_001_saving_the_display_name_completes_onboarding
+  - &id017
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_002_blank_display_name_is_rejected
+  - &id018
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_004_new_profiles_get_defaults
+  - &id019
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_005_member_updates_profile
+  - &id020
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_006_unknown_timezone_is_rejected
+  - &id021
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_profile
+    name: test_acc_009_theme_choice_is_kept
+  - &id022
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_010_password_change_keeps_current_session_and_revokes_others
+  - &id023
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_011_wrong_current_password_is_refused
+  - &id024
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_acc_security
+    name: test_acc_012_member_ends_another_session
+- id: progress-accreditation
+  goal: Accredit HIS-005 through HIS-011 using the corrected JUnit identities
+  review_depends_on:
+  - identity-accreditation
+  - settings-accreditation
+  changes_data: false
+  paths:
+  - tests/test_progress.py
+  tests:
+  - tests/test_progress.py
+  test_links:
+  - &id025
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_the_week_counts_only_this_weeks_sessions
+  - &id026
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_volume_sums_load_times_reps_of_completed_sets
+  - &id027
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_sunday_2330_in_madrid_stays_in_that_week
+  - &id028
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_a_timezone_change_recalculates_the_week
+  - &id029
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_deleting_a_session_updates_both_weekly_figures
+  - &id030
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_an_empty_week_shows_zeros
+  - &id031
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_progress
+    name: test_today_s_sessions_follow_the_local_day
+verification_parts:
+- case: AUT-001
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-001 against the
+    corrected contract JUnit link
+  tests:
+  - *id001
+- case: AUT-002
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-002 against the
+    corrected backend JUnit link
+  tests:
+  - *id002
+- case: AUT-003
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-003 against the
+    corrected backend JUnit link
+  tests:
+  - *id003
+- case: AUT-004
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-004 against the
+    corrected backend JUnit link
+  tests:
+  - *id004
+- case: AUT-005
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-005 against the
+    corrected backend JUnit link
+  tests:
+  - *id005
+- case: AUT-006
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-006 against the
+    corrected backend JUnit link
+  tests:
+  - *id006
+- case: AUT-007
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-007 against the
+    corrected contract JUnit link
+  tests:
+  - *id007
+- case: AUT-008
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-008 against the
+    corrected backend JUnit link
+  tests:
+  - *id008
+- case: AUT-009
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-009 against the
+    corrected backend JUnit link
+  tests:
+  - *id009
+- case: AUT-010
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-010 against the
+    corrected backend JUnit link
+  tests:
+  - *id010
+- case: AUT-011
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-011 against the
+    corrected backend JUnit link
+  tests:
+  - *id011
+- case: AUT-012
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-012 against the
+    corrected backend JUnit link
+  tests:
+  - *id012
+- case: AUT-013
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-013 against the
+    corrected backend JUnit link
+  tests:
+  - *id013
+- case: AUT-014
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-014 against the
+    corrected backend JUnit link
+  tests:
+  - *id014
+- case: AUT-015
+  mode: automated
+  description: Accredit the implemented backend contribution to AUT-015 against the
+    corrected backend JUnit link
+  tests:
+  - *id015
+- case: ACC-001
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-001 against the
+    corrected contract JUnit link
+  tests:
+  - *id016
+- case: ACC-002
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-002 against the
+    corrected backend JUnit link
+  tests:
+  - *id017
+- case: ACC-004
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-004 against the
+    corrected backend JUnit link
+  tests:
+  - *id018
+- case: ACC-005
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-005 against the
+    corrected backend JUnit link
+  tests:
+  - *id019
+- case: ACC-006
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-006 against the
+    corrected backend JUnit link
+  tests:
+  - *id020
+- case: ACC-009
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-009 against the
+    corrected backend JUnit link
+  tests:
+  - *id021
+- case: ACC-010
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-010 against the
+    corrected contract JUnit link
+  tests:
+  - *id022
+- case: ACC-011
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-011 against the
+    corrected backend JUnit link
+  tests:
+  - *id023
+- case: ACC-012
+  mode: automated
+  description: Accredit the implemented backend contribution to ACC-012 against the
+    corrected backend JUnit link
+  tests:
+  - *id024
+- case: HIS-005
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-005 against the
+    corrected contract JUnit link
+  tests:
+  - *id025
+- case: HIS-006
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-006 against the
+    corrected backend JUnit link
+  tests:
+  - *id026
+- case: HIS-007
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-007 against the
+    corrected backend JUnit link
+  tests:
+  - *id027
+- case: HIS-008
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-008 against the
+    corrected backend JUnit link
+  tests:
+  - *id028
+- case: HIS-009
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-009 against the
+    corrected backend JUnit link
+  tests:
+  - *id029
+- case: HIS-010
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-010 against the
+    corrected backend JUnit link
+  tests:
+  - *id030
+- case: HIS-011
+  mode: automated
+  description: Accredit the implemented backend contribution to HIS-011 against the
+    corrected backend JUnit link
+  tests:
+  - *id031
+schema: 1
+repo: fitos-backend
+task: T11
+proposal: 01-member-identity-strength-logging
+revision: a4fdffebbfe66e3476eec417e2fabe6f489a0f26
+base: 8b8e9ffffaf64b68f518cc51d44b19e5b8c8937d
+agreement: 5900da859d6310b1f77b010dc08d9331586aedd116fa7b7b1c9410cc71825506
+task_definition:
+  id: T11
+  repo: fitos-backend
+  title: Accredit identity, settings and weekly progress against the corrected test
+    links
+  cases:
+  - AUT-001
+  - AUT-002
+  - AUT-003
+  - AUT-004
+  - AUT-005
+  - AUT-006
+  - AUT-007
+  - AUT-008
+  - AUT-009
+  - AUT-010
+  - AUT-011
+  - AUT-012
+  - AUT-013
+  - AUT-014
+  - AUT-015
+  - ACC-001
+  - ACC-002
+  - ACC-004
+  - ACC-005
+  - ACC-006
+  - ACC-009
+  - ACC-010
+  - ACC-011
+  - ACC-012
+  - HIS-005
+  - HIS-006
+  - HIS-007
+  - HIS-008
+  - HIS-009
+  - HIS-010
+  - HIS-011
+  depends_on:
+  - T10
+  addresses:
+  - T02
+  - T03
+  - T08
+  - T09
+  - T10
+review:
+  reason: Add T11/fitos-backend to accredit the implemented identity, settings and
+    weekly-progress behavior against the corrected test links in the agreement (T02,
+    T03, T08, T09 and T10 changed their verification links); no behavior or scope
+    change
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T11
+    repo: fitos-backend
+    reason: task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T01-F652a448627354745875eb3c7a14ab618
+    decision: resolved
+  - finding: fitos-web-T01-F750fcf514f6241399dd84ec96f082aed
+    decision: resolved
+  - finding: fitos-web-T02-F6e0c960d3b7c4eda8d5882053fa5fc2a
+    decision: resolved
+  - finding: fitos-web-T04-F9a16178f016a4cf2b188ee939484298b
+    decision: resolved
+  - finding: fitos-web-T05-Fed32dac134aa4e579071a0ffcfede5de
+    decision: resolved
+state: implemented
+dependencies:
+  T10:
+    repo: fitos-backend
+    commit: 2226ffeed2c7bb99aa83eb9f0c70361482101072
+    tested: cea75f8de68d4967069768ab28da3954341f8237
+independent_review: &id032
+  examined:
+  - Immutable plan.yaml and plan.md
+  - Pinned proposal agreement and T11 task definition
+  - Pinned backend test source, suite definition, and phase dependencies
+  - Declared persisted-data impact
+  evidence:
+  - Both plan artifact hashes match the request. The 31 verification links match the
+    backend links in proposal revision a4fdffebbfe66e3476eec417e2fabe6f489a0f26; every
+    named test function exists at backend base 8b8e9ffffaf64b68f518cc51d44b19e5b8c8937d.
+  - T11's cases, depends_on, and addresses fields match the proposal. T10 commit 2226ffeed2c7bb99aa83eb9f0c70361482101072
+    is an ancestor of the pinned backend base.
+  - Settings imports identity test helpers; progress imports identity and settings
+    helpers. The phase dependency order covers these links. The backend suite definition
+    uses the command stated in the plan.
+  - The plan limits implementation to accreditation and test execution. The inspected
+    fixtures use an in-memory SQLite database; no persisted-data change is declared
+    or indicated by the reviewed work.
+  conclusion: The plan covers the requested T11 scope. No evidence-based blocking
+    finding or user decision arose from this review. Test execution and JUnit results
+    remain for implementation verification.
+  data_changes: []
+phase_reviews:
+  identity-accreditation:
+    fingerprint: f0abf916f289263bfd228857be93a20285e3e502d9afa43a1e250a1e9569c57d
+    review: *id032
+  settings-accreditation:
+    fingerprint: 9166b73177faed121dbb4126a97638ed059df154db518ce8a6b03f491bef38a9
+    review: *id032
+  progress-accreditation:
+    fingerprint: abd7e3a3af15f9b7dc2c5fd0a713a44982b2d376986fd68018a61d5dbd7eccc9
+    review: *id032
+markdown_sha256: d669a3d89a57e521daeaddebd1f983d80414fafc15a96bb5331bc48ffd120733
+completed_phases:
+- identity-accreditation
+- settings-accreditation
+- progress-accreditation
+plan_check:
+  tested: 80abdbe3f83530769e3063517e8dbc5b7453949d
+  markdown_sha256: d669a3d89a57e521daeaddebd1f983d80414fafc15a96bb5331bc48ffd120733
+  review:
+    examined:
+    - Reviewed plan.md artifact sha256 d669a3d89a57e521daeaddebd1f983d80414fafc15a96bb5331bc48ffd120733
+      and the three closed plan phases
+    - Git diff 8b8e9ffffaf64b68f518cc51d44b19e5b8c8937d..80abdbe3f83530769e3063517e8dbc5b7453949d
+      and clean task worktree
+    - Pinned backend tests/test_auth_register.py, test_auth_verify.py, test_auth_session.py,
+      test_auth_reset.py, test_acc_profile.py, test_acc_security.py and test_progress.py
+    - 'Local suite attempt 6c0c17b5625a41df: suite.log and junit-0.xml'
+    evidence:
+    - The tested diff adds only the T11 plan.yaml and plan.md. No app, contract, test,
+      migration, model, or schema file changed; the task worktree is clean.
+    - The identity, settings and progress phases each use their reviewed existing
+      test modules. Their test-helper imports match the declared phase review dependencies,
+      and no new source change was required for accreditation.
+    - 'The suite attempt is complete: pytest reported 153 passed, 31 warnings in 14.06
+      seconds and wrote the required JUnit report. All 31 task-part classname/name
+      pairs are present among 153 JUnit testcases, with no failure, error, or skip.
+      The corresponding phase test links also passed.'
+    - The initial attempt a115476ba2d44ffc did not execute tests because the runner
+      could not find `python`. The subsequent complete attempt used a local PATH alias
+      to python3 without changing the suite definition or repository files.
+    conclusion: T11 implements the reviewed accreditation plan. All 31 corrected backend
+      JUnit links passed at tested commit 80abdbe3f83530769e3063517e8dbc5b7453949d;
+      no behavior or persisted-data change was needed, and no planned phase remains
+      incomplete.
+    data_changes: []
+tested: 80abdbe3f83530769e3063517e8dbc5b7453949d
+configuration_specs_sha: a4fdffebbfe66e3476eec417e2fabe6f489a0f26
+local_attempts:
+- attempt: 6c0c17b5625a41df
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 80abdbe3f83530769e3063517e8dbc5b7453949d
+    contracts:
+      contracts:
+        auth-api:
+          path: auth-api.md
+          revision: 2342f8e5936b95457c3761ca0287576aa6324d31
+          sha256: de8abaf5b32e19334a658fd142f4b8cb682edc80565bfa3072e669fe9a69fe63
+        profile-api:
+          path: profile-api.md
+          revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
+          sha256: b112f58e95bf9f4966859e9f5c800baf1b3dc45eacdcf8841e5f8425f66ba8cc
+        progress-api:
+          path: progress-api.md
+          revision: 9aa8f20988487be2db5f2702b59d811e334f527c
+          sha256: 93e318f9795940f8f0db1ed671911c071034b6b7ba0745585c21df9ec2ca19d4
+      points:
+        AUT-001/task-part: 29907635e233e964fc71a77076405ae36ebd5a4f76bd0b6d83c8bd5eaa3a7ed1
+        AUT-002/task-part: 93146d26f06f4d65fd7562fc7755032761478970edb6a898c629aca655be5891
+        AUT-003/task-part: a071d20eaee7f180e0114bc5ea642cd42b0283071828737e979b3d48641f2d46
+        AUT-004/task-part: 06bdad37cc58252ae3ca293d9249229d7db6bf9a78b0457b8325580fdfe432a5
+        AUT-005/task-part: 9fd2330672baacc8077cb6543f794780aef3e357ad08bcc097af79d58f7132b4
+        AUT-006/task-part: cd16511c7638c3ebc1a7ace8fb8276b2f76775b8e0afe5ac2fea9d388547dca0
+        AUT-007/task-part: 6a23e4679dd2910029bf0d42b04d25a188e97d9fe81babaee401aabc25c99d4e
+        AUT-008/task-part: 5ca8cfd0ec674e93e6abf104cef1d307eddc1e9a9a2c00fbfe996dacc0450b64
+        AUT-009/task-part: 7c2e9c0f971a918ececa4938743b20973b2dbe4dc182afde5a6ca6a1fb1d5c69
+        AUT-010/task-part: 755fa23d503d2174bc0184fd2902fba440d7e16877addb1c0036f2a6ddf38bc2
+        AUT-011/task-part: 3b6d0c7394408fd7849e3015defd2f2e4f630aa0023a7b11c485cc53f5765f11
+        AUT-012/task-part: 49e1d9a93ab009303454713d2806be1bda0d2f6deae0523a46ce66645008cb31
+        AUT-013/task-part: 07d459a74a44398af32fd420ef6358f28772b8ebbb5179897dfe6fcb4dd72e2d
+        AUT-014/task-part: f38a8ae1fe15118d80ffa331371cc0e2e17b88f8d109ff6a9ad6728e8869d5a8
+        AUT-015/task-part: eaaa6064a6cc4633a1d0f2bb75f1b4d13bebf692dc4918f78652ea06f2d3a2fc
+        ACC-001/task-part: 17d1db853ad6d2a780ab544a56bab2eda319aca70533d2b91da5eb3307a7bf57
+        ACC-002/task-part: 6e4650e47895009180666f1389f988ac904c059c14df8309a6a1a735f4043524
+        ACC-004/task-part: 70b4d147844d9bf222d33b66be18d399294287dcd8b548f66a56979c6ae2a5d5
+        ACC-005/task-part: cd91a2b4306740cd94d66d585cab7c2d01fbd5de8c7c688321137b089caf6083
+        ACC-006/task-part: 76992d910d50ccdfb80f7b8a387e18db8cbf2158216011faa91ce9bdff564ae2
+        ACC-009/task-part: 395a476cf8d0e1ff01a144c2912123f01ad324b2305532e9d5002ed6cf20f3f6
+        ACC-010/task-part: e2f17768add6d6134209f73d84f30c74259daf7b32da9a7dd1b0f713ef12289e
+        ACC-011/task-part: 3da3ba32d0cd9f9910fea5af40f27da6edb475bce23e9e301225ada61c323dc3
+        ACC-012/task-part: d518469bc5900f2fd6f48278d3adc12bc506cbae23e089dcad16ab05288fa796
+        HIS-005/task-part: cfab6b9993a66e5cf2fe847232725a78ee8b1fc64008f285f43248163419477d
+        HIS-006/task-part: 6e8dda17f368329b8b9e8409365fa8d7879cfaeacb22240e20521e9f5ca413ed
+        HIS-007/task-part: 6db0e3cd8ad5c409e0a80a57ced166aca17a8f4e0180c5f5941aa3a68c3c6cd0
+        HIS-008/task-part: 9f96a5b949ac50debe224980222afec7e8923b41b2ac4d9720229bd7cff0a68f
+        HIS-009/task-part: 6695d66119c5d6923c255c9511b0cd0e806d1f50809efb3ca4b67a302e156594
+        HIS-010/task-part: ef1a581a64ebb95998f56debcc718020a2bfca2485778d6e2ea85692d8652b89
+        HIS-011/task-part: ec6a3fb502298e7e0357766ef23d86fdf5c12b1c3a5d6111cdcd88003f23939a
+        TASK/phase-identity-accreditation: f25c37d3204403d1ea60be7cf4f3e173680d9e5f80e16837fe9b27786612ada5
+        TASK/phase-settings-accreditation: ec9cd3a07294442458857d96c71953c0e62ff17244074d7e55489d285e9181bf
+        TASK/phase-progress-accreditation: d8935d2ba3ba16c66ffdb770aa0ce531ec7bdf5330cc8627c8ce9aea5c4ec154
+    environment: {}
+  reports:
+    junit-0.xml: fb04f892c6dff974bbab2b6f779fc44080a9e1c4cca9772772fb3774ad8721d2
+  log: 75c16010841567f39c29a70f606b61044496f6a9bafdfaa8266d499a09f43542
+  specs_sha: a4fdffebbfe66e3476eec417e2fabe6f489a0f26
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-01-member-identity-strength-logging-T11-fitos-backend/060ae5fb865be1bc1e416aa199d09361455075443f056485eb159abb94321c6d/6c0c17b5625a41df
