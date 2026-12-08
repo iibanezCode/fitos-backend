@@ -1,0 +1,298 @@
+phases:
+- id: schema
+  goal: Create the nutrition_foods and nutrition_meals tables (unique member/position
+    on labels) and their models without touching existing rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - head is 0004_session_drafts; members, sessions, email_tokens, catalog, routines
+    and workout tables exist and hold member data; no nutrition table exists
+  transformation: create nutrition_foods (member-owned, per-100 macros, nullable fiber
+    and serving_size) and nutrition_meals (member-owned, contiguous position, unique
+    member_id and position) with member foreign keys; no existing row is read, rewritten
+    or deleted, and downgrade drops only the two new tables
+  paths:
+  - alembic/versions/0005_nutrition.py
+  - app/models.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_nutrition_migration_keeps_existing_members
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_nutrition_migration_downgrade_and_upgrade
+- id: foods
+  goal: Create, list, search, edit and delete a member's manual foods with validation
+    and privacy
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/nutrition/__init__.py
+  - app/nutrition/schemas.py
+  - app/nutrition/foods.py
+  - app/main.py
+  - tests/test_nut_foods.py
+  tests:
+  - tests/test_nut_foods.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_a_manual_food_is_created_with_its_macros
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_food_values_outside_the_bounds_are_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_a_food_can_be_edited_and_deleted
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_a_malformed_food_id_answers_404
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_search_escapes_wildcards_and_orders_by_name
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_a_food_without_its_required_macros_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_fiber_is_optional_on_a_food
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_foods_are_searched_by_name_ignoring_letter_case
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_a_member_s_foods_are_private
+- id: labels
+  goal: Serve the member's ordered meal labels with lazy defaults, a maximum of eight,
+    rename and reorder
+  review_depends_on:
+  - schema
+  - foods
+  changes_data: false
+  paths:
+  - app/nutrition/__init__.py
+  - app/nutrition/schemas.py
+  - app/nutrition/meals.py
+  - app/main.py
+  - tests/test_nut_labels.py
+  tests:
+  - tests/test_nut_labels.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_four_meal_labels_exist_by_default
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_a_ninth_meal_label_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_labels_are_renamed_and_reordered_for_all_days
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_default_labels_are_created_once
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_label_edits_are_validated
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_label_ids_and_creation_behave
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_reordering_keeps_positions_contiguous_and_unique
+- id: contract
+  goal: Vendor the frozen nutrition contract, require a session on every implemented
+    route and prove OpenAPI describes them
+  review_depends_on:
+  - foods
+  - labels
+  changes_data: false
+  paths:
+  - contracts/nutrition-api.md
+  - contracts.lock
+  - tests/test_nut_access.py
+  - tests/test_nut_openapi.py
+  tests:
+  - tests/test_nut_access.py
+  - tests/test_nut_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_access
+    name: test_nutrition_requires_a_session
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_openapi
+    name: test_openapi_describes_the_nutrition_routes
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_openapi
+    name: test_the_lock_pins_the_nutrition_contract
+verification_parts:
+- case: NUT-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_a_manual_food_is_created_with_its_macros
+- case: NUT-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_a_food_without_its_required_macros_is_rejected
+- case: NUT-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_fiber_is_optional_on_a_food
+- case: NUT-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_foods_are_searched_by_name_ignoring_letter_case
+- case: NUT-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_foods
+    name: test_a_member_s_foods_are_private
+- case: NUT-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_four_meal_labels_exist_by_default
+- case: NUT-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_a_ninth_meal_label_is_rejected
+- case: NUT-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_labels_are_renamed_and_reordered_for_all_days
+- case: NUT-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_access
+    name: test_nutrition_requires_a_session
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: 10a-nutrition-minimum
+revision: a391405faf0f1569acb7faf58ad4323be5661190
+base: 738b34cf2bfc4c67a9369b27e26fc3e8fc97b86b
+agreement: 89c4ea95e4f27de1ff6e558df1f54a9f906dac39c18b246c34a0769c7bc3229b
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: Manual foods, meal labels and access
+  cases:
+  - NUT-001
+  - NUT-002
+  - NUT-003
+  - NUT-004
+  - NUT-005
+  - NUT-006
+  - NUT-007
+  - NUT-008
+  - NUT-027
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phases schema, foods, labels, contract, behavior-to-test
+    matrix, decisions 1-9, verification parts)
+  - propose.yaml points for NUT-001..008 and NUT-027 at a391405
+  - contracts/nutrition-api.md at 414cfa5 and decisions.md D13
+  - spec-deltas/delta_NUT.md
+  - 'pinned backend code at 738b34c: app/errors.py, app/main.py, app/models.py, app/auth/deps.py,
+    app/security/csrf.py, app/progress, contracts.lock, tests/conftest.py, tests/test_rtn.py,
+    tests/test_auth_contract.py, tests/test_migrations.py, alembic 0004'
+  evidence:
+  - Every case NUT-001..008 and NUT-027 has a verification_part and a phase test link
+    with classname/name identical to the proposal points (D13); NUT-001 contract point
+    also lists a web test owned by the web task.
+  - 'Contract sha256 recomputed from fitos-docs at 414cfa5 and at a391405: 97abdc11...e11ff,
+    equal to plan and propose.yaml pins; contracts.lock currently lacks the entry
+    and the plan adds it; test_contract_copies_match_the_lock exists and checks hashes
+    of every lock entry.'
+  - 'Code claims verified at 738b34c: ApiError envelope {''error'':{''code'',...}},
+    global RequestValidationError -> 422 invalid_request, Uuid/Numeric/clock.now conventions,
+    head 0004_session_drafts, test_profile_migration_defaults_existing_rows pattern,
+    member_client/headers in tests/test_rtn.py, fake_clock/client_factory in conftest,
+    149 tests (plan says about 150). Router-level csrf_dependency passes with the
+    client Origin header and current_member then raises 401 before body validation,
+    so the NUT-027 unauthenticated check yields 401 as claimed.'
+  - Schema phase declares changes_data, previous_states, transformation and links
+    the existing-data test test_nutrition_migration_keeps_existing_members plus the
+    downgrade/upgrade test; no other phase changes persisted data; GET-creating default
+    labels and recreation when empty are declared (decision 8).
+  - 'md/yaml agreement: all 9 foods, 7 labels, 3 contract and 2 schema tests named
+    in the md appear in the same yaml phase and vice versa; four md Phase sections
+    match yaml ids; review_depends_on (schema -> foods -> labels -> contract) is acyclic
+    and sensible.'
+  - Matrix rules each map to one test and the phase texts place the same rules in
+    the same tests (food POST/PATCH validation, unknown keys, global invalid_request
+    bodies, labels POST/PATCH validation, defaults once, reorder contiguity); no frozen
+    contract row is contradicted (contract only fixes 422 {code, fields}, max_labels,
+    200 [labels], 201 label).
+  conclusion: 'The plan covers T02 scope, every assigned case is mapped to an automated
+    test with the exact D13 name, contract pins match, the persisted-data phase is
+    fully declared and md and yaml agree. Not raised: label contiguity relies on T03''s
+    DELETE route renumbering positions (T03''s responsibility, outside this plan''s
+    claims).'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 167f695f834580ebdfa13997b1132c4b9f2f6b91896ffe72377ca2133d5f76d9
+    review: *id001
+  foods:
+    fingerprint: 897a391811d4870bdb4506acc38f51172d7253e2dce7891b40748118fcac5384
+    review: *id001
+  labels:
+    fingerprint: cf3abe108db33b40816c72be854b5a94daa41da67152b0b6da29e2878be55f35
+    review: *id001
+  contract:
+    fingerprint: 6a3ae22a8812c58810a32d5b96f10f3cae3243edf4950dfc8414bddb0e02e6d7
+    review: *id001
+markdown_sha256: 76457d151b3f7cf17bfdc188e52facf649e63c5e7a42c11ca64cb2138871ae8d
+completed_phases: []
