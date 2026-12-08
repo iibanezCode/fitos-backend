@@ -456,7 +456,7 @@ review:
     decision: resolved
   - finding: fitos-web-T05-Fed32dac134aa4e579071a0ffcfede5de
     decision: resolved
-state: planned
+state: implementing
 dependencies:
   T10:
     repo: fitos-backend
