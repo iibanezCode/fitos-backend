@@ -9,7 +9,7 @@ The existing backend behavior and tests are the subject of this adaptation. No a
 ## Decisions
 
 1. Use the corrected backend test link from each relevant agreement point as the T11 verification part. For contract points ACC-001, ACC-010, AUT-001, AUT-007 and HIS-005, T11 accredits only the backend producer test; existing web links and manual validation remain with their own tasks and delivery.
-2. Keep the three accreditation phases independent: identity, settings and progress use disjoint test files and do not change production code or shared artifacts, so each has `review_depends_on: []`. The listed paths identify the source modules to assess; no edits are expected.
+2. Review dependencies follow the existing test-helper imports: settings depends on identity (`setup_member` and `login` from `tests/test_auth_session.py`), and progress depends on identity and settings (`login` and `profile`). Identity has no phase dependency. The listed paths identify the source modules to assess; no edits are expected.
 3. Execute the full declared backend suite `python -m pytest --junitxml=artifacts/backend-tests.xml` at the candidate commit. The phase tests are the existing module groups; the 31 exact JUnit links bind individual task contributions.
 
 ## Impact and regression

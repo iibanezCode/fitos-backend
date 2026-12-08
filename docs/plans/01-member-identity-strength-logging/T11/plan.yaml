@@ -93,7 +93,8 @@ phases:
 - id: settings-accreditation
   goal: Accredit ACC-001, ACC-002, ACC-004 through ACC-006 and ACC-009 through ACC-012
     using the corrected JUnit identities
-  review_depends_on: []
+  review_depends_on:
+  - identity-accreditation
   changes_data: false
   paths:
   - tests/test_acc_profile.py
@@ -149,7 +150,9 @@ phases:
     name: test_acc_012_member_ends_another_session
 - id: progress-accreditation
   goal: Accredit HIS-005 through HIS-011 using the corrected JUnit identities
-  review_depends_on: []
+  review_depends_on:
+  - identity-accreditation
+  - settings-accreditation
   changes_data: false
   paths:
   - tests/test_progress.py
@@ -453,9 +456,43 @@ review:
     decision: resolved
   - finding: fitos-web-T05-Fed32dac134aa4e579071a0ffcfede5de
     decision: resolved
-state: draft
+state: planned
 dependencies:
   T10:
     repo: fitos-backend
     commit: 2226ffeed2c7bb99aa83eb9f0c70361482101072
     tested: cea75f8de68d4967069768ab28da3954341f8237
+independent_review: &id032
+  examined:
+  - Immutable plan.yaml and plan.md
+  - Pinned proposal agreement and T11 task definition
+  - Pinned backend test source, suite definition, and phase dependencies
+  - Declared persisted-data impact
+  evidence:
+  - Both plan artifact hashes match the request. The 31 verification links match the
+    backend links in proposal revision a4fdffebbfe66e3476eec417e2fabe6f489a0f26; every
+    named test function exists at backend base 8b8e9ffffaf64b68f518cc51d44b19e5b8c8937d.
+  - T11's cases, depends_on, and addresses fields match the proposal. T10 commit 2226ffeed2c7bb99aa83eb9f0c70361482101072
+    is an ancestor of the pinned backend base.
+  - Settings imports identity test helpers; progress imports identity and settings
+    helpers. The phase dependency order covers these links. The backend suite definition
+    uses the command stated in the plan.
+  - The plan limits implementation to accreditation and test execution. The inspected
+    fixtures use an in-memory SQLite database; no persisted-data change is declared
+    or indicated by the reviewed work.
+  conclusion: The plan covers the requested T11 scope. No evidence-based blocking
+    finding or user decision arose from this review. Test execution and JUnit results
+    remain for implementation verification.
+  data_changes: []
+phase_reviews:
+  identity-accreditation:
+    fingerprint: f0abf916f289263bfd228857be93a20285e3e502d9afa43a1e250a1e9569c57d
+    review: *id032
+  settings-accreditation:
+    fingerprint: 9166b73177faed121dbb4126a97638ed059df154db518ce8a6b03f491bef38a9
+    review: *id032
+  progress-accreditation:
+    fingerprint: abd7e3a3af15f9b7dc2c5fd0a713a44982b2d376986fd68018a61d5dbd7eccc9
+    review: *id032
+markdown_sha256: d669a3d89a57e521daeaddebd1f983d80414fafc15a96bb5331bc48ffd120733
+completed_phases: []
