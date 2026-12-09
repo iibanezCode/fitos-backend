@@ -5,10 +5,11 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.ai.config import AiConfig, get_ai_config
+from app.ai.actions import read_action, resolve_action
 from app.ai.conversations import (create_conversation, delete_conversation, owned,
                                   read_conversation, list_conversations)
 from app.ai.deps import assistant_router, get_provider
-from app.ai.schemas import (ConversationOut, CreatedOut, MessageIn, SummaryOut,
+from app.ai.schemas import (AcceptedIn, ActionOut, ConversationOut, CreatedOut, MessageIn, SummaryOut,
                             TurnDegraded, TurnOk)
 from app.ai.service import run_turn
 from app.ai.turn import release, try_acquire
@@ -67,3 +68,21 @@ def send(id: str, body: MessageIn, member=Depends(current_member),
         return run_turn(db, member, conversation, text, provider)
     finally:
         release(conversation.id)
+
+
+@assistant.get('/actions/{id}', response_model=ActionOut)
+def action_read(id: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    return read_action(db, member, id)
+
+
+@assistant.post('/actions/{id}/discard', status_code=204)
+def action_discard(id: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    resolve_action(db, member, id, 'discarded')
+    return Response(status_code=204)
+
+
+@assistant.post('/actions/{id}/accepted', status_code=204)
+def action_accept(id: str, body: AcceptedIn, member=Depends(current_member),
+                  db: Session = Depends(get_db)):
+    resolve_action(db, member, id, 'accepted')
+    return Response(status_code=204)
