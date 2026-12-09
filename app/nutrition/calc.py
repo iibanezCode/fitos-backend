@@ -13,7 +13,7 @@ MACROS = ('kcal', 'protein', 'carbs', 'fat', 'fiber')
 
 
 def number(value, positive=False):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or (isinstance(value, float) and not math.isfinite(value)):
         return None
     result = Decimal(str(value))
     if result < 0 or (positive and result == 0) or result >= 100000000 or result.as_tuple().exponent < -4:
@@ -62,3 +62,29 @@ def serialized(entry):
             'name': entry.name, 'source': entry.source, 'quantity': entry.quantity,
             'unit': entry.unit, **{key: getattr(entry, key) for key in MACROS},
             'coherence_warning': warning(entry)}
+
+
+def recipe_values(ingredients, servings):
+    """Compute from current foods, rounding only final batch and serving values."""
+    totals = {key: Decimal(0) for key in MACROS}
+    any_fiber = False
+    partial = False
+    rows = []
+    for ingredient, food in ingredients:
+        factor = ingredient.quantity * (food.serving_size if ingredient.unit == 'serving' else 1) / 100
+        values = {key: getattr(food, key) * factor if getattr(food, key) is not None else None for key in MACROS}
+        for key in MACROS:
+            if values[key] is not None:
+                totals[key] += values[key]
+        any_fiber |= values['fiber'] is not None
+        partial |= values['fiber'] is None
+        rows.append({'food_id': food.id, 'name': food.name, 'quantity': ingredient.quantity,
+                     'unit': ingredient.unit, 'nutrients': _recipe_nutrients(values, values['fiber'] is not None,
+                                                                           values['fiber'] is None)})
+    return rows, _recipe_nutrients(totals, any_fiber, partial), _recipe_nutrients(
+        {key: value / servings for key, value in totals.items()}, any_fiber, partial)
+
+
+def _recipe_nutrients(values, any_fiber, partial):
+    return {key: (values[key].quantize(FOUR, rounding=ROUND_HALF_UP) if values[key] is not None and (key != 'fiber' or any_fiber) else None)
+            for key in MACROS} | {'fiber_partial': partial}

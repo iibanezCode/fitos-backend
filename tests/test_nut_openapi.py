@@ -21,8 +21,8 @@ def test_openapi_describes_the_nutrition_routes():
 
 def test_the_lock_pins_the_nutrition_contract():
     lock = yaml.safe_load(Path('contracts.lock').read_text())['entries']['nutrition-api.md']
-    assert lock['revision'] == '414cfa5284dec565efcf33403298ac0bc919357d'
-    assert lock['sha256'] == '97abdc11379d3ecd16dd59efbecca709cd72bcf17e34b76bd440666737be11ff'
+    assert lock['revision'] == '337f60cb16b590fdd7a644cfbc320054ed57c01e'
+    assert lock['sha256'] == 'c7374adbd2535a92c4f352697fe9d5ca531cf21388d3f9a3c72cf295b8ce6fa2'
     assert hashlib.sha256(Path('contracts/nutrition-api.md').read_bytes()).hexdigest() == lock['sha256']
 
 
@@ -35,5 +35,18 @@ def test_openapi_describes_the_entry_and_day_routes():
         ('/api/nutrition/entries/{id}', 'delete', '204'),
         ('/api/nutrition/day', 'get', '200'),
         ('/api/nutrition/meals/{id}', 'delete', '204'),
+    ]:
+        assert status in paths[path][method]['responses']
+
+
+def test_openapi_describes_the_recipe_routes():
+    paths = app.openapi()['paths']
+    for path, method, status in [
+        ('/api/nutrition/recipes', 'get', '200'),
+        ('/api/nutrition/recipes', 'post', '201'),
+        ('/api/nutrition/recipes/{id}', 'get', '200'),
+        ('/api/nutrition/recipes/{id}', 'patch', '200'),
+        ('/api/nutrition/recipes/{id}', 'delete', '204'),
+        ('/api/nutrition/recipes/{id}/duplicate', 'post', '201'),
     ]:
         assert status in paths[path][method]['responses']

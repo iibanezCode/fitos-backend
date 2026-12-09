@@ -60,3 +60,37 @@ class DayOut(BaseModel):
     readonly: bool
     meals: list[DayMealOut]
     totals: DayTotalsOut | None
+
+
+class RecipeNutrients(BaseModel):
+    kcal: float
+    protein: float
+    carbs: float
+    fat: float
+    fiber: float | None
+    fiber_partial: bool
+
+
+class RecipeIngredientOut(BaseModel):
+    food_id: UUID
+    name: str
+    quantity: float
+    unit: str
+    nutrients: RecipeNutrients
+
+
+class RecipeListOut(BaseModel):
+    id: UUID
+    name: str
+    servings: float
+    ingredient_count: int
+    per_serving: RecipeNutrients
+
+
+class RecipeDetailOut(BaseModel):
+    id: UUID
+    name: str
+    servings: float
+    ingredients: list[RecipeIngredientOut]
+    batch: RecipeNutrients
+    per_serving: RecipeNutrients
