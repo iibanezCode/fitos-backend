@@ -1,3 +1,4 @@
+import io
 import logging
 import httpx
 import pytest
@@ -61,6 +62,10 @@ def test_the_usage_logger_has_a_handler_only_when_nothing_else_does():
         assert len(ai.handlers) == 1 and isinstance(ai.handlers[0], logging.StreamHandler) and ai.level == logging.INFO
         configure_usage_logging()
         assert len(ai.handlers) == 1
+        stream = io.StringIO()
+        ai.handlers[0].setStream(stream)
+        ai.info('operation=planning provider=real outcome=ok')
+        assert 'operation=planning provider=real outcome=ok' in stream.getvalue()
         ai.handlers[:] = []
         root.addHandler(logging.NullHandler())
         configure_usage_logging()
@@ -93,3 +98,21 @@ def test_a_call_is_made_once_with_its_timeout_and_logs_usage_without_content(cap
     records = '\n'.join(record.getMessage() for record in caplog.records)
     assert 'operation=planning' in records and 'outcome=ok' in records
     assert not any(word in records for word in ('secret', 'private', 'https://host'))
+
+    with caplog.at_level(logging.INFO):
+        answer = RealProvider(config(FITOS_AI_ANSWERING_TIMEOUT_SECONDS='7'), httpx.MockTransport(handler)).complete('answering', [])
+        planned = RealProvider(config(FITOS_AI_PLANNING_TIMEOUT_SECONDS='3'), httpx.MockTransport(handler)).complete('planning', [])
+    assert isinstance(answer, ProviderOk) and isinstance(planned, ProviderOk)
+    assert len(calls) == 3
+    assert kwargs[-2]['timeout'].connect == kwargs[-2]['timeout'].read == kwargs[-2]['timeout'].write == kwargs[-2]['timeout'].pool == 7
+    assert kwargs[-1]['timeout'].connect == kwargs[-1]['timeout'].read == kwargs[-1]['timeout'].write == kwargs[-1]['timeout'].pool == 3
+    for bad_token in ('private-token-string', True, -1, 10_000_001):
+        def invalid_usage(request):
+            return httpx.Response(200, json={'choices': [{'message': {'content': 'private answer'}}],
+                                             'usage': {'prompt_tokens': bad_token, 'completion_tokens': bad_token}})
+        with caplog.at_level(logging.INFO):
+            result = RealProvider(config(), httpx.MockTransport(invalid_usage)).complete('answering', [])
+        assert result == ProviderOk('private answer', None, None)
+    records = '\n'.join(record.getMessage() for record in caplog.records)
+    assert 'prompt_tokens=None completion_tokens=None' in records
+    assert not any(word in records for word in ('private-token-string', 'private answer', 'secret', 'https://host'))
