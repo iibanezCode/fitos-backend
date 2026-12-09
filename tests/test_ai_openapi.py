@@ -55,4 +55,16 @@ def test_openapi_describes_the_assistant_routes():
     assert [set(variant['properties']) for variant in variants] == [{'message'}, {'degraded'}]
     degraded = resolve(schema, variants[1]['properties']['degraded'])
     assert set(degraded['properties']) == {'code', 'message'}
-    assert '/api/ai/actions' not in paths
+
+
+def test_openapi_describes_action_read_and_resolution():
+    schema = app.openapi()
+    paths = schema['paths']
+    one = paths['/api/ai/actions/{id}']['get']
+    action = resolve(schema, one['responses']['200']['content']['application/json']['schema'])
+    assert set(action['properties']) == {'id', 'type', 'status', 'payload'}
+    assert '204' in paths['/api/ai/actions/{id}/discard']['post']['responses']
+    accepted = paths['/api/ai/actions/{id}/accepted']['post']
+    body = resolve(schema, accepted['requestBody']['content']['application/json']['schema'])
+    assert set(body['properties']) == {'resource_id'}
+    assert '204' in accepted['responses']

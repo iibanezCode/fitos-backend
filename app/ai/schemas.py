@@ -41,6 +41,10 @@ class ActionOut(BaseModel):
     payload: dict
 
 
+class AcceptedIn(BaseModel):
+    resource_id: str
+
+
 class MessageOut(BaseModel):
     id: str
     role: Literal['user', 'assistant']

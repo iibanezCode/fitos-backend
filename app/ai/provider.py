@@ -113,7 +113,9 @@ class FakeProvider:
         else:
             system = next((item.get('content', '') for item in messages
                            if item.get('role') == 'system'), '')
-            content = json.dumps(_fake_answer(str(system)), ensure_ascii=False)
+            question = next((item.get('content', '') for item in reversed(messages)
+                             if item.get('role') == 'user'), '')
+            content = json.dumps(_fake_answer(str(system), str(question)), ensure_ascii=False)
         LOGGER.info('operation=%s provider=fake model=chat latency_ms=0 prompt_tokens=None completion_tokens=None outcome=ok', operation)
         return ProviderOk(content)
 
@@ -164,7 +166,7 @@ def _number(value) -> str:
     return f'{float(value):g}'
 
 
-def _fake_answer(system: str) -> dict:
+def _fake_answer(system: str, question: str = '') -> dict:
     try:
         parsed = json.loads(system)
         context = parsed.get('context') or {}
@@ -191,7 +193,23 @@ def _fake_answer(system: str) -> dict:
         parts.append('No he encontrado coincidencias en esa búsqueda.')
     if not parts:
         parts.append('No hay datos en ese rango.')
-    return {'text': ' '.join(parts), 'sources': sources}
+    action = None
+    requested = _normal(question)
+    if any(word in requested for word in ('registra', 'anota', 'comi')):
+        foods = names.get('foods') or []
+        meal = next((label for label in ('Desayuno', 'Comida', 'Cena', 'Merienda')
+                     if _normal(label) in requested), None)
+        if foods:
+            action = {'type': 'log_meal', 'date': context.get('today') if 'hoy' in requested else None,
+                      'meal': meal, 'entries': [{'name': foods[0], 'quantity': 100, 'unit': 'g'}]}
+            parts = ['Puedo preparar esta comida para que la revises.']
+    elif 'rutina' in requested or 'crea' in requested:
+        exercises = names.get('exercises') or []
+        if exercises:
+            action = {'type': 'create_routine', 'name': 'Nueva rutina',
+                      'exercises': [{'name': exercises[0], 'sets': 3, 'reps': 10}]}
+            parts = ['Puedo preparar una rutina para que la revises.']
+    return {'text': ' '.join(parts), 'sources': sources, 'action': action}
 
 
 

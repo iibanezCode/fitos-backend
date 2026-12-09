@@ -4,6 +4,7 @@ import json
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.action_proposals import build as build_action
 from app.ai.conversations import append_turn, serialize_message
 from app.ai.degradation import Degraded, MESSAGES, PROVIDER_ERROR
 from app.ai.read_tools import (context, resolve_range, run_tools, turn_facts,
@@ -11,7 +12,8 @@ from app.ai.read_tools import (context, resolve_range, run_tools, turn_facts,
 from app.ai.turn import (ANSWERING_INSTRUCTIONS, MEDICAL_REFUSAL, PLANNING_INSTRUCTIONS,
                          allowed_numbers, filter_sources, history, parse_answer, parse_plan,
                          scrub)
-from app.models import AiMessage
+from app.models import AiAction, AiMessage
+from app.nutrition.calc import today
 
 
 def degraded(code: str) -> dict:
@@ -47,6 +49,7 @@ def run_turn(db: Session, member, conversation, text: str, provider) -> dict:
     results = run_tools(db, member, plan)
     span = resolve_range(member, plan.get('range'))
     turn_context = context(results, span)
+    turn_context['today'] = today(member).isoformat()
     rows = db.scalars(select(AiMessage).where(
         AiMessage.conversation_id == conversation.id).order_by(
         AiMessage.position.asc(), AiMessage.id.asc())).all()
@@ -60,7 +63,11 @@ def run_turn(db: Session, member, conversation, text: str, provider) -> dict:
     if not cleaned or not allowed_numbers(cleaned, turn_facts(results), turn_range(results)):
         return degraded(PROVIDER_ERROR)
     sources = filter_sources(parsed['sources'], turn_sources(results))
+    action, clarification = build_action(db, member, parsed['action'])
+    if clarification:
+        cleaned = clarification
     answer = {'text': cleaned, 'range': turn_range(results), 'facts': turn_facts(results),
-              'sources': sources, 'refusal': None, 'action': None}
+              'sources': sources, 'refusal': None, 'action': action}
     _, assistant = append_turn(db, conversation, text, answer)
-    return {'message': serialize_message(assistant)}
+    stored_action = db.scalar(select(AiAction).where(AiAction.message_id == assistant.id))
+    return {'message': serialize_message(assistant, stored_action)}
