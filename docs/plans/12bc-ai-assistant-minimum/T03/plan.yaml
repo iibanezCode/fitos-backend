@@ -1,0 +1,282 @@
+phases:
+- id: proposals
+  goal: Build only the two allowed action payloads from member foods and catalog exercises,
+    then persist a pending action with the successful assistant turn
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Existing T02 conversations contain successful user and assistant messages; ai_actions
+    may be empty or contain pending, accepted, and discarded rows, and nutrition foods,
+    entries, routines and catalog exercises may already exist.
+  transformation: On a valid successful turn append one pending ai_actions row associated
+    with its assistant message and leave every existing action and all nutrition and
+    routine rows unchanged; an invalid, incomplete, medical, or degraded turn appends
+    no action.
+  paths:
+  - app/ai/action_proposals.py
+  - app/ai/turn.py
+  - app/ai/service.py
+  - app/ai/provider.py
+  - app/ai/conversations.py
+  - tests/test_ai_actions.py
+  tests:
+  - tests/test_ai_actions.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_log_meal_uses_the_member_foods
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_create_routine_uses_catalog_exercises
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_log_meal_asks_when_the_meal_or_the_day_is_missing
+- id: resolution
+  goal: Expose private action read and terminal resolution routes and preserve action
+    lifecycle through conversation deletion and expiry
+  review_depends_on:
+  - proposals
+  changes_data: true
+  previous_states:
+  - Existing conversations may have pending, accepted, and discarded ai_actions rows;
+    accepted resources and nutrition or routine data may already exist independently
+    of those rows.
+  transformation: For an owned pending action change only its status to accepted or
+    discarded once, returning 204; an accepted call receives the already-created resource_id
+    as an informational request value but does not store it or write the owning resource,
+    while repeat and foreign-member requests leave all rows unchanged; conversation
+    deletion and expiry remove associated actions while retaining independently saved
+    nutrition and routine records.
+  paths:
+  - app/ai/actions.py
+  - app/ai/router.py
+  - app/ai/schemas.py
+  - app/ai/conversations.py
+  - app/ai/expiry.py
+  - tests/test_ai_actions.py
+  tests:
+  - tests/test_ai_actions.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_saving_accepts_and_discarding_writes_nothing
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_a_resolved_action_is_not_resolved_again
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_deleting_a_conversation_asks_for_confirmation
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_the_lazy_sweep_removes_expired_conversations
+- id: contract
+  goal: Verify the full frozen action API, flag gate, real-provider adapter path,
+    and OpenAPI surface
+  review_depends_on:
+  - proposals
+  - resolution
+  changes_data: false
+  paths:
+  - tests/test_ai_actions.py
+  - tests/test_ai_openapi.py
+  - tests/test_ai_provider.py
+  tests:
+  - tests/test_ai_actions.py
+  - tests/test_ai_openapi.py
+  - tests/test_ai_provider.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_with_the_flag_off_every_assistant_route_is_refused
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_real_provider_path_supports_action_turns_and_medical_refusal
+verification_parts:
+- case: AIA-001
+  mode: automated
+  description: The new action routes share the assistant flag gate and never call
+    the provider when disabled.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_with_the_flag_off_every_assistant_route_is_refused
+- case: AIA-012
+  mode: automated
+  description: Confirmed conversation deletion removes actions of every status, while
+    independently saved resources remain; cancellation is a client behavior, so the
+    backend verifies the route is not called.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_deleting_a_conversation_asks_for_confirmation
+- case: AIA-035
+  mode: automated
+  description: A lazy sweep removes an expired conversation and its actions but preserves
+    the recent conversation and its action.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_the_lazy_sweep_removes_expired_conversations
+- case: AIA-027
+  mode: automated
+  description: The meal proposal resolves a member-owned food, quantity, day and meal,
+    computes macros in code, retains unmatched text, and creates no nutrition entry.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_log_meal_uses_the_member_foods
+- case: AIA-028
+  mode: automated
+  description: Missing meal, missing day and future day each produce a clarifying
+    answer and no action.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_log_meal_asks_when_the_meal_or_the_day_is_missing
+- case: AIA-029
+  mode: automated
+  description: Server catalog resolution enforces exercise, set and rep limits, rejects
+    unknown names, and never creates a routine.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_create_routine_uses_catalog_exercises
+- case: AIA-030
+  mode: automated
+  description: Unsupported model action types are discarded while safe text is returned
+    without a card or stored action.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_other_action_types_are_dropped
+- case: AIA-032
+  mode: automated
+  description: Accepting is informational after the owning screen saves its resource;
+    discarding writes no owning resource and both return 204.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_saving_accepts_and_discarding_writes_nothing
+- case: AIA-033
+  mode: automated
+  description: Every second resolution attempt returns 409 already_resolved and readback
+    preserves the terminal state.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_a_resolved_action_is_not_resolved_again
+- case: AIA-034
+  mode: automated
+  description: A second member cannot read, accept, or discard another member's action.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_actions_are_private
+- case: AIA-042
+  mode: automated
+  description: A MockTransport exercise of the real provider path covers figure, meal,
+    routine and medical flows without a live key; the frozen manual smoke point remains
+    for delivery in an environment with a real key.
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_actions
+    name: test_real_provider_path_supports_action_turns_and_medical_refusal
+schema: 1
+repo: fitos-backend
+task: T03
+proposal: 12bc-ai-assistant-minimum
+revision: b21f8547ddda1a79eed57ae6d39a950b765c1761
+base: 0bddb69bafde66c8d37b197f37206c4ec63feee9
+agreement: bea226ed6793f5a57202d83226d1d41140c2ea63f338fd9d5cd1eaed25441425
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: Supervised actions log_meal and create_routine
+  depends_on:
+  - T02
+  cases:
+  - AIA-001
+  - AIA-012
+  - AIA-035
+  - AIA-027
+  - AIA-028
+  - AIA-029
+  - AIA-030
+  - AIA-032
+  - AIA-033
+  - AIA-034
+  - AIA-042
+review: {}
+state: planned
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: d5ee4cf3737a6bb6fead66c144212bad2c179703
+    tested: 07dae17d86be95bc4ce77d05b3983d9dbf51b42e
+independent_review: &id001
+  examined:
+  - Immutable plan.yaml and plan.md phases proposals, resolution, and contract, including
+    data transitions and verification_parts
+  - DSDD reference/data-model.md section 4.7.2 and frozen AIA-001, AIA-012, AIA-027
+    through AIA-030, AIA-032 through AIA-035, and AIA-042 cases
+  - Pinned contracts/ai-api.md at 19c3d8847268b7c7b061ee58b07c51a39e4775cf and backend
+    T02 source at d5ee4cf3737a6bb6fead66c144212bad2c179703
+  evidence:
+  - Request artifact hashes match plan.yaml 24601ba4dc83fca537452ccec7dbac81022023a9b31dac75417ce9049c879c37
+    and plan.md a5d4bea4ccdffc4fd20113ec6557a751997e352aa09f5970b575e08a25b19504.
+  - 'DSDD reference/data-model.md section 4.7.2 explicitly requires each verification_parts
+    entry to use mode: automated with an executable test link even when product validation
+    is manual; plan.yaml AIA-042 provides a MockTransport real-adapter test, while
+    plan.md preserves the separate real-key manual smoke for delivery, matching frozen
+    AIA-042 and propose.yaml.'
+  - The pinned ai-api contract defines accepted {resource_id} as informational and
+    action readback as {id,type,status,payload}; revised resolution text explicitly
+    does not persist resource_id and changes only the pending action status. Pinned
+    app/models.py AiAction has no resource_id field, so no additional column or migration
+    is implied.
+  - Pinned app/ai/conversations.py already associates actions with assistant messages
+    and removes them on deletion; app/ai/expiry.py removes actions during the lazy
+    sweep; app/ai/turn.py and service.py provide the guarded turn seams; app/ai/deps.py
+    supplies the common flag gate; app/nutrition/calc.py and entries.py provide date
+    and macro rules used by the proposal phase.
+  - Both data-writing phases declare changes_data, previous_states, transformations,
+    and automated tests against existing data; the contract phase declares no data
+    change. This was an artifact and pinned-source review, not a running implementation
+    or live-provider smoke test.
+  conclusion: The revised three-phase plan covers the requested backend T03 task and
+    aligns its automated task contribution and separate manual product validation
+    with DSDD section 4.7.2; no remaining plan finding was identified in the reviewed
+    scope.
+  data_changes: []
+phase_reviews:
+  proposals:
+    fingerprint: 5c6fdf9701208eab43281997a97e186ffde1816e898e3424dda9d4f3947cea44
+    review: *id001
+  resolution:
+    fingerprint: 194f4281ca708c02c268531739ed3ed0d259637f922d1644f5da3902b22025fc
+    review: *id001
+  contract:
+    fingerprint: bc155c2f40a3ff3a7bb5f887eb0bd7fc67e5e3afd452f17fa401e89a8c7ef889
+    review: *id001
+markdown_sha256: a5d4bea4ccdffc4fd20113ec6557a751997e352aa09f5970b575e08a25b19504
+completed_phases: []
