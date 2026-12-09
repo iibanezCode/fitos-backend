@@ -65,5 +65,5 @@ def test_an_invalid_day_date_is_rejected(member_client):
 
 def test_the_day_keeps_the_contract_keys(member_client):
     result = day(member_client)
-    assert set(result) == {'date', 'readonly', 'meals', 'totals'}
+    assert set(result) == {'date', 'readonly', 'meals', 'totals', 'target', 'remaining'}
     assert set(result['meals'][0]) == {'meal_id', 'name', 'entries'}

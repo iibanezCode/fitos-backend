@@ -11,6 +11,7 @@ from app.models import NutritionEntry
 from app.nutrition.calc import MACROS, serialized, strict_date, today
 from app.nutrition.meals import ensure_defaults
 from app.nutrition.schemas import DayOut
+from app.nutrition.targets import active_target, serialize
 from app.security.csrf import csrf_dependency
 
 router = APIRouter(prefix='/api/nutrition', tags=['nutrition'], dependencies=[Depends(csrf_dependency)])
@@ -32,4 +33,12 @@ def get_day(date: str | None = None, member=Depends(current_member), db: Session
         has_fiber = any(row.fiber is not None for row in entries)
         totals['fiber'] = totals['fiber'] if has_fiber else None
         totals['fiber_partial'] = has_fiber and any(row.fiber is None for row in entries)
-    return {'date': chosen, 'readonly': chosen > current, 'meals': groups, 'totals': totals}
+    target = active_target(db, member, min(chosen, current))
+    remaining = None
+    if target is not None:
+        remaining = {key: getattr(target, key) - (totals[key] if totals else Decimal(0))
+                     for key in ('kcal', 'protein', 'carbs', 'fat')}
+        remaining['fiber'] = (target.fiber - totals['fiber'] if target.fiber is not None and
+                              totals is not None and totals['fiber'] is not None else None)
+    return {'date': chosen, 'readonly': chosen > current, 'meals': groups, 'totals': totals,
+            'target': serialize(target) if target else None, 'remaining': remaining}

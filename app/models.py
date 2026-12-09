@@ -154,6 +154,22 @@ class NutritionMeal(Base):
     __table_args__ = (Index('uq_nutrition_meals_member_position', 'member_id', 'position', unique=True),)
 
 
+class NutritionTarget(Base):
+    __tablename__ = 'nutrition_targets'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    kcal: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    protein: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    carbs: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    fat: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    fiber: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
+    source: Mapped[str] = mapped_column(String(16), nullable=False, default='self')
+    effective_from: Mapped[object] = mapped_column(Date, nullable=False)
+    effective_to: Mapped[object | None] = mapped_column(Date, nullable=True)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    __table_args__ = (Index('uq_nutrition_targets_member_from', 'member_id', 'effective_from', unique=True),)
+
+
 class NutritionEntry(Base):
     __tablename__ = 'nutrition_entries'
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
