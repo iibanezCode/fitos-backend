@@ -326,6 +326,32 @@ def test_recipe_entry_migration_preserves_existing_entries(tmp_path, monkeypatch
     engine.dispose()
 
 
+def test_target_migration_preserves_existing_data(tmp_path, monkeypatch):
+    config, engine, _ = nutrition_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0009_entry_recipe')
+    with engine.begin() as conn:
+        conn.execute(text("insert into nutrition_foods (id, member_id, name, basis, kcal, protein, carbs, fat, source, created_at) values (:id, :member, 'Avena', 'g', 100, 1, 2, 3, 'manual', '2026-01-01')"), {'id': '6'*32, 'member': '1'*32})
+        conn.execute(text("insert into nutrition_meals (id, member_id, name, position) values (:id, :member, 'Desayuno', 0)"), {'id': '7'*32, 'member': '1'*32})
+        conn.execute(text("insert into nutrition_recipes (id, member_id, name, servings, created_at) values (:id, :member, 'Receta', 2, '2026-01-01')"), {'id': '9'*32, 'member': '1'*32})
+        conn.execute(text("insert into nutrition_entries (id, member_id, meal_id, recipe_id, date, source, name, kcal, protein, carbs, fat, created_at) values (:id, :member, :meal, :recipe, '2026-01-01', 'manual_recipe', 'Receta', 100, 1, 2, 3, '2026-01-01')"), {'id': '8'*32, 'member': '1'*32, 'meal': '7'*32, 'recipe': '9'*32})
+        before = {name: [tuple(row) for row in conn.execute(text(f'select * from {name}'))]
+                  for name in ('members', 'nutrition_foods', 'nutrition_meals', 'nutrition_recipes', 'nutrition_entries')}
+    command.upgrade(config, 'head')
+    assert 'nutrition_targets' in inspect(engine).get_table_names()
+    with engine.connect() as conn:
+        assert conn.execute(text('select count(*) from nutrition_targets')).scalar_one() == 0
+        for name, rows in before.items():
+            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+    command.downgrade(config, '0009_entry_recipe')
+    assert 'nutrition_targets' not in inspect(engine).get_table_names()
+    with engine.connect() as conn:
+        for name, rows in before.items():
+            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+    command.upgrade(config, 'head')
+    assert 'nutrition_targets' in inspect(engine).get_table_names()
+    engine.dispose()
+
+
 def foreign_keys(engine):
     fresh = create_engine(str(engine.url))
     @event.listens_for(fresh, 'connect')

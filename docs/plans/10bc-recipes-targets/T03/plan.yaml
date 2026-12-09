@@ -1,0 +1,368 @@
+phases:
+- id: schema
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0009_entry_recipe; existing members, nutrition_foods, nutrition_meals, nutrition_recipes
+    and nutrition_entries (food, quick, recipe and historical snapshot entries) may
+    contain rows; no nutrition_targets table exists, so no member has a target.
+  transformation: Upgrade to 0010_targets creates nutrition_targets (member, kcal,
+    protein, carbs, fat, optional fiber, source, effective_from, effective_to nullable,
+    created_at) with a unique index on member and effective_from; no existing row
+    is read or rewritten and no target is invented for existing members. Downgrade
+    drops only that table.
+  paths:
+  - alembic/versions/0010_targets.py
+  - app/models.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_target_migration_preserves_existing_data
+- id: api
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/nutrition/targets.py
+  - app/nutrition/day.py
+  - app/nutrition/schemas.py
+  - app/nutrition/calc.py
+  - app/main.py
+  - tests/test_tgt_target.py
+  - tests/test_tgt_history.py
+  - tests/test_tgt_day.py
+  - tests/test_nut_day.py
+  tests:
+  - tests/test_tgt_target.py
+  - tests/test_tgt_history.py
+  - tests/test_tgt_day.py
+  - tests/test_nut_day.py
+- id: contract
+  review_depends_on:
+  - api
+  changes_data: false
+  paths:
+  - tests/test_nut_openapi.py
+  - tests/test_nut_access.py
+  artifacts:
+  - repo: fitos-docs
+    path: contracts/nutrition-api.md
+    commit: 337f60cb16b590fdd7a644cfbc320054ed57c01e
+  tests:
+  - tests/test_nut_openapi.py
+  - tests/test_nut_access.py
+verification_parts:
+- case: TGT-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_target
+    name: test_a_target_is_set_from_today
+- case: TGT-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_target
+    name: test_a_target_needs_positive_kcal_and_non_negative_macros
+- case: TGT-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_target
+    name: test_an_incoherent_target_warns_but_saves
+- case: TGT-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_target
+    name: test_a_member_without_a_target_has_none
+- case: TGT-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_target
+    name: test_targets_belong_to_their_member
+- case: TGT-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_history
+    name: test_a_new_target_ends_the_previous_one
+- case: TGT-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_history
+    name: test_a_target_set_twice_on_the_same_day_is_replaced
+- case: TGT-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_history
+    name: test_past_days_keep_the_target_they_had
+- case: TGT-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_history
+    name: test_the_history_lists_targets_newest_first
+- case: TGT-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_history
+    name: test_a_future_day_shows_the_target_active_today
+- case: TGT-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_day
+    name: test_the_day_returns_the_remaining_against_its_target
+- case: TGT-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_day
+    name: test_an_exceeded_target_is_stated_neutrally
+- case: TGT-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_day
+    name: test_an_empty_day_with_a_target_shows_the_full_target
+- case: TGT-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_tgt_day
+    name: test_remaining_fiber_needs_both_the_target_and_the_data
+regression:
+- TGT-001
+- TGT-002
+- TGT-003
+- TGT-004
+- TGT-005
+- TGT-006
+- TGT-007
+- TGT-008
+- TGT-009
+- TGT-010
+- TGT-011
+- TGT-012
+- TGT-013
+- TGT-015
+schema: 1
+repo: fitos-backend
+task: T03
+proposal: 10bc-recipes-targets
+revision: f0783edb528e0bbbe6cda6800bbcccb25a9fb115
+base: 8fdd93ef2643b5afd311d6c32ecefd9eeea8a5a5
+agreement: 085652950b1dbee468b48edb7a6c46d74fe2bdf153329722e4605ee8d80d4d72
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: Daily targets, history and the day remaining
+  cases:
+  - TGT-001
+  - TGT-002
+  - TGT-003
+  - TGT-004
+  - TGT-005
+  - TGT-006
+  - TGT-007
+  - TGT-008
+  - TGT-009
+  - TGT-010
+  - TGT-011
+  - TGT-012
+  - TGT-013
+  - TGT-015
+review:
+  reason: 'Resolver hallazgo REC-011: T01 verifica recálculo y T02 verifica snapshots
+    tras editar alimentos, recetas o borrarlas; decisión de Igor'
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T01
+    repo: fitos-backend
+    reason: REC-011 y su punto backend se limitan al recálculo; requiere rehacer el
+      plan borrador.
+    source: declared
+  - task: T02
+    repo: fitos-backend
+    reason: REC-014 incorpora la comprobación del snapshot tras editar un alimento
+      y depende de T01.
+    source: declared
+  decisions:
+  - finding: fitos-backend-T01-F76946f04b5514a8d952673b384ddc092
+    decision: resolved
+state: implemented
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md (fases schema, api, contract; verification_parts; review_depends_on;
+    changes_data)
+  - propose.yaml puntos backend de TGT-001..013 y TGT-015 y tarea T03 (sin depends_on)
+  - contracts/nutrition-api.md (rutas target, targets, day, remaining)
+  - 'Codigo base 8fdd93e: app/nutrition/day.py, calc.py, schemas.py, meals.py, recipes.py,
+    app/errors.py, app/main.py, app/models.py, app/security/csrf.py, alembic 0009,
+    tests test_migrations, test_nut_day, test_nut_access, test_nut_openapi, conftest'
+  evidence:
+  - 'Comparacion programatica (yaml) del conjunto (case, classname, name) de verification_parts
+    con los tests de fitos-backend de los puntos TGT de propose.yaml: identicos, 14
+    de 14; todos los nombres aparecen tambien en plan.md. Encabezados de plan.md (Phase
+    schema, Phase api, Phase contract) coinciden con los ids de fase del YAML.'
+  - 'Contrato: el plan usa solo 200/422 mas el 401/403 ya generales; remaining null
+    sin objetivo, cero en dia vacio, fiber nulo salvo objetivo y totales con fibra,
+    dia futuro usa el objetivo de hoy, dias pasados no se reescriben. DayOut anade
+    target y remaining como exige el contrato; el codigo invalid_target dentro del
+    422 no contradice el contrato, que no fija codigo. Hash y revision del contrato
+    coinciden con la peticion y con test_the_lock_pins_the_nutrition_contract.'
+  - 'Codigo base verificado: day.py devuelve {date, readonly, meals, totals} sin target/remaining;
+    totals None sin entradas; calc.today/number/warning existen como se describe;
+    meals.py captura IntegrityError con rollback; recipes.py usa body: object = Body(...)
+    con isinstance dict; ApiError se serializa como {''error'': {''code'', **extra}}
+    y RequestValidationError da invalid_request; csrf_dependency actua en cualquier
+    metodo distinto de GET/HEAD/OPTIONS, asi que PUT queda cubierto; head actual es
+    0009_entry_recipe; no existe tabla ni ruta de objetivo; no hay borrado de miembros
+    que deba cascadear a la tabla nueva.'
+  - 'Tests existentes: test_the_day_keeps_the_contract_keys fija {''date'',''readonly'',''meals'',''totals''}
+    y el plan lo actualiza en la fase api; test_nutrition_requires_a_session solo
+    recorre GET/POST/PATCH/DELETE (no se rompe, el plan lo amplia a PUT); ningun test
+    de test_migrations enumera tablas exactas ni la revision head, asi que la tabla
+    nueva no los rompe.'
+  - 'Datos persistidos: fase schema declara changes_data true, previous_states, transformation
+    (tabla nueva, sin leer ni reescribir filas, downgrade solo borra esa tabla) y
+    test_links con tests.test_migrations::test_target_migration_preserves_existing_data,
+    que parte de 0009 con miembros, alimentos, etiquetas, receta y entradas, sube,
+    baja y vuelve a subir. Coincide con data_review.candidates (0010_targets.py y
+    test_migrations.py).'
+  - 'review_depends_on: schema [] (solo tabla y modelo y su test de migracion), api
+    [schema], contract [api]; coherentes con las rutas de cada fase y con md.'
+  - Reglas de negocio (PUT hoy local, borrado de filas futuras por cambio de zona,
+    cierre a hoy-1, sustitucion el mismo dia, reintento tras IntegrityError, activo
+    = from<=fecha y (to nulo o >=fecha)) estan definidas sin huecos ni solapes; la
+    unica operacion destructiva (borrar filas con effective_from futuro) afecta solo
+    a filas de esta funcion y esta declarada en plan.md.
+  conclusion: 'El plan cubre el alcance revisado (TGT-001..013 y TGT-015), respeta
+    el contrato nutrition-api congelado, declara correctamente la migracion 0010 con
+    test sobre datos existentes en test_links y no contradice el codigo base ni se
+    contradice entre plan.yaml y plan.md. No hay hallazgos. Limites: revision solo
+    documental y de codigo base; no se ejecuto la suite ni existe implementacion todavia,
+    y el comportamiento del reintento por IntegrityError y la zona horaria queda a
+    la verificacion de los tests por implementar. Nota no bloqueante: al ampliar test_nutrition_requires_a_session
+    a PUT conviene enviar json={} tambien para PUT.'
+phase_reviews:
+  schema:
+    fingerprint: ace8d16cab3b9cc5841bce9d843fc40366863198c270370e735f6c7fa3515507
+    review: *id001
+  api:
+    fingerprint: fafc29d0bab478346d9545cf007897e2d3b6531d344896ebdd5bc1a9d713e04d
+    review: *id001
+  contract:
+    fingerprint: 75d9ba1c17e9c9389703e5b12b61f8e52a8857e5a5334b2447d70df724647eda
+    review: *id001
+markdown_sha256: 404f0e7d584b312dd7808bb475594f1a0ac306836a8f811107340cc68a14a50a
+completed_phases:
+- schema
+- api
+- contract
+plan_check:
+  tested: 4adada3fb65fd8d1b2f289733ebb86246efdd23c
+  markdown_sha256: 404f0e7d584b312dd7808bb475594f1a0ac306836a8f811107340cc68a14a50a
+  review:
+    examined:
+    - Reviewed plan.md and plan.yaml for schema, api, contract and the 14 TGT task
+      parts
+    - Tested backend commit 4adada3fb65fd8d1b2f289733ebb86246efdd23c and its migration,
+      model, route, day, schema and test changes
+    - Pinned nutrition-api contract and isolated default suite attempt 0246b7845bed4355
+    evidence:
+    - 'Schema: 0010_targets adds the planned member-scoped dated table and unique
+      index; test_target_migration_preserves_existing_data upgrades from 0009, checks
+      preexisting rows, downgrades and upgrades again.'
+    - 'API: target PUT validates five numeric fields, closes prior intervals or replaces
+      today''s row, retries an IntegrityError, and isolates reads by member. Day selects
+      the historical or current target and computes signed remaining values with the
+      specified fiber-null rule. The 14 named TGT tests cover these routes and states.'
+    - 'Contract: OpenAPI and access tests cover GET/PUT target, GET targets, day fields,
+      PUT session and CSRF; the frozen contract and lock were unchanged.'
+    - Isolated default suite attempt 0246b7845bed4355 is complete with a JUnit report.
+      The local full suite also passed 298 tests; all 14 linked TGT case tests and
+      the schema migration test passed.
+    conclusion: The tested changes implement all three reviewed phases and the linked
+      task points with no unresolved finding. The verification is local and automated;
+      it does not establish production database concurrency behavior beyond the simulated
+      uniqueness collision.
+tested: 4adada3fb65fd8d1b2f289733ebb86246efdd23c
+configuration_specs_sha: f0783edb528e0bbbe6cda6800bbcccb25a9fb115
+local_attempts:
+- attempt: 0246b7845bed4355
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 4adada3fb65fd8d1b2f289733ebb86246efdd23c
+    contracts:
+      contracts:
+        nutrition-api:
+          path: nutrition-api.md
+          revision: 337f60cb16b590fdd7a644cfbc320054ed57c01e
+          sha256: c7374adbd2535a92c4f352697fe9d5ca531cf21388d3f9a3c72cf295b8ce6fa2
+      points:
+        TGT-001/task-part: d1640ea1adc8e379d50c7a58df150fafa231e6202c10b32b16559c59ab5cce5e
+        TGT-002/task-part: 73ee9a03c0a0462607479a58f74ee97962d59f4afa3dd49318ba9f5110062733
+        TGT-003/task-part: 8fc8ca7a4c5cc912ab1a89d3791e2d10e9ae2853923b6393dae5137a61e64c99
+        TGT-004/task-part: ec0a5d78f05264f50c78974b747fcda2c5490cbb40a8e0aa20ea4b5925912949
+        TGT-005/task-part: ac0f82e57ab4dfe4545493074dadd690a5cdb5adfef7acce03cd2c96f8612fde
+        TGT-006/task-part: c866a1590a84831295fe23fc61b0d4656734fc5541e804a666d3b31ce75abfe0
+        TGT-007/task-part: f23b42a93c574a4d9068e18f8736a1c9c3c42a1e898858c56fef1039daf934c9
+        TGT-008/task-part: 3048549ee3c0ea453443ac7a24a45147899186554de1b4a2b218991fa146eef6
+        TGT-009/task-part: 99b6cb5a2ea16f7b81bfe04d79d39a37db978553b6c948d5f95308bfddc9be35
+        TGT-010/task-part: 56778b71a114c06ec4577d1b252ae7365da026501112019cddec261899e3b416
+        TGT-011/task-part: c259d6796b4393729ea7c3864d8af12770bfe7ebbaa868b76c9b23ecb392e666
+        TGT-012/task-part: 4bbe2863a2293f56578cbdb5b8fbcb11a4f8b3d673f24d09c20e211736d5b268
+        TGT-013/task-part: 0a569fe38e605179cb561116f16ebeb7bec72059d2af1f9ebd0e2ab1a6d61970
+        TGT-015/task-part: 090d358cd7edc5063037d3e5534e461d7a74c0fda9b50423ae913394fd219739
+        TASK/phase-schema: 924486271b83f9a7bf22a9c8872ed87a1bc6ab60af0e8aa682ff0e728f96305f
+    environment: {}
+  reports:
+    junit-0.xml: fa24ae8ba79b656d1fd725b5b55d66ac8f7c960e1111332aa8dcd6cde5992218
+  log: 6a15dc06ef626ec9afb68f58dff65c692dba24b066a6f6e15d5b9ab684bb4274
+  specs_sha: f0783edb528e0bbbe6cda6800bbcccb25a9fb115
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10bc-recipes-targets-T03-fitos-backend/f97cc5f45823f20700e3a0f20dcdfe8f09e07b8e5d2d977763139384be1aab33/0246b7845bed4355

@@ -56,11 +56,34 @@ class DayTotalsOut(BaseModel):
     fiber_partial: bool
 
 
+class TargetOut(BaseModel):
+    id: UUID
+    kcal: float
+    protein: float
+    carbs: float
+    fat: float
+    fiber: float | None
+    source: str
+    effective_from: date
+    effective_to: date | None
+    coherence_warning: bool
+
+
+class RemainingOut(BaseModel):
+    kcal: float
+    protein: float
+    carbs: float
+    fat: float
+    fiber: float | None
+
+
 class DayOut(BaseModel):
     date: date
     readonly: bool
     meals: list[DayMealOut]
     totals: DayTotalsOut | None
+    target: TargetOut | None
+    remaining: RemainingOut | None
 
 
 class RecipeNutrients(BaseModel):

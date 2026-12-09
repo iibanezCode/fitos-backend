@@ -52,3 +52,14 @@ def test_openapi_describes_the_recipe_routes():
     ]:
         assert status in paths[path][method]['responses']
     assert 'recipe_id' in app.openapi()['components']['schemas']['EntryOut']['properties']
+
+
+def test_openapi_describes_the_target_routes():
+    schema = app.openapi()
+    paths = schema['paths']
+    for path, method in [('/api/nutrition/target', 'get'),
+                         ('/api/nutrition/target', 'put'),
+                         ('/api/nutrition/targets', 'get')]:
+        assert '200' in paths[path][method]['responses']
+    day = schema['components']['schemas']['DayOut']['properties']
+    assert {'target', 'remaining'} <= day.keys()

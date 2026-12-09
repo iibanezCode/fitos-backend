@@ -54,7 +54,11 @@ def compute(entry):
 
 
 def warning(entry):
-    return entry.source == 'manual_quick' and abs(entry.kcal - (4 * entry.protein + 4 * entry.carbs + 9 * entry.fat)) > Decimal('0.2') * entry.kcal
+    return entry.source == 'manual_quick' and not coherent(entry.kcal, entry.protein, entry.carbs, entry.fat)
+
+
+def coherent(kcal, protein, carbs, fat):
+    return abs(kcal - (4 * protein + 4 * carbs + 9 * fat)) <= Decimal('0.2') * kcal
 
 
 def serialized(entry):
