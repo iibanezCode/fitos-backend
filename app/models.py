@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 from sqlalchemy import (JSON, String, Text, Date, DateTime, ForeignKey, Uuid, Integer,
-                        Numeric, Boolean, Index)
+                        Numeric, Boolean, Index, func)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from app import clock
 
@@ -121,6 +121,28 @@ class NutritionFood(Base):
     serving_size: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
     source: Mapped[str] = mapped_column(String(16), nullable=False, default='manual')
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+
+
+class NutritionRecipe(Base):
+    __tablename__ = 'nutrition_recipes'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    servings: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    __table_args__ = (Index('uq_nutrition_recipes_member_name_ci', 'member_id', func.lower(name), unique=True),)
+
+
+class NutritionRecipeIngredient(Base):
+    __tablename__ = 'nutrition_recipe_ingredients'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    recipe_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('nutrition_recipes.id', ondelete='CASCADE'), nullable=False, index=True)
+    food_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('nutrition_foods.id'), nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    quantity: Mapped[Decimal] = mapped_column(Numeric(12, 4), nullable=False)
+    unit: Mapped[str] = mapped_column(String(7), nullable=False)
+    __table_args__ = (Index('uq_nutrition_recipe_ingredients_food', 'recipe_id', 'food_id', unique=True),
+                      Index('uq_nutrition_recipe_ingredients_position', 'recipe_id', 'position', unique=True))
 
 
 class NutritionMeal(Base):
