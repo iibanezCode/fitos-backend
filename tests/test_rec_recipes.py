@@ -125,3 +125,16 @@ def test_a_member_s_recipes_are_private(member_client, client_factory, outbox):
     assert anonymous.get(URL).status_code == 401
     assert member_client.delete(path, headers=headers(member_client)).status_code == 204
     assert member_client.get(path).status_code == 404
+
+
+def test_deleting_a_recipe_keeps_the_logged_entries(member_client):
+    from tests.test_rec_log import log, entry_in_day
+
+    oats = food(member_client)
+    recipe = create(member_client, [item(oats)])
+    meal = member_client.get('/api/nutrition/meals').json()[0]
+    entry = log(member_client, meal, recipe).json()
+    assert member_client.delete(URL + '/' + recipe['id'], headers=headers(member_client)).status_code == 204
+    kept = entry_in_day(member_client, entry['id'])
+    assert kept == {**entry, 'recipe_id': None}
+    assert member_client.get(URL + '/' + recipe['id']).status_code == 404

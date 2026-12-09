@@ -5,9 +5,10 @@ from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
 from app.errors import ApiError
-from app.models import NutritionEntry, NutritionFood, NutritionMeal
-from app.nutrition.calc import MACROS, compute, identifier, number, serialized, strict_date, today
+from app.models import NutritionEntry, NutritionFood, NutritionMeal, NutritionRecipe
+from app.nutrition.calc import MACROS, compute, identifier, number, recipe_values, serialized, strict_date, today
 from app.nutrition.meals import ensure_defaults
+from app.nutrition.recipes import recipe_items
 from app.nutrition.schemas import EntryOut
 from app.security.csrf import csrf_dependency
 
@@ -80,6 +81,40 @@ def create_quick(body: object = Body(...), member=Depends(current_member), db: S
     entry = NutritionEntry(member_id=member.id, meal_id=meal_id, date=day, source='manual_quick',
                            name=(body.get('label') or 'Entrada rápida').strip(),
                            **{key: number(body[key], positive=key == 'kcal') if body.get(key) is not None else None for key in MACROS})
+    db.add(entry); db.commit(); db.refresh(entry)
+    return serialized(entry)
+
+
+@router.post('/entries/recipe', response_model=EntryOut, status_code=201)
+def create_recipe_entry(body: object = Body(...), member=Depends(current_member), db: Session = Depends(get_db)):
+    if not isinstance(body, dict):
+        raise ApiError(422, 'invalid_request')
+    fields = ['date', 'meal_id', 'recipe_id', 'servings']
+    bad = [field for field in fields if field not in body]
+    day = strict_date(body.get('date'))
+    meal_id = identifier(body.get('meal_id'))
+    recipe_id = identifier(body.get('recipe_id'))
+    if 'date' in body and day is None: bad.append('date')
+    if 'meal_id' in body and meal_id is None: bad.append('meal_id')
+    if 'recipe_id' in body and recipe_id is None: bad.append('recipe_id')
+    if bad:
+        raise ApiError(422, 'invalid_entry', fields=bad)
+    if day > today(member):
+        raise ApiError(422, 'future_date')
+    meal_or_404(db, member, meal_id)
+    recipe = db.scalar(select(NutritionRecipe).where(
+        NutritionRecipe.id == recipe_id, NutritionRecipe.member_id == member.id))
+    if recipe is None:
+        raise ApiError(404, 'not_found')
+    servings = number(body['servings'], positive=True)
+    if servings is None:
+        raise ApiError(422, 'invalid_quantity')
+    _, _, per_serving = recipe_values(recipe_items(db, recipe), recipe.servings)
+    entry = NutritionEntry(member_id=member.id, meal_id=meal_id, recipe_id=recipe.id,
+                           date=day, source='manual', name=recipe.name, unit='serving',
+                           quantity=servings, serving_size=100,
+                           **{'base_' + key: per_serving[key] for key in MACROS})
+    compute(entry)
     db.add(entry); db.commit(); db.refresh(entry)
     return serialized(entry)
 

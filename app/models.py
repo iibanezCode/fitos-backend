@@ -160,6 +160,7 @@ class NutritionEntry(Base):
     member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
     meal_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('nutrition_meals.id'), nullable=False)
     food_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('nutrition_foods.id', ondelete='SET NULL'), nullable=True)
+    recipe_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('nutrition_recipes.id', ondelete='SET NULL'), nullable=True)
     date: Mapped[object] = mapped_column(Date, nullable=False)
     source: Mapped[str] = mapped_column(String(16), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -178,7 +179,7 @@ class NutritionEntry(Base):
     base_fat: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
     base_fiber: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
-    __table_args__ = (Index('ix_nutrition_entries_member_date', 'member_id', 'date'), Index('ix_nutrition_entries_meal_id', 'meal_id'))
+    __table_args__ = (Index('ix_nutrition_entries_member_date', 'member_id', 'date'), Index('ix_nutrition_entries_meal_id', 'meal_id'), Index('ix_nutrition_entries_recipe_id', 'recipe_id'))
 
 
 class AiConversation(Base):

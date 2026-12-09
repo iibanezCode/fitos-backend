@@ -58,7 +58,7 @@ def warning(entry):
 
 
 def serialized(entry):
-    return {'id': entry.id, 'date': entry.date, 'meal_id': entry.meal_id,
+    return {'id': entry.id, 'recipe_id': entry.recipe_id, 'date': entry.date, 'meal_id': entry.meal_id,
             'name': entry.name, 'source': entry.source, 'quantity': entry.quantity,
             'unit': entry.unit, **{key: getattr(entry, key) for key in MACROS},
             'coherence_warning': warning(entry)}

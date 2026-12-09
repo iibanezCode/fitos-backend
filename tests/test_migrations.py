@@ -256,8 +256,8 @@ def test_entries_migration_keeps_existing_rows(tmp_path, monkeypatch):
     columns = {col['name']: col for col in inspector.get_columns('nutrition_entries')}
     assert set(columns) == set(NutritionEntry.__table__.columns.keys())
     assert {key: value['nullable'] for key, value in columns.items()} == {col.name: col.nullable for col in NutritionEntry.__table__.columns}
-    assert {tuple(i['column_names']) for i in inspector.get_indexes('nutrition_entries')} == {('member_id', 'date'), ('meal_id',)}
-    assert {fk['referred_table'] for fk in inspector.get_foreign_keys('nutrition_entries')} == {'members', 'nutrition_meals', 'nutrition_foods'}
+    assert {tuple(i['column_names']) for i in inspector.get_indexes('nutrition_entries')} == {('member_id', 'date'), ('meal_id',), ('recipe_id',)}
+    assert {fk['referred_table'] for fk in inspector.get_foreign_keys('nutrition_entries')} == {'members', 'nutrition_meals', 'nutrition_foods', 'nutrition_recipes'}
     with engine.connect() as conn:
         for name, rows in before.items(): assert conn.execute(text(f'select * from {name}')).all() == rows
         assert conn.execute(text('select count(*) from nutrition_entries')).scalar_one() == 0
@@ -300,6 +300,32 @@ def ai_database(tmp_path, monkeypatch):
     return config, engine, before
 
 
+def assert_seed_data(conn, before, recipe_column=True):
+    for name, rows in before.items():
+        actual = [tuple(row) for row in conn.execute(text(f'select * from {name}'))]
+        if name == 'nutrition_entries' and recipe_column:
+            assert all(row[-1] is None for row in actual)
+            actual = [row[:-1] for row in actual]
+        assert actual == rows
+
+
+def test_recipe_entry_migration_preserves_existing_entries(tmp_path, monkeypatch):
+    config, engine, before = ai_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    assert 'recipe_id' in {column['name'] for column in inspect(engine).get_columns('nutrition_entries')}
+    assert ('recipe_id',) in {tuple(index['column_names']) for index in inspect(engine).get_indexes('nutrition_entries')}
+    with engine.connect() as conn:
+        assert_seed_data(conn, before)
+    command.downgrade(config, '0008_recipes')
+    assert 'recipe_id' not in {column['name'] for column in inspect(engine).get_columns('nutrition_entries')}
+    with engine.connect() as conn:
+        assert_seed_data(conn, before, recipe_column=False)
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        assert_seed_data(conn, before)
+    engine.dispose()
+
+
 def foreign_keys(engine):
     fresh = create_engine(str(engine.url))
     @event.listens_for(fresh, 'connect')
@@ -333,8 +359,7 @@ def test_ai_migration_preserves_existing_member_data(tmp_path, monkeypatch):
         assert any(row[1] == 'uq_nutrition_recipes_member_name_ci' and row[2]
                    for row in conn.execute(text('pragma index_list(nutrition_recipes)')))
     with engine.connect() as conn:
-        for name, rows in before.items():
-            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+        assert_seed_data(conn, before)
         for name in AI_TABLES:
             assert conn.execute(text(f'select count(*) from {name}')).scalar_one() == 0
         for name in ('nutrition_recipes', 'nutrition_recipe_ingredients'):
@@ -369,20 +394,17 @@ def test_ai_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
     command.downgrade(config, '0007_ai_conversations')
     assert not {'nutrition_recipes', 'nutrition_recipe_ingredients'} & set(inspect(engine).get_table_names())
     with engine.connect() as conn:
-        for name, rows in before.items():
-            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+        assert_seed_data(conn, before, recipe_column=False)
     command.upgrade(config, 'head')
     assert {'nutrition_recipes', 'nutrition_recipe_ingredients'} <= set(inspect(engine).get_table_names())
     command.downgrade(config, '0006_nutrition_entries')
     assert not AI_TABLES & set(inspect(engine).get_table_names())
     with engine.connect() as conn:
-        for name, rows in before.items():
-            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+        assert_seed_data(conn, before, recipe_column=False)
     command.upgrade(config, 'head')
     assert AI_TABLES <= set(inspect(engine).get_table_names())
     with engine.connect() as conn:
-        for name, rows in before.items():
-            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+        assert_seed_data(conn, before)
     engine.dispose()
 
 
