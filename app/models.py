@@ -1,6 +1,7 @@
 import uuid
 from decimal import Decimal
-from sqlalchemy import String, Date, DateTime, ForeignKey, Uuid, Integer, Numeric, Boolean, Index
+from sqlalchemy import (JSON, String, Text, Date, DateTime, ForeignKey, Uuid, Integer,
+                        Numeric, Boolean, Index)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from app import clock
 
@@ -156,3 +157,54 @@ class NutritionEntry(Base):
     base_fiber: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
     __table_args__ = (Index('ix_nutrition_entries_member_date', 'member_id', 'date'), Index('ix_nutrition_entries_meal_id', 'meal_id'))
+
+
+class AiConversation(Base):
+    __tablename__ = 'ai_conversations'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('members.id', ondelete='CASCADE'), nullable=False)
+    title: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    last_message_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    __table_args__ = (Index('ix_ai_conversations_member_last_message', 'member_id', 'last_message_at'),)
+
+
+class AiMessage(Base):
+    __tablename__ = 'ai_messages'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('ai_conversations.id', ondelete='CASCADE'), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    range_from: Mapped[object | None] = mapped_column(Date, nullable=True)
+    range_to: Mapped[object | None] = mapped_column(Date, nullable=True)
+    facts: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    sources: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    refusal: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    __table_args__ = (Index('ix_ai_messages_conversation_position', 'conversation_id', 'position', unique=True),)
+
+
+class AiAction(Base):
+    __tablename__ = 'ai_actions'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('ai_conversations.id', ondelete='CASCADE'), nullable=False)
+    message_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('ai_messages.id', ondelete='CASCADE'), nullable=False)
+    type: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default='pending', server_default='pending')
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    __table_args__ = (Index('uq_ai_actions_message_id', 'message_id', unique=True),
+                      Index('ix_ai_actions_conversation_id', 'conversation_id'))
+
+
+class AiExpiryAudit(Base):
+    __tablename__ = 'ai_expiry_audit'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    expired_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    code: Mapped[str] = mapped_column(String(32), nullable=False)

@@ -17,3 +17,42 @@ def test_openapi_describes_the_ai_status_route():
     name = response['content']['application/json']['schema']['$ref'].split('/')[-1]
     fields = schema['components']['schemas'][name]['properties']
     assert set(fields) == {'enabled', 'provider', 'configured'}
+
+
+def resolve(schema, node):
+    while '$ref' in node:
+        node = schema['components']['schemas'][node['$ref'].split('/')[-1]]
+    return node
+
+
+def test_openapi_describes_the_assistant_routes():
+    schema = app.openapi()
+    paths = schema['paths']
+
+    assert paths['/api/ai/status']['get']['responses']['200']
+    collection = paths['/api/ai/conversations']
+    created = collection['post']['responses']['201']['content']['application/json']['schema']
+    assert set(resolve(schema, created)['properties']) == {'id'}
+    listed = collection['get']['responses']['200']['content']['application/json']['schema']
+    summary = resolve(schema, listed['items'])
+    assert set(summary['properties']) == {'id', 'title', 'last_message_at'}
+
+    one = paths['/api/ai/conversations/{id}']
+    read = resolve(schema, one['get']['responses']['200']['content']['application/json']['schema'])
+    assert set(read['properties']) == {'id', 'messages'}
+    message = resolve(schema, read['properties']['messages']['items'])
+    assert set(message['properties']) == {'id', 'role', 'text', 'range', 'facts',
+                                          'sources', 'refusal', 'action'}
+    assert message['properties']['range']['anyOf'][0]['$ref'].endswith('RangeOut')
+    assert message['properties']['facts']['items']['$ref'].endswith('FactOut')
+    assert '204' in one['delete']['responses']
+
+    messages = paths['/api/ai/conversations/{id}/messages']['post']
+    body = resolve(schema, messages['requestBody']['content']['application/json']['schema'])
+    assert set(body['properties']) == {'text'}
+    success = messages['responses']['200']['content']['application/json']['schema']
+    variants = [resolve(schema, item) for item in success['anyOf']]
+    assert [set(variant['properties']) for variant in variants] == [{'message'}, {'degraded'}]
+    degraded = resolve(schema, variants[1]['properties']['degraded'])
+    assert set(degraded['properties']) == {'code', 'message'}
+    assert '/api/ai/actions' not in paths

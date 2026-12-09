@@ -1,10 +1,14 @@
 from dataclasses import dataclass
+from datetime import timedelta
+import json
 import logging
 import time
 from typing import Protocol
+import unicodedata
 
 import httpx
 
+from app import clock
 from app.ai.config import AiConfig
 from app.ai.degradation import (Degraded, INVALID_API_KEY, PROVIDER_ERROR,
                                 PROVIDER_UNAVAILABLE, QUOTA_EXHAUSTED)
@@ -93,6 +97,8 @@ class RealProvider:
 
 
 class FakeProvider:
+    """Deterministic, keyword-scripted provider that proves the contract without a key."""
+
     def __init__(self):
         self.calls: list[tuple[str, list[dict]]] = []
 
@@ -100,8 +106,93 @@ class FakeProvider:
         if operation not in ('planning', 'answering'):
             raise ValueError('invalid operation')
         self.calls.append((operation, messages))
+        if operation == 'planning':
+            question = next((item.get('content', '') for item in reversed(messages)
+                             if item.get('role') == 'user'), '')
+            content = json.dumps(_fake_plan(str(question)), ensure_ascii=False)
+        else:
+            system = next((item.get('content', '') for item in messages
+                           if item.get('role') == 'system'), '')
+            content = json.dumps(_fake_answer(str(system)), ensure_ascii=False)
         LOGGER.info('operation=%s provider=fake model=chat latency_ms=0 prompt_tokens=None completion_tokens=None outcome=ok', operation)
-        return ProviderOk('Esta es una respuesta de prueba.')
+        return ProviderOk(content)
+
+
+def _normal(value: str) -> str:
+    return ''.join(c for c in unicodedata.normalize('NFD', value.lower())
+                   if unicodedata.category(c) != 'Mn')
+
+
+FOODS = ('avena', 'pollo', 'arroz', 'huevo', 'atun', 'yogur')
+EXERCISES = ('press', 'sentadilla', 'peso muerto', 'dominada', 'remo')
+
+
+def _fake_plan(question: str) -> dict:
+    value = _normal(question)
+    if any(key in value for key in ('medic', 'diagnos', 'medicament', 'sintoma',
+                                    'enfermedad', 'grave', 'salud')):
+        return {'refusal': 'medical', 'range': None, 'tools': []}
+    today = clock.now().date()
+    tools = []
+    nutrition = any(key in value for key in ('proteina', 'comida', 'comi', 'caloria',
+                                             'dieta', 'nutricion', 'alimento'))
+    workout = any(key in value for key in ('entren', 'sesion', 'volumen', 'rutina', 'ejercicio'))
+    if nutrition:
+        tools.append({'name': 'nutrition_summary', 'arguments': {}})
+    if workout:
+        tools.append({'name': 'workout_summary', 'arguments': {}})
+    for food in FOODS:
+        if food in value:
+            tools.append({'name': 'find_food', 'arguments': {'query': food}})
+            break
+    for exercise in EXERCISES:
+        if exercise in value:
+            tools.append({'name': 'find_exercise', 'arguments': {'query': exercise}})
+            break
+    if 'ano' in value:
+        span = {'from': (today - timedelta(days=89)).isoformat(), 'to': today.isoformat()}
+    elif nutrition:
+        span = {'from': (today - timedelta(days=6)).isoformat(), 'to': today.isoformat()}
+    elif workout:
+        span = {'from': (today - timedelta(days=29)).isoformat(), 'to': today.isoformat()}
+    else:
+        span = None
+    return {'refusal': None, 'range': span, 'tools': tools}
+
+
+def _number(value) -> str:
+    return f'{float(value):g}'
+
+
+def _fake_answer(system: str) -> dict:
+    try:
+        parsed = json.loads(system)
+        context = parsed.get('context') or {}
+    except (TypeError, ValueError):
+        context = {}
+    if context.get('range_invalid'):
+        return {'text': 'El rango solicitado no está disponible.', 'sources': []}
+    facts = context.get('facts') or []
+    sources = context.get('sources') or []
+    names = context.get('names') or {}
+    parts = []
+    if facts:
+        figures = '; '.join(
+            f"{item['label']}: {_number(item['value'])}" + (f" {item['unit']}" if item.get('unit') else '')
+            for item in facts)
+        parts.append('He encontrado ' + figures + '.')
+    if names.get('foods'):
+        parts.append('Alimentos encontrados: ' + ', '.join(names['foods']) + '.')
+    if names.get('exercises'):
+        parts.append('Ejercicios encontrados: ' + ', '.join(names['exercises']) + '.')
+    results = [item for item in context.get('data') or [] if isinstance(item, dict)]
+    if any(item.get('tool') in ('find_food', 'find_exercise')
+           and not (item.get('result') or {}).get('matched') for item in results):
+        parts.append('No he encontrado coincidencias en esa búsqueda.')
+    if not parts:
+        parts.append('No hay datos en ese rango.')
+    return {'text': ' '.join(parts), 'sources': sources}
+
 
 
 def build_provider(config: AiConfig, transport: httpx.BaseTransport | None = None) -> Provider:

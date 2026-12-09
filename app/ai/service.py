@@ -1,0 +1,66 @@
+"""Assistant turn orchestration: planning, tools, guarded answer and storage."""
+import json
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.ai.conversations import append_turn, serialize_message
+from app.ai.degradation import Degraded, MESSAGES, PROVIDER_ERROR
+from app.ai.read_tools import (context, resolve_range, run_tools, turn_facts,
+                               turn_range, turn_sources)
+from app.ai.turn import (ANSWERING_INSTRUCTIONS, MEDICAL_REFUSAL, PLANNING_INSTRUCTIONS,
+                         allowed_numbers, filter_sources, history, parse_answer, parse_plan,
+                         scrub)
+from app.models import AiMessage
+
+
+def degraded(code: str) -> dict:
+    return {'degraded': {'code': code, 'message': MESSAGES[code]}}
+
+
+def planning_messages(text: str) -> list[dict]:
+    return [{'role': 'system', 'content': PLANNING_INSTRUCTIONS},
+            {'role': 'user', 'content': text}]
+
+
+def answering_messages(previous: list[dict], text: str, turn_context: dict) -> list[dict]:
+    content = json.dumps({'instructions': ANSWERING_INSTRUCTIONS, 'context': turn_context},
+                         ensure_ascii=False, sort_keys=True)
+    return [{'role': 'system', 'content': content}, *previous,
+            {'role': 'user', 'content': text}]
+
+
+def run_turn(db: Session, member, conversation, text: str, provider) -> dict:
+    planned = provider.complete('planning', planning_messages(text))
+    if isinstance(planned, Degraded):
+        return degraded(planned.code)
+    plan = parse_plan(planned)
+    if plan is None:
+        return degraded(PROVIDER_ERROR)
+
+    if plan['refusal'] == 'medical':
+        answer = {'text': MEDICAL_REFUSAL, 'range': None, 'facts': [], 'sources': [],
+                  'refusal': 'medical', 'action': None}
+        _, assistant = append_turn(db, conversation, text, answer)
+        return {'message': serialize_message(assistant)}
+
+    results = run_tools(db, member, plan)
+    span = resolve_range(member, plan.get('range'))
+    turn_context = context(results, span)
+    rows = db.scalars(select(AiMessage).where(
+        AiMessage.conversation_id == conversation.id).order_by(
+        AiMessage.position.asc(), AiMessage.id.asc())).all()
+    replied = provider.complete('answering', answering_messages(history(rows), text, turn_context))
+    if isinstance(replied, Degraded):
+        return degraded(replied.code)
+    parsed = parse_answer(replied)
+    if parsed is None:
+        return degraded(PROVIDER_ERROR)
+    cleaned = scrub(parsed['text'])
+    if not cleaned or not allowed_numbers(cleaned, turn_facts(results), turn_range(results)):
+        return degraded(PROVIDER_ERROR)
+    sources = filter_sources(parsed['sources'], turn_sources(results))
+    answer = {'text': cleaned, 'range': turn_range(results), 'facts': turn_facts(results),
+              'sources': sources, 'refusal': None, 'action': None}
+    _, assistant = append_turn(db, conversation, text, answer)
+    return {'message': serialize_message(assistant)}

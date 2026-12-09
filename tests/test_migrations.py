@@ -1,6 +1,6 @@
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from app.config import settings
 from app import migrate
 
@@ -282,3 +282,103 @@ def test_entries_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
     with engine.connect() as conn:
         for name, rows in before.items(): assert conn.execute(text(f'select * from {name}')).all() == rows
     engine.dispose()
+
+
+AI_TABLES = {'ai_conversations', 'ai_messages', 'ai_actions', 'ai_expiry_audit'}
+MEMBER = '1' * 32
+
+
+def ai_database(tmp_path, monkeypatch):
+    config, engine, _ = nutrition_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0006_nutrition_entries')
+    with engine.begin() as conn:
+        conn.execute(text("insert into nutrition_foods (id, member_id, name, basis, kcal, protein, carbs, fat, source, created_at) values (:id, :member, 'Avena', 'g', 389, 16.9, 66.3, 6.9, 'manual', '2026-01-01')"), {'id': '6' * 32, 'member': MEMBER})
+        conn.execute(text("insert into nutrition_meals (id, member_id, name, position) values (:id, :member, 'Desayuno', 0)"), {'id': '7' * 32, 'member': MEMBER})
+        conn.execute(text("insert into nutrition_entries (id, member_id, meal_id, food_id, date, source, name, unit, quantity, kcal, protein, carbs, fat, created_at) values (:id, :member, :meal, :food, '2026-01-01', 'manual', 'Avena', 'g', 150, 583.5, 25.35, 99.45, 10.35, '2026-01-01')"), {'id': '8' * 32, 'member': MEMBER, 'meal': '7' * 32, 'food': '6' * 32})
+        before = {name: [tuple(row) for row in conn.execute(text(f'select * from {name}'))]
+                  for name in ('members', 'sessions', 'workout_sessions', 'nutrition_foods', 'nutrition_meals', 'nutrition_entries')}
+    return config, engine, before
+
+
+def foreign_keys(engine):
+    fresh = create_engine(str(engine.url))
+    @event.listens_for(fresh, 'connect')
+    def enable(dbapi_connection, _record):
+        dbapi_connection.execute('PRAGMA foreign_keys=ON')
+    return fresh
+
+
+def seed_ai(conn, member=MEMBER, conversation='a' * 32):
+    conn.execute(text("insert into ai_conversations (id, member_id, title, last_message_at, created_at) values (:id, :member, 'Titulo', '2026-01-01', '2026-01-01')"), {'id': conversation, 'member': member})
+    for position, identity in enumerate(('b' * 32, 'c' * 32)):
+        conn.execute(text("insert into ai_messages (id, conversation_id, position, role, text, facts, sources, created_at) values (:id, :conversation, :position, 'user', 'Hola', '[]', '[]', '2026-01-01')"), {'id': identity, 'conversation': conversation, 'position': position})
+        conn.execute(text("insert into ai_actions (id, conversation_id, message_id, type, status, payload, created_at) values (:id, :conversation, :message, 'log_meal', :status, '{}', '2026-01-01')"), {'id': str(position + 1) * 32, 'conversation': conversation, 'message': identity, 'status': ('pending', 'discarded')[position]})
+
+
+def test_ai_migration_preserves_existing_member_data(tmp_path, monkeypatch):
+    config, engine, before = ai_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    inspector = inspect(engine)
+    assert AI_TABLES <= set(inspector.get_table_names())
+    assert ('member_id', 'last_message_at') in {tuple(i['column_names']) for i in inspector.get_indexes('ai_conversations')}
+    assert {tuple(i['column_names']) for i in inspector.get_indexes('ai_messages') if i['unique']} == {('conversation_id', 'position')}
+    assert {tuple(i['column_names']) for i in inspector.get_indexes('ai_actions') if i['unique']} == {('message_id',)}
+    assert {fk['referred_table'] for fk in inspector.get_foreign_keys('ai_actions')} == {'ai_conversations', 'ai_messages'}
+    assert not inspector.get_foreign_keys('ai_expiry_audit')
+    with engine.connect() as conn:
+        for name, rows in before.items():
+            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+        for name in AI_TABLES:
+            assert conn.execute(text(f'select count(*) from {name}')).scalar_one() == 0
+    engine.dispose()
+
+
+def test_ai_member_delete_cascades_conversations_without_audit_fk(tmp_path, monkeypatch):
+    config, engine, _ = ai_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    command.downgrade(config, '0006_nutrition_entries')
+    command.upgrade(config, 'head')
+    engine.dispose()
+    fresh = foreign_keys(create_engine(str(engine.url)))
+    other = '9' * 32
+    with fresh.begin() as conn:
+        conn.execute(text("insert into members (id, email, password_hash, created_at) values (:id, 'ai@example.com', 'hash', '2026-01-01')"), {'id': other})
+        seed_ai(conn, member=other, conversation='d' * 32)
+        conn.execute(text("insert into ai_expiry_audit (id, conversation_id, expired_at, code) values (:id, :conversation, '2026-01-01', 'expired')"), {'id': 'e' * 32, 'conversation': 'd' * 32})
+        conn.execute(text('delete from members where id = :id'), {'id': other})
+    with fresh.connect() as conn:
+        for table in ('ai_conversations', 'ai_messages', 'ai_actions'):
+            assert conn.execute(text(f'select count(*) from {table}')).scalar_one() == 0
+        assert conn.execute(text('select conversation_id, code from ai_expiry_audit')).one() == ('d' * 32, 'expired')
+        assert conn.execute(text('select count(*) from members')).scalar_one() == 1
+    fresh.dispose()
+
+
+def test_ai_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
+    config, engine, before = ai_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    command.downgrade(config, '0006_nutrition_entries')
+    assert not AI_TABLES & set(inspect(engine).get_table_names())
+    with engine.connect() as conn:
+        for name, rows in before.items():
+            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+    command.upgrade(config, 'head')
+    assert AI_TABLES <= set(inspect(engine).get_table_names())
+    with engine.connect() as conn:
+        for name, rows in before.items():
+            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+    engine.dispose()
+
+
+def test_deleting_a_conversation_cascades_messages_and_actions(tmp_path, monkeypatch):
+    config, engine, _ = ai_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    fresh = foreign_keys(engine)
+    with fresh.begin() as conn:
+        seed_ai(conn)
+        conn.execute(text('delete from ai_conversations where id = :id'), {'id': 'a' * 32})
+    with fresh.connect() as conn:
+        assert conn.execute(text('select count(*) from ai_messages')).scalar_one() == 0
+        assert conn.execute(text('select count(*) from ai_actions')).scalar_one() == 0
+        assert conn.execute(text('select count(*) from nutrition_entries')).scalar_one() == 1
+    fresh.dispose()
