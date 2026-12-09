@@ -423,7 +423,7 @@ task_definition:
   - AIA-037
   - AIA-038
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -525,4 +525,132 @@ phase_reviews:
     fingerprint: 06701b547a1e396c906bba61ccf70911cfa0e0949c1ac03c6c73d37eaba5f365
     review: *id026
 markdown_sha256: b38d8bf75f546cf16a343f2370bce4a27024c9ad0e9f1a647c54195ab3069199
-completed_phases: []
+completed_phases:
+- schema
+- conversations
+- read_tools
+- turn
+- expiry
+- contract
+plan_check:
+  tested: 07dae17d86be95bc4ce77d05b3983d9dbf51b42e
+  markdown_sha256: b38d8bf75f546cf16a343f2370bce4a27024c9ad0e9f1a647c54195ab3069199
+  review:
+    examined:
+    - reviewed plan.md phases schema, conversations, read_tools, turn, expiry and
+      contract
+    - tested commit 07dae17d86be95bc4ce77d05b3983d9dbf51b42e against base 0bddb69bafde66c8d37b197f37206c4ec63feee9
+    - alembic/versions/0007_ai_conversations.py, app/models.py, app/ai/conversations.py,
+      app/ai/read_tools.py, app/ai/turn.py, app/ai/service.py, app/ai/expiry.py, app/ai/expire.py,
+      app/ai/schemas.py, app/ai/router.py and app/main.py
+    - tests/test_migrations.py, tests/test_ai_conversations.py, tests/test_ai_read_tools.py,
+      tests/test_ai_chat.py, tests/test_ai_degradation.py, tests/test_ai_expiry.py
+      and tests/test_ai_openapi.py
+    - suite attempt 80b6820905654dde junit report
+    evidence:
+    - The helper suite attempt 80b6820905654dde completed with 250 test cases and
+      no failures or errors; every one of the 31 declared test links is present in
+      its junit report.
+    - The tested commit touches only the declared production and test paths plus the
+      T02 plan.md and plan.yaml committed by the earlier plan step; contracts.lock
+      and contracts/ai-api.md are unchanged.
+    - 'schema: migration 0007 creates ai_conversations, ai_messages, ai_actions and
+      ai_expiry_audit with the declared indexes and ON DELETE CASCADE foreign keys,
+      the unique ai_actions.message_id link and an audit table with an opaque conversation
+      ID and no foreign key; the four migration tests cover data preservation, member-delete
+      cascade, downgrade and upgrade, and conversation-delete cascade.'
+    - 'conversations: the first 60 characters become the server title, the list is
+      newest first and omits empty conversations, reads and deletes are member-scoped,
+      delete removes messages and actions of any status while keeping nutrition entries
+      and routines, and the three linked tests pass.'
+    - 'read_tools: workout_summary, nutrition_summary, find_food and find_exercise
+      run in the session member scope with local-date windows, a 90-day and not-after-today
+      guard, and no facts or sources when there is no data; test_read_tools_apply_local_ranges_and_scopes
+      passes.'
+    - 'turn: two provider calls, server-rebuilt facts and sources, the unknown-number
+      guard that discards the reply as provider_error, HTML and URL scrubbing, the
+      constant medical refusal, a 1 to 2000 character limit after trimming, ten turns
+      of validated history, the per-conversation in-flight lock returning 409 turn_in_progress,
+      degradation that persists nothing and no secrets or content in responses or
+      logs; the 17 linked tests pass.'
+    - 'expiry: the lazy sweep in create and list plus the python -m app.ai.expire
+      command delete children and the conversation, write one content-free audit event
+      per expired conversation, keep a conversation reactivated inside 90 days and
+      write no audit event on voluntary delete; the four linked tests pass.'
+    - 'contract: every T02 route is registered under /api/ai, GET /ai/status keeps
+      its flag exception, the flag-off test refuses the conversation routes with assistant_disabled,
+      and the OpenAPI test checks the conversation, message, range, fact, source,
+      action and degraded shapes while confirming that /api/ai/actions is still absent.'
+    conclusion: The tested implementation matches the reviewed plan for all six phases,
+      stays inside the declared paths and passes every linked test in the helper suite
+      attempt. No missing or incomplete work was found.
+tested: 07dae17d86be95bc4ce77d05b3983d9dbf51b42e
+configuration_specs_sha: 1952aadceec64b845561878ecd95d88e539d362b
+local_attempts:
+- attempt: 80b6820905654dde
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 07dae17d86be95bc4ce77d05b3983d9dbf51b42e
+    contracts:
+      contracts:
+        ai-api:
+          path: ai-api.md
+          revision: 19c3d8847268b7c7b061ee58b07c51a39e4775cf
+          sha256: d0273d4ab3602987db491aceca6b7e28519115541504aa2e97dfc9ee5d69a8f5
+      points:
+        AIA-001/task-part: 70a4cb14517cb13b2a88a070d468e5f0e6f78c187ce9ad3ed849ba5693141a1f
+        AIA-003/task-part: f6aff76a348f12db157622e40690a4e26ff6a64248f7d547b5bdb3dce683274e
+        AIA-006/task-part: 3141929e2b5446c81031e2d3adffedb7459ff4f6a92d02547c0f0d25fd9046f7
+        AIA-007/task-part: 67c0e2517e603bb8d5cba2d64b9b70551ca10d560eca03c10f0812f5707bd840
+        AIA-009/task-part: c477e6b1571aa7313e13ecda61a730687b9771a75377ba5f94c117aa5c2d83a2
+        AIA-010/task-part: 9f88cfc233e84886f0ff0621cbb75903e4460ad73738c59290829d59d7ad9312
+        AIA-011/task-part: 28c2e85cbf2aba5e4a1f389933eb47190d376aedc08f891633259e60e7311b3c
+        AIA-012/task-part: f0acee128155845b9a21641d002e9313cfbad9deeb3c5accfebdfa16f4fbaefe
+        AIA-013/task-part: 2e439d72a7b9b3e126601fd09afa77d643a0278ee92f5d2c4f6ee29619b5957b
+        AIA-014/task-part: 22f05f94458353c18c60d35b0faa6f64bdcd1249d33e41fa09e6a76d007575b1
+        AIA-015/task-part: 2f1ed2fef3915f699cbf20dfa01c0bbac85a6ef1b20090e5f88f2cfeb2704f06
+        AIA-016/task-part: 9ae3c1a7486512bb8031d4a416f2f1769a8e9fa931b731092a497a93f9b4c272
+        AIA-017/task-part: 00069e81894b619f942db1f7e143f9d43563726f569f72ef751e88d2f1113ccb
+        AIA-018/task-part: 56ffb3c925fe6ca3c49459b06b816bec21fd91c121c294e3639b1529b1182420
+        AIA-019/task-part: 1bde067acf283adcb471adf085f5aa20c9126c8995c681ea09ffbc4a47369781
+        AIA-020/task-part: 0621e6cc50df787a607760aee13d2963ed020546b595035f7c218a02a13e5cda
+        AIA-021/task-part: 2c266bf7fbc1d254a86a73ec95ce55effbaca49676e01d7d6a5ea9a3a76522fb
+        AIA-023/task-part: fde380c92b0fa7b2ebdf81dd9a6d452203e343311a9578bebfd730f404a187f1
+        AIA-024/task-part: d054c0b05bdfeebcd516541b05d6a60b19e57ad84e4f7d1da6292033b59dfcd0
+        AIA-025/task-part: c7e388904ea61e5c7b99fb086a65ef3472738a102148634eeaca396e8b2760ce
+        AIA-026/task-part: 7b13628ccd8e3878656d22bfb7c1d57b715b96f215e7a7928a898bcc3cab2ad3
+        AIA-035/task-part: 1f49b5ef7db9efb4fd544ed2dd05ef4fa44dd175b023e44fbf01df96b1c2e3f3
+        AIA-036/task-part: b6713dc217ba944d35da4e8e9596ff2cd456bc4cafd1635925a8960d63459028
+        AIA-037/task-part: e7a86d9aa28a2164b241ecc5a418677f08945f4ef7343f7beb25c29223ff4fd1
+        AIA-038/task-part: db24f496c6207bfa6f3ba2770ed10546db1ac25a2007c7a6db41b76c1aa67486
+        TASK/phase-schema: 875e21e23e7fd157cacec8ce0c6c29f70f4e5ac9a755459f649650a7f8b57e15
+        TASK/phase-conversations: 8c441a1df6f0ac4258092e6ac265d188d88fe58bb1af5f8ad5da780138014d5e
+        TASK/phase-read_tools: b8c3865199601e4fc527ffc3ec2a51babfe8aca123e3a8280c60f0dabe753057
+        TASK/phase-turn: c69d410df31f50afc464aec81ae0c1160e8611c031287dfc1a3ee63eab2aa264
+        TASK/phase-expiry: 6ea9d346c5ac17efb19ec04454357da7bc7e864e9da7a45b38802bd8059140e0
+        TASK/phase-contract: 0318ea4d19e19d55e0db7175355f08e5544ac2a00939d0a6ef68f275a99e2332
+    environment: {}
+  reports:
+    junit-0.xml: 6f769ae99b424554d194327902666f1703469e96a831d904d8384def86a3eaaa
+  log: d091b20d9af8d64851c64d9f17b1cc9680903bd8e90cb842d68bca6a8c24651b
+  specs_sha: 1952aadceec64b845561878ecd95d88e539d362b
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-12bc-ai-assistant-minimum-T02-fitos-backend/aaf3cc64cb7ec86c3c3ff2de75553795fc9f6c21812463cbfe5023c92e343ffd/80b6820905654dde
