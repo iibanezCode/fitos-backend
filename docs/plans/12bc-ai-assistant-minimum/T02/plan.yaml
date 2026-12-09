@@ -1,0 +1,528 @@
+phases:
+- id: schema
+  review_depends_on: []
+  changes_data: true
+  paths:
+  - alembic/versions/0007_ai_conversations.py
+  - app/models.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_ai_migration_preserves_existing_member_data
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_ai_member_delete_cascades_conversations_without_audit_fk
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_ai_migration_downgrade_and_upgrade
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_deleting_a_conversation_cascades_messages_and_actions
+  previous_states:
+  - Alembic head 0006_nutrition_entries; existing members, sessions, workout, catalog
+    and nutrition rows may be present; AI tables do not exist
+  transformation: Add AI conversation, message, action and expiry-audit tables and
+    indexes. ai_conversations stores member_id (FK to members ON DELETE CASCADE),
+    title, last_message_at and created_at. ai_messages stores conversation_id (FK
+    ON DELETE CASCADE), a creation order, role, text, range_from, range_to, facts
+    and sources as JSON and refusal, so a stored turn can be serialised as the contract
+    message with range, facts, sources and refusal. ai_actions stores conversation_id
+    (FK ON DELETE CASCADE), message_id (unique FK ON DELETE CASCADE to ai_messages),
+    type, status (pending, accepted or discarded) and payload JSON, so each message
+    resolves its optional action through that unique link without a circular foreign
+    key, and deleting a conversation removes its messages and all their actions in
+    any status. ai_expiry_audit stores only its own ID, an opaque conversation ID
+    without a foreign key and the expiry timestamp and code; it has no member ID and
+    no content, so it cannot block member deletion. Preserve every existing row unchanged;
+    downgrade drops only the new AI tables and indexes.
+- id: conversations
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/ai/conversations.py
+  - app/ai/schemas.py
+  - app/ai/router.py
+  - app/main.py
+  - tests/test_ai_conversations.py
+  tests:
+  - tests/test_ai_conversations.py
+  test_links:
+  - &id005
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_conversations
+    name: test_conversations_are_listed_newest_first_with_a_title
+  - &id006
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_conversations
+    name: test_a_conversation_is_read_with_its_messages_in_order
+  - &id008
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_conversations
+    name: test_deleting_a_conversation_asks_for_confirmation
+- id: read_tools
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/ai/read_tools.py
+  - tests/test_ai_read_tools.py
+  tests:
+  - tests/test_ai_read_tools.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_read_tools
+    name: test_read_tools_apply_local_ranges_and_scopes
+- id: turn
+  review_depends_on:
+  - conversations
+  - read_tools
+  changes_data: false
+  paths:
+  - app/ai/service.py
+  - app/ai/turn.py
+  - app/ai/provider.py
+  - app/ai/schemas.py
+  - app/ai/router.py
+  - tests/test_ai_chat.py
+  - tests/test_ai_degradation.py
+  - tests/test_ai_conversations.py
+  tests:
+  - tests/test_ai_chat.py
+  - tests/test_ai_degradation.py
+  - tests/test_ai_conversations.py
+  test_links:
+  - &id009
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_a_workout_question_is_answered_with_figures_and_range
+  - &id010
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_a_nutrition_question_is_answered_with_figures_and_range
+  - &id011
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_an_invalid_range_is_refused_to_the_model
+  - &id012
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_missing_data_is_stated_and_not_invented
+  - &id013
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_food_and_exercise_searches_stay_in_their_own_scope
+  - &id014
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_tools_outside_the_allowlist_or_other_members_are_ignored
+  - &id007
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_conversations
+    name: test_conversations_are_private
+  - &id002
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_degradation
+    name: test_a_missing_key_or_a_bad_configuration_degrades_the_turn
+  - &id003
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_degradation
+    name: test_a_failed_turn_is_not_stored_or_reused
+  - &id004
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_degradation
+    name: test_responses_and_logs_carry_no_secrets_or_content
+  - &id015
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_a_reply_with_an_unknown_number_is_discarded
+  - &id016
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_figures_and_sources_are_rebuilt_on_the_server
+  - &id017
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_the_model_receives_only_aggregates_and_names
+  - &id018
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_a_medical_question_gets_the_constant_refusal
+  - &id019
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_a_message_is_1_to_2000_characters
+  - &id020
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_the_history_is_at_most_10_turns_of_valid_roles
+  - &id021
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_chat
+    name: test_only_one_turn_runs_per_conversation
+- id: expiry
+  review_depends_on:
+  - schema
+  - conversations
+  - turn
+  changes_data: false
+  paths:
+  - app/ai/expiry.py
+  - app/ai/expire.py
+  - app/ai/conversations.py
+  - tests/test_ai_expiry.py
+  tests:
+  - tests/test_ai_expiry.py
+  test_links:
+  - &id022
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_expiry
+    name: test_the_lazy_sweep_removes_expired_conversations
+  - &id023
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_expiry
+    name: test_the_command_expires_conversations_of_all_members
+  - &id024
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_expiry
+    name: test_each_expiry_leaves_a_content_free_audit_event
+  - &id025
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_expiry
+    name: test_the_90_days_count_from_the_last_message
+- id: contract
+  review_depends_on:
+  - conversations
+  - turn
+  - expiry
+  changes_data: false
+  paths:
+  - app/ai/router.py
+  - app/main.py
+  - tests/test_ai_openapi.py
+  - tests/test_ai_conversations.py
+  tests:
+  - tests/test_ai_openapi.py
+  - tests/test_ai_conversations.py
+  test_links:
+  - &id001
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_conversations
+    name: test_with_the_flag_off_every_assistant_route_is_refused
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_openapi
+    name: test_openapi_describes_the_assistant_routes
+verification_parts:
+- case: AIA-001
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_with_the_flag_off_every_assistant_route_is_refused.
+  tests:
+  - *id001
+- case: AIA-003
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_a_missing_key_or_a_bad_configuration_degrades_the_turn.
+  tests:
+  - *id002
+- case: AIA-006
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_a_failed_turn_is_not_stored_or_reused.
+  tests:
+  - *id003
+- case: AIA-007
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_responses_and_logs_carry_no_secrets_or_content.
+  tests:
+  - *id004
+- case: AIA-009
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_conversations_are_listed_newest_first_with_a_title.
+  tests:
+  - *id005
+- case: AIA-010
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_a_conversation_is_read_with_its_messages_in_order.
+  tests:
+  - *id006
+- case: AIA-011
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_conversations_are_private.
+  tests:
+  - *id007
+- case: AIA-012
+  mode: automated
+  description: Backend T02 deletes a conversation with messages and actions and asserts
+    that the member's existing nutrition entries and routines remain.
+  tests:
+  - *id008
+- case: AIA-013
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_a_workout_question_is_answered_with_figures_and_range.
+  tests:
+  - *id009
+- case: AIA-014
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_a_nutrition_question_is_answered_with_figures_and_range.
+  tests:
+  - *id010
+- case: AIA-015
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_an_invalid_range_is_refused_to_the_model.
+  tests:
+  - *id011
+- case: AIA-016
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_missing_data_is_stated_and_not_invented.
+  tests:
+  - *id012
+- case: AIA-017
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_food_and_exercise_searches_stay_in_their_own_scope.
+  tests:
+  - *id013
+- case: AIA-018
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_tools_outside_the_allowlist_or_other_members_are_ignored.
+  tests:
+  - *id014
+- case: AIA-019
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_a_reply_with_an_unknown_number_is_discarded.
+  tests:
+  - *id015
+- case: AIA-020
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_figures_and_sources_are_rebuilt_on_the_server.
+  tests:
+  - *id016
+- case: AIA-021
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_the_model_receives_only_aggregates_and_names.
+  tests:
+  - *id017
+- case: AIA-023
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_a_medical_question_gets_the_constant_refusal.
+  tests:
+  - *id018
+- case: AIA-024
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_a_message_is_1_to_2000_characters.
+  tests:
+  - *id019
+- case: AIA-025
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_the_history_is_at_most_10_turns_of_valid_roles.
+  tests:
+  - *id020
+- case: AIA-026
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_only_one_turn_runs_per_conversation.
+  tests:
+  - *id021
+- case: AIA-035
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_the_lazy_sweep_removes_expired_conversations.
+  tests:
+  - *id022
+- case: AIA-036
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_the_command_expires_conversations_of_all_members.
+  tests:
+  - *id023
+- case: AIA-037
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_each_expiry_leaves_a_content_free_audit_event.
+  tests:
+  - *id024
+- case: AIA-038
+  mode: automated
+  description: Backend T02 verifies the assigned behavior through test_the_90_days_count_from_the_last_message.
+  tests:
+  - *id025
+regression:
+- AIA-001
+- AIA-003
+- AIA-011
+- AIA-019
+- AIA-026
+- AIA-035
+- NUT-021
+- HIS-001
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: 12bc-ai-assistant-minimum
+revision: b21f8547ddda1a79eed57ae6d39a950b765c1761
+base: 0bddb69bafde66c8d37b197f37206c4ec63feee9
+agreement: 59bc53db96711a78c3c6a6cb1eab91c740d7716baa42ed46aed0a2da1a378ac3
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: Conversations, chat turn with read tools, figure guard, medical refusal and
+    expiry
+  depends_on:
+  - T01
+  cases:
+  - AIA-001
+  - AIA-003
+  - AIA-006
+  - AIA-007
+  - AIA-009
+  - AIA-010
+  - AIA-011
+  - AIA-012
+  - AIA-013
+  - AIA-014
+  - AIA-015
+  - AIA-016
+  - AIA-017
+  - AIA-018
+  - AIA-019
+  - AIA-020
+  - AIA-021
+  - AIA-023
+  - AIA-024
+  - AIA-025
+  - AIA-026
+  - AIA-035
+  - AIA-036
+  - AIA-037
+  - AIA-038
+review: {}
+state: planned
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: 1ca6e09d38ae3cb3a5eeaae2a4c2a84dbb1ae460
+    tested: 4670e2f77510be691cd8b4728c0705c9bca3f7e3
+independent_review: &id026
+  examined:
+  - 'Request 62cf6d5b1a8a2537397711e9 / operation 50f2a4dea7414836: request.json,
+    plan.yaml (c6564bc8…) and plan.md (b38d8bf7…), with verify_phases schema, conversations,
+    read_tools, turn, expiry and contract'
+  - 'plan.yaml phase by phase: schema transformation (no action_id; unique ai_actions.message_id),
+    conversations (3 links), read_tools (1), turn (17, including tests/test_ai_conversations.py),
+    expiry (4), contract (2); verification_parts, regression, task_definition, review
+    {}, state draft, pinned base/revision/agreement/dependencies'
+  - 'plan.md: shared audit, decisions 1-8 (schema/action link, append helper and AIA-011
+    in turn, sweep hook, per-phase route wiring), impact and regression, six ''##
+    Phase'' sections'
+  - Frozen propose.yaml T02 and all points for the 25 cases; spec-deltas/delta_AIA.md;
+    decisions.md D07-D09, D12, D19, D21-D23, D26, D33, D35-D37
+  - 'contracts/ai-api.md at 19c3d884 with sha256 d0273d4ab3602987db491aceca6b7e28519115541504aa2e97dfc9ee5d69a8f5:
+    message object, routes, statuses, range, figure guard, sources, refusal, history
+    and timeouts'
+  - 'Pinned backend 0bddb69: app/main.py, app/ai/router.py, app/ai/deps.py, app/ai/provider.py,
+    app/models.py, app/db.py, app/history/service.py, app/progress/service.py, app/nutrition/calc.py,
+    app/security/csrf.py, tests/test_migrations.py, tests/test_ai_status.py, tests/conftest.py'
+  - Previous reviewed artifact da104ff14003eb68e61bbbec and the corrected worktree
+    copies docs/plans/12bc-ai-assistant-minimum/T02/plan.{yaml,md} for the delta comparison
+  - DSDD reference/roles.md and data-model sections 4.7.1, 4.7.2 and 4.7.4
+  evidence:
+  - 'Delta against the previously reviewed artifact: only phases.schema.transformation
+    differs; all other phases, verification_parts and regression are identical. The
+    transformation no longer contains ai_messages.action_id and declares ai_actions.message_id
+    as a unique FK ON DELETE CASCADE to ai_messages, message.action resolved through
+    that link, type/status pending|accepted|discarded/payload, conversation cascade
+    and the content-free audit with no FK.'
+  - 'Circular-FK clearance reproduced with SQLite and PRAGMA foreign_keys=ON on the
+    corrected DDL: deleting actions then conversation, messages then conversation,
+    a message alone, a conversation and a member all succeed without orphans, so no
+    mandatory deletion order remains and the schema is creatable in one pass.'
+  - 'Semantic equivalence with the corrected worktree variant: phases, verification_parts
+    and regression are identical ignoring workflow metadata (schema, repo, task, proposal,
+    revision, base, agreement, task_definition, review, state, dependencies); plan.md
+    is byte-identical to the worktree copy.'
+  - '25-case binding re-checked programmatically against the frozen points by repo,
+    suite, classname and name: 25/25 in task order, 0 mismatch, 0 missing, 0 extra,
+    all automated with one link per part. The only unclaimed frozen backend links
+    are T01''s test_ai_status and T03''s test_ai_actions for AIA-001, AIA-012 and
+    AIA-035.'
+  - 'Phase binding: AIA-001 contract, AIA-003/006/007/011/013-021/023-026 turn, AIA-009/010/012
+    conversations, AIA-035-038 expiry. Turn declares tests/test_ai_conversations.py
+    and app/ai/conversations.py provides the append/title/last_message_at helper it
+    calls; every phase test link file is listed in that phase''s paths.'
+  - 'Schema sufficiency for consumers: role, text, range_from/range_to, facts/sources
+    JSON and refusal make a stored message serialisable; ai_actions with type, status,
+    payload and unique message_id lets the read resolve message.action and lets conversation
+    delete and expiry remove actions of any status; ai_expiry_audit keeps only its
+    own ID, an opaque conversation ID without FK, timestamp and code.'
+  - 'Review dependencies acyclic and transitive: schema [], conversations [schema],
+    read_tools [schema], turn [conversations, read_tools], expiry [schema, conversations,
+    turn], contract [conversations, turn, expiry]; no duplicated phase test link.'
+  - 'Markdown/YAML agreement: the six ''## Phase'' headings match the six YAML ids;
+    decision 1 matches the schema transformation, decision 2 the helper ownership
+    and the AIA-011 move to turn, decision 7 the sweep hook in app/ai/conversations.py
+    and decision 8 the per-phase route wiring. The only /actions mention is the explicit
+    deferral to T03.'
+  - 'Persisted-data scope: only schema declares changes_data true with previous_states,
+    transformation, preserved rows, downgrade dropping only new tables and four linked
+    migration tests; the other phases declare false and only insert or delete rows
+    in declared tables, matching the convention of delivered plans. No undeclared
+    persisted-data change.'
+  conclusion: 'Approved. The reissued snapshot clears the remaining circular-FK finding:
+    the action association is single through the unique ai_actions.message_id, the
+    schema is creatable in one pass and PostgreSQL compatible, and cascade deletion
+    works in any order. All previously verified properties still hold: 25/25 frozen
+    case links exact and automated, phase-by-phase test binding implementable, schema
+    declaration sufficient for the read payload and for actions of any status in delete
+    and expiry, acyclic review dependencies, Markdown/YAML agreement, no T03 route
+    leakage and no undeclared persisted-data change. Limitation: this is a read-based
+    plan verification; the linked tests are future tests and were assessed for scope
+    and feasibility, not executed.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 6ce23dfd7b6e3e1789b8511cde572f457abfff82fc0b375f7146e7ccc2b407c6
+    review: *id026
+  conversations:
+    fingerprint: d742c8aac62bd73aa2ba6faff52b476a4a2753664eaadaf69f2215e7a79a2f6e
+    review: *id026
+  read_tools:
+    fingerprint: 0d00c228670af63e9ada25b2de03a339201b504cd5dcc1c2f104112bbf25927f
+    review: *id026
+  turn:
+    fingerprint: 293cb19eaf6302dff02620af015e727673125d51ce951eee164d5e81110beaeb
+    review: *id026
+  expiry:
+    fingerprint: 2ba7c23ed9e9dbc1db0b41f8bd025f3057f968f280ecf89f85a2fb39bba915a9
+    review: *id026
+  contract:
+    fingerprint: 06701b547a1e396c906bba61ccf70911cfa0e0949c1ac03c6c73d37eaba5f365
+    review: *id026
+markdown_sha256: b38d8bf75f546cf16a343f2370bce4a27024c9ad0e9f1a647c54195ab3069199
+completed_phases: []
