@@ -48,5 +48,7 @@ def test_openapi_describes_the_recipe_routes():
         ('/api/nutrition/recipes/{id}', 'patch', '200'),
         ('/api/nutrition/recipes/{id}', 'delete', '204'),
         ('/api/nutrition/recipes/{id}/duplicate', 'post', '201'),
+        ('/api/nutrition/entries/recipe', 'post', '201'),
     ]:
         assert status in paths[path][method]['responses']
+    assert 'recipe_id' in app.openapi()['components']['schemas']['EntryOut']['properties']

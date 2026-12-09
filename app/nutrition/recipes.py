@@ -1,14 +1,14 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Response
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.deps import current_member
 from app.db import get_db
 from app.errors import ApiError
-from app.models import NutritionFood, NutritionRecipe, NutritionRecipeIngredient
+from app.models import NutritionEntry, NutritionFood, NutritionRecipe, NutritionRecipeIngredient
 from app.nutrition.calc import number, recipe_values
 from app.nutrition.schemas import RecipeDetailOut, RecipeListOut
 from app.security.csrf import csrf_dependency
@@ -75,7 +75,7 @@ def _ingredients(db, member, value):
     return rows
 
 
-def _items(db, recipe):
+def recipe_items(db, recipe):
     return db.execute(select(NutritionRecipeIngredient, NutritionFood)
                       .join(NutritionFood, NutritionFood.id == NutritionRecipeIngredient.food_id)
                       .where(NutritionRecipeIngredient.recipe_id == recipe.id)
@@ -83,7 +83,7 @@ def _items(db, recipe):
 
 
 def _detail(db, recipe):
-    ingredients, batch, per_serving = recipe_values(_items(db, recipe), recipe.servings)
+    ingredients, batch, per_serving = recipe_values(recipe_items(db, recipe), recipe.servings)
     return {'id': recipe.id, 'name': recipe.name, 'servings': recipe.servings,
             'ingredients': ingredients, 'batch': batch, 'per_serving': per_serving}
 
@@ -108,7 +108,7 @@ def list_recipes(member=Depends(current_member), db: Session = Depends(get_db)):
                          .order_by(func.lower(NutritionRecipe.name), NutritionRecipe.id)).all()
     result = []
     for recipe in recipes:
-        ingredients, _, per_serving = recipe_values(_items(db, recipe), recipe.servings)
+        ingredients, _, per_serving = recipe_values(recipe_items(db, recipe), recipe.servings)
         result.append({'id': recipe.id, 'name': recipe.name, 'servings': recipe.servings,
                        'ingredient_count': len(ingredients), 'per_serving': per_serving})
     return result
@@ -160,7 +160,7 @@ def update_recipe(id: str, body: object = Body(...), member=Depends(current_memb
 @router.post('/{id}/duplicate', response_model=RecipeDetailOut, status_code=201)
 def duplicate_recipe(id: str, member=Depends(current_member), db: Session = Depends(get_db)):
     source = recipe_or_404(db, member, id)
-    rows = [(item.food_id, item.quantity, item.unit) for item, _ in _items(db, source)]
+    rows = [(item.food_id, item.quantity, item.unit) for item, _ in recipe_items(db, source)]
     for suffix in range(1, 1001):
         name = f'{source.name} (copia)' if suffix == 1 else f'{source.name} (copia {suffix})'
         if len(name) > 120:
@@ -185,6 +185,8 @@ def duplicate_recipe(id: str, member=Depends(current_member), db: Session = Depe
 @router.delete('/{id}', status_code=204)
 def delete_recipe(id: str, member=Depends(current_member), db: Session = Depends(get_db)):
     recipe = recipe_or_404(db, member, id)
+    db.execute(update(NutritionEntry).where(NutritionEntry.member_id == member.id,
+                                            NutritionEntry.recipe_id == recipe.id).values(recipe_id=None))
     db.execute(delete(NutritionRecipeIngredient).where(NutritionRecipeIngredient.recipe_id == recipe.id))
     db.delete(recipe)
     db.commit()

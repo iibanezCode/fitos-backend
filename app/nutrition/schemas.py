@@ -26,6 +26,7 @@ class MealOut(BaseModel):
 
 class EntryOut(BaseModel):
     id: UUID
+    recipe_id: UUID | None
     date: date
     meal_id: UUID
     name: str
