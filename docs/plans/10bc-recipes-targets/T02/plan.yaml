@@ -144,7 +144,7 @@ review:
   decisions:
   - finding: fitos-backend-T01-F76946f04b5514a8d952673b384ddc092
     decision: resolved
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -219,4 +219,75 @@ phase_reviews:
     fingerprint: e923df50efaabff89fc82f3bbe1fa8a7a6003d920b2278b307825894d7e6afe6
     review: *id001
 markdown_sha256: 16dc061389a927ba4dcc7efc2ff77de858303db09010988fb0ce1351146ddc5f
-completed_phases: []
+completed_phases:
+- schema
+- logging
+- lifecycle
+- contract
+plan_check:
+  tested: 078f6a88df3f1c08f36d921d4d888b69474ee56b
+  markdown_sha256: 16dc061389a927ba4dcc7efc2ff77de858303db09010988fb0ce1351146ddc5f
+  review:
+    examined:
+    - Reviewed plan.md artifact and plan phases schema, logging, lifecycle, contract
+    - Tested commit 078f6a88 changes in migration, model, nutrition endpoints and
+      serializers, and tests
+    - DSDD default suite attempt d5eb6a9924124515 and JUnit report
+    evidence:
+    - 0009 adds nullable recipe_id with SET NULL foreign key and index; migration
+      test exercises existing rows and upgrade-downgrade-upgrade.
+    - Recipe entry endpoint validates shape, future date, member-owned meal and recipe,
+      then servings; it snapshots per-serving values and compute() supplies totals.
+      PATCH reuses snapshot.
+    - Recipe deletion explicitly nulls entry references before removing ingredients
+      and recipe. Tests cover retained values after food and recipe changes and deletion.
+    - OpenAPI and CSRF tests cover the added route and EntryOut.recipe_id; the full
+      suite has 281 passing tests. JUnit includes the five exact task-part test names
+      and the schema migration test with no failures.
+    conclusion: The tested commit implements each reviewed phase and the linked verification
+      points. No unresolved findings.
+tested: 078f6a88df3f1c08f36d921d4d888b69474ee56b
+configuration_specs_sha: f0783edb528e0bbbe6cda6800bbcccb25a9fb115
+local_attempts:
+- attempt: d5eb6a9924124515
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 078f6a88df3f1c08f36d921d4d888b69474ee56b
+    contracts:
+      contracts:
+        nutrition-api:
+          path: nutrition-api.md
+          revision: 337f60cb16b590fdd7a644cfbc320054ed57c01e
+          sha256: c7374adbd2535a92c4f352697fe9d5ca531cf21388d3f9a3c72cf295b8ce6fa2
+      points:
+        REC-007/task-part: 88605815e6fca4c634c49abe0e8a0362ba2b644e37a00b4609ae5d3613a73819
+        REC-013/task-part: 1b12a7b3550bf71d415ef55e978f7592ae006ac1cbd8af4f1a35f6a974634e03
+        REC-014/task-part: f4b4038f9a9a17be8b2e22ad43b29e7fe6763422eeedceaca40bfc3877405e49
+        REC-015/task-part: eac649e5126614beeb075149811b632d943be2de46619030a5d7256d3868db0d
+        REC-016/task-part: 68035881a2fc358e40092c383d0e54d9f026716fc39a46fdf7bd9cd23884cd15
+        TASK/phase-schema: b2887826b1dc7e261809da21cbde06b3f6f232db3552b53bcc843b3470b34ad8
+    environment: {}
+  reports:
+    junit-0.xml: 3a5598c42ca76de3705f66c292c18e8b671d26b459fb4f5fdf4f4c7d4398ddb3
+  log: 47c0c9abf3d9070e369a100dced96115fe13c5a5ddc118b48b167aa3e04942fd
+  specs_sha: f0783edb528e0bbbe6cda6800bbcccb25a9fb115
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10bc-recipes-targets-T02-fitos-backend/759f77c32b0364a1a8a3b964ffcc6d4b42356bf7c7c581fa20f2e094736c24d4/d5eb6a9924124515
