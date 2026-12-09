@@ -144,7 +144,7 @@ review:
   decisions:
   - finding: fitos-backend-T01-F76946f04b5514a8d952673b384ddc092
     decision: resolved
-state: planned
+state: implementing
 dependencies:
   T01:
     repo: fitos-backend
