@@ -227,7 +227,7 @@ task_definition:
   - AIA-034
   - AIA-042
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T02:
     repo: fitos-backend
@@ -279,4 +279,96 @@ phase_reviews:
     fingerprint: bc155c2f40a3ff3a7bb5f887eb0bd7fc67e5e3afd452f17fa401e89a8c7ef889
     review: *id001
 markdown_sha256: a5d4bea4ccdffc4fd20113ec6557a751997e352aa09f5970b575e08a25b19504
-completed_phases: []
+completed_phases:
+- proposals
+- resolution
+- contract
+plan_check:
+  tested: 663d5e35ddd75a81aefeeb431e71fca9b43a1fc2
+  markdown_sha256: a5d4bea4ccdffc4fd20113ec6557a751997e352aa09f5970b575e08a25b19504
+  review:
+    examined:
+    - Reviewed plan.md phases proposals, resolution and contract, and the linked AIA
+      verification parts
+    - Tested backend commit 663d5e35ddd75a81aefeeb431e71fca9b43a1fc2 across app/ai/action_proposals.py,
+      actions.py, provider.py, router.py, schemas.py, service.py, turn.py and the
+      T03 tests
+    - Full pytest JUnit report artifacts/backend-tests.xml and DSDD local suite attempt
+      3082495c8c5a4b8e
+    evidence:
+    - The proposals phase rebuilds meal payloads from member NutritionFood and NutritionMeal
+      rows using strict local dates and the existing macro calculator, and routine
+      payloads from the Exercise catalog with bounds; app/ai/service.py persists a
+      single pending action only after the guarded successful answer and returns the
+      stored action with its assistant message.
+    - The resolution phase adds owned GET, discard and accepted routes behind the
+      assistant flag and session dependencies, and uses a conditional pending-status
+      update to guarantee one terminal transition. Existing app/ai/conversations.py
+      and expiry.py remove associated actions while retaining independently saved
+      nutrition and routine data; new and T02 regression tests exercise these paths.
+    - The contract phase tests disabled and anonymous action routes, OpenAPI request
+      and response shapes, and an injected httpx.MockTransport RealProvider sequence
+      for figure, meal, routine and medical flows. The full JUnit suite reports 262
+      tests, zero failures, zero errors and zero skips; all 11 linked tests.test_ai_actions
+      cases passed.
+    - The action acceptance id is informational and is neither persisted nor used
+      to create an owning resource, consistent with the pinned ai-api contract. The
+      separate real-key smoke point remains a delivery task and was not claimed by
+      the local MockTransport test.
+    conclusion: The tested implementation covers all three reviewed T03 phases and
+      their linked automated tests; no unresolved plan finding was identified in the
+      examined scope.
+    data_changes: []
+tested: 663d5e35ddd75a81aefeeb431e71fca9b43a1fc2
+configuration_specs_sha: 1952aadceec64b845561878ecd95d88e539d362b
+local_attempts:
+- attempt: 2fdf10c34c6b4bc7
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 663d5e35ddd75a81aefeeb431e71fca9b43a1fc2
+    contracts:
+      contracts:
+        ai-api:
+          path: ai-api.md
+          revision: 19c3d8847268b7c7b061ee58b07c51a39e4775cf
+          sha256: d0273d4ab3602987db491aceca6b7e28519115541504aa2e97dfc9ee5d69a8f5
+      points:
+        AIA-001/task-part: cf8e875b131df73ad99c95be8b6acfe81a606c1421791b897d8240ea5347784d
+        AIA-012/task-part: 0dc827b005abf17ffce938c6b8c5594dadc46d8a711a2c2febfe34e016057b85
+        AIA-035/task-part: 5b2b98c33e64c593d94b58115d4fcf5dc67dd958165f15d5b88b4601eaee15b2
+        AIA-027/task-part: c91dab7899880be1c47ab6aec508d1f9c1eafd391fb4789fe0ca926a9e3d99c7
+        AIA-028/task-part: 41d0dc12b9b8f01f124b5bd8ca981474e3d11709a0f066c56f77360ade1c7741
+        AIA-029/task-part: 85277165ba77136b1e70bfd229a596866bf2aefc72c0c93631121ffc4b0f68fc
+        AIA-030/task-part: 5700d9e41aff4df9b76afe5c099ffa20fa6dfe32e71f72431c6f45d5b3ce66ea
+        AIA-032/task-part: 2cbfd06af979728241f4faf92ffb7b39832346cadf2826638c07e8364e7e1007
+        AIA-033/task-part: 2f0a95b6dc91e720725d2bddccafa044e4aced36c79c76d9ab8b1dedb2758051
+        AIA-034/task-part: 51fbd61ce115c123f94aa02d4fabc9b7283d171d48360cabe1619a6b4e2b660f
+        AIA-042/task-part: 22b4e2f581eb0837b35f0c6ed08b285ed5768f125ab6f8aa3dac071065f8d69b
+        TASK/phase-proposals: c373a703710b0eab095b22e836c8e51643b78be60bc947f941f7d9fc8deacb9b
+        TASK/phase-resolution: 7b0297e4c3864300f4a063fa9b1bfa360b0602aed26796c0f142679c8fd08ea1
+        TASK/phase-contract: 5d8717d7625e114c3db69c6af99664a2068a1bddbdf9946320efc52d4366c8a9
+    environment: {}
+  reports:
+    junit-0.xml: 645eab6dea5bace9e190b2f3d7578b734e61935b5866de499d5bc431b227e004
+  log: dac4299fa33009508aee51c0240481a64817fceffd8b0951b04329955c363c8d
+  specs_sha: 1952aadceec64b845561878ecd95d88e539d362b
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-12bc-ai-assistant-minimum-T03-fitos-backend/2aeb82c481c8c0da015840c5aca0552f13051b3e22a807d6a1bcea10f05d07c4/2fdf10c34c6b4bc7
