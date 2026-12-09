@@ -194,7 +194,7 @@ review:
   decisions:
   - finding: fitos-backend-T01-F76946f04b5514a8d952673b384ddc092
     decision: resolved
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -233,4 +233,84 @@ phase_reviews:
     fingerprint: 4776eda1e2593658f714ca64c7c6b463b4aa3342f4552c77a6febfd6ae85fc35
     review: *id001
 markdown_sha256: 3606f357cd26e134f9e163851b6c56a70ae9071e8747bc019d3b784b2b312e6c
-completed_phases: []
+completed_phases:
+- schema
+- recipes
+- food_guard
+- contract
+plan_check:
+  tested: 3acea807e7849345f6bf5690b62e0340cb08a16f
+  markdown_sha256: 3606f357cd26e134f9e163851b6c56a70ae9071e8747bc019d3b784b2b312e6c
+  review:
+    examined:
+    - Commit backend 3acea807e7849345f6bf5690b62e0340cb08a16f y su diff desde la base
+      fijada
+    - 'plan.md inmutable: Phase schema, recipes, food_guard y contract'
+    - Intento local 49d61b8f866c47d1, JUnit y once enlaces de casos REC
+    evidence:
+    - 0008_recipes.py y app/models.py añaden las dos tablas, claves, posiciones y
+      unicidad de nombre por miembro; test_ai_migration_preserves_existing_member_data
+      comprueba filas preexistentes y esquema y pasa en JUnit.
+    - app/nutrition/recipes.py, schemas.py y calc.py implementan rutas de creación,
+      lista, detalle, edición, copia y borrado con validación y cálculo desde alimentos
+      actuales; los diez enlaces REC de recetas y valores pasan en JUnit.
+    - app/nutrition/foods.py impide borrar alimentos usados antes de desvincular entradas;
+      test_a_food_used_by_a_recipe_cannot_be_deleted pasa y la regresión previa de
+      snapshots de entradas también pasa.
+    - contracts/nutrition-api.md tiene el SHA-256 fijado c7374adbd2535a92c4f352697fe9d5ca531cf21388d3f9a3c72cf295b8ce6fa2;
+      contracts.lock y test_nut_openapi verifican pin y rutas. El intento oficial
+      está completo con exit_code 0, reporte JUnit persistido y 274 pruebas aprobadas;
+      el worktree está limpio.
+    conclusion: El commit probado cubre las cuatro fases del plan revisado y las once
+      partes de verificación de T01; no hay hallazgos pendientes.
+tested: 3acea807e7849345f6bf5690b62e0340cb08a16f
+configuration_specs_sha: f0783edb528e0bbbe6cda6800bbcccb25a9fb115
+local_attempts:
+- attempt: 49d61b8f866c47d1
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 3acea807e7849345f6bf5690b62e0340cb08a16f
+    contracts:
+      contracts:
+        nutrition-api:
+          path: nutrition-api.md
+          revision: 337f60cb16b590fdd7a644cfbc320054ed57c01e
+          sha256: c7374adbd2535a92c4f352697fe9d5ca531cf21388d3f9a3c72cf295b8ce6fa2
+      points:
+        REC-001/task-part: 3467df1ff783cb017ccf7f005166414aa14afaa74b785223821148ac6d1dcf11
+        REC-002/task-part: 586a7b94bc41d0c6a20c42d11a7054e577f57efa4a91acf5a37ae1490bdd4ed4
+        REC-003/task-part: 3df9ba077fca16ee1274dea432c4adf151c7f62490bd2ce38b3e83284c21fe83
+        REC-004/task-part: 7b73b028ba58432c34695fa3aae2d275c47c8bb0fe79490f5c748da27320ff1d
+        REC-005/task-part: 8650d7e2f6b682c2e47c602792e2197e20af570e6aa65727d33b885eda5db0b2
+        REC-006/task-part: 006327eeadbed9da3ced29ec19426fa750b1587d57b794f31da275586b7122ad
+        REC-008/task-part: d9adcefda1310b8ad2a877a2974846ca9d797b234f2805a400129c0dcc13b4bb
+        REC-009/task-part: 5af17d6dd5b12bf4421efd7deceec3a227bbedaa9b19eaa89445b780056f0110
+        REC-010/task-part: 510b9a755da7c0969b97ae1a144d522928ab924a55863aced7bf8c6feaa570ad
+        REC-011/task-part: d9bb6011006d31b1ebf2ed6e29eef3b4fadc46fe8b7b2fa8a546f1784b6a8caf
+        REC-012/task-part: c1dd3d79489932b71a8fd30f96479abdd1dfe8428650fe20002f306ae2e95056
+        TASK/phase-schema: 35ee668646564f89b369401b80f374e42d0ce5e0bb94e2353870c78b8ddb6845
+    environment: {}
+  reports:
+    junit-0.xml: b382514dc8fde390ea8dd012d7118de822a4070ca55a30d78b7c96f3dbb53e74
+  log: 0e34934da0aebd08177eaa3016bda221e7a64dc3ed0d4e3265ad6dcd5e8451c0
+  specs_sha: f0783edb528e0bbbe6cda6800bbcccb25a9fb115
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10bc-recipes-targets-T01-fitos-backend/5ca9757adb097d70ad455d4fbf8e51038ca3f92003ae0b87e1967a46850104b6/49d61b8f866c47d1
