@@ -214,7 +214,7 @@ review:
   decisions:
   - finding: fitos-backend-T01-F76946f04b5514a8d952673b384ddc092
     decision: resolved
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -281,4 +281,88 @@ phase_reviews:
     fingerprint: 75d9ba1c17e9c9389703e5b12b61f8e52a8857e5a5334b2447d70df724647eda
     review: *id001
 markdown_sha256: 404f0e7d584b312dd7808bb475594f1a0ac306836a8f811107340cc68a14a50a
-completed_phases: []
+completed_phases:
+- schema
+- api
+- contract
+plan_check:
+  tested: 4adada3fb65fd8d1b2f289733ebb86246efdd23c
+  markdown_sha256: 404f0e7d584b312dd7808bb475594f1a0ac306836a8f811107340cc68a14a50a
+  review:
+    examined:
+    - Reviewed plan.md and plan.yaml for schema, api, contract and the 14 TGT task
+      parts
+    - Tested backend commit 4adada3fb65fd8d1b2f289733ebb86246efdd23c and its migration,
+      model, route, day, schema and test changes
+    - Pinned nutrition-api contract and isolated default suite attempt 0246b7845bed4355
+    evidence:
+    - 'Schema: 0010_targets adds the planned member-scoped dated table and unique
+      index; test_target_migration_preserves_existing_data upgrades from 0009, checks
+      preexisting rows, downgrades and upgrades again.'
+    - 'API: target PUT validates five numeric fields, closes prior intervals or replaces
+      today''s row, retries an IntegrityError, and isolates reads by member. Day selects
+      the historical or current target and computes signed remaining values with the
+      specified fiber-null rule. The 14 named TGT tests cover these routes and states.'
+    - 'Contract: OpenAPI and access tests cover GET/PUT target, GET targets, day fields,
+      PUT session and CSRF; the frozen contract and lock were unchanged.'
+    - Isolated default suite attempt 0246b7845bed4355 is complete with a JUnit report.
+      The local full suite also passed 298 tests; all 14 linked TGT case tests and
+      the schema migration test passed.
+    conclusion: The tested changes implement all three reviewed phases and the linked
+      task points with no unresolved finding. The verification is local and automated;
+      it does not establish production database concurrency behavior beyond the simulated
+      uniqueness collision.
+tested: 4adada3fb65fd8d1b2f289733ebb86246efdd23c
+configuration_specs_sha: f0783edb528e0bbbe6cda6800bbcccb25a9fb115
+local_attempts:
+- attempt: 0246b7845bed4355
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 4adada3fb65fd8d1b2f289733ebb86246efdd23c
+    contracts:
+      contracts:
+        nutrition-api:
+          path: nutrition-api.md
+          revision: 337f60cb16b590fdd7a644cfbc320054ed57c01e
+          sha256: c7374adbd2535a92c4f352697fe9d5ca531cf21388d3f9a3c72cf295b8ce6fa2
+      points:
+        TGT-001/task-part: d1640ea1adc8e379d50c7a58df150fafa231e6202c10b32b16559c59ab5cce5e
+        TGT-002/task-part: 73ee9a03c0a0462607479a58f74ee97962d59f4afa3dd49318ba9f5110062733
+        TGT-003/task-part: 8fc8ca7a4c5cc912ab1a89d3791e2d10e9ae2853923b6393dae5137a61e64c99
+        TGT-004/task-part: ec0a5d78f05264f50c78974b747fcda2c5490cbb40a8e0aa20ea4b5925912949
+        TGT-005/task-part: ac0f82e57ab4dfe4545493074dadd690a5cdb5adfef7acce03cd2c96f8612fde
+        TGT-006/task-part: c866a1590a84831295fe23fc61b0d4656734fc5541e804a666d3b31ce75abfe0
+        TGT-007/task-part: f23b42a93c574a4d9068e18f8736a1c9c3c42a1e898858c56fef1039daf934c9
+        TGT-008/task-part: 3048549ee3c0ea453443ac7a24a45147899186554de1b4a2b218991fa146eef6
+        TGT-009/task-part: 99b6cb5a2ea16f7b81bfe04d79d39a37db978553b6c948d5f95308bfddc9be35
+        TGT-010/task-part: 56778b71a114c06ec4577d1b252ae7365da026501112019cddec261899e3b416
+        TGT-011/task-part: c259d6796b4393729ea7c3864d8af12770bfe7ebbaa868b76c9b23ecb392e666
+        TGT-012/task-part: 4bbe2863a2293f56578cbdb5b8fbcb11a4f8b3d673f24d09c20e211736d5b268
+        TGT-013/task-part: 0a569fe38e605179cb561116f16ebeb7bec72059d2af1f9ebd0e2ab1a6d61970
+        TGT-015/task-part: 090d358cd7edc5063037d3e5534e461d7a74c0fda9b50423ae913394fd219739
+        TASK/phase-schema: 924486271b83f9a7bf22a9c8872ed87a1bc6ab60af0e8aa682ff0e728f96305f
+    environment: {}
+  reports:
+    junit-0.xml: fa24ae8ba79b656d1fd725b5b55d66ac8f7c960e1111332aa8dcd6cde5992218
+  log: 6a15dc06ef626ec9afb68f58dff65c692dba24b066a6f6e15d5b9ab684bb4274
+  specs_sha: f0783edb528e0bbbe6cda6800bbcccb25a9fb115
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10bc-recipes-targets-T03-fitos-backend/f97cc5f45823f20700e3a0f20dcdfe8f09e07b8e5d2d977763139384be1aab33/0246b7845bed4355
