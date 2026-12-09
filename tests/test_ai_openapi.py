@@ -1,0 +1,19 @@
+import hashlib
+from pathlib import Path
+import yaml
+from app.main import app
+
+
+def test_the_lock_pins_the_ai_contract():
+    root = Path(__file__).resolve().parents[1]
+    entry = yaml.safe_load((root / 'contracts.lock').read_text())['entries']['ai-api.md']
+    assert entry == {'revision': '19c3d8847268b7c7b061ee58b07c51a39e4775cf', 'sha256': 'd0273d4ab3602987db491aceca6b7e28519115541504aa2e97dfc9ee5d69a8f5'}
+    assert hashlib.sha256((root / 'contracts/ai-api.md').read_bytes()).hexdigest() == entry['sha256']
+
+
+def test_openapi_describes_the_ai_status_route():
+    schema = app.openapi()
+    response = schema['paths']['/api/ai/status']['get']['responses']['200']
+    name = response['content']['application/json']['schema']['$ref'].split('/')[-1]
+    fields = schema['components']['schemas'][name]['properties']
+    assert set(fields) == {'enabled', 'provider', 'configured'}

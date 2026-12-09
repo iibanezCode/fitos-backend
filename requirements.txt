@@ -5,3 +5,4 @@ psycopg[binary]>=3,<4
 alembic>=1.13,<2
 argon2-cffi>=23,<26
 tzdata>=2025.1
+httpx>=0.28,<1
