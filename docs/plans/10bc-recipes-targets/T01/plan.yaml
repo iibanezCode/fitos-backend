@@ -1,0 +1,236 @@
+phases:
+- id: schema
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0007_ai_conversations; existing members, nutrition_foods, nutrition_meals
+    and nutrition_entries, including historical entry snapshots, may contain rows;
+    no recipe tables exist.
+  transformation: Upgrade to 0008_recipes creates member-owned nutrition_recipes and
+    nutrition_recipe_ingredients, foreign keys, positions and a per-member case-insensitive
+    name uniqueness guard; it does not rewrite existing rows. Downgrade drops only
+    these new tables and indexes after the recipe data is removed.
+  paths:
+  - alembic/versions/0008_recipes.py
+  - app/models.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_ai_migration_preserves_existing_member_data
+- id: recipes
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/nutrition/recipes.py
+  - app/nutrition/schemas.py
+  - app/nutrition/calc.py
+  - app/main.py
+  - tests/test_rec_recipes.py
+  - tests/test_rec_values.py
+  tests:
+  - tests/test_rec_recipes.py
+  - tests/test_rec_values.py
+- id: food_guard
+  review_depends_on:
+  - schema
+  - recipes
+  changes_data: false
+  paths:
+  - app/nutrition/foods.py
+  - tests/test_rec_values.py
+  tests:
+  - tests/test_rec_values.py
+- id: contract
+  review_depends_on:
+  - recipes
+  - food_guard
+  changes_data: false
+  paths:
+  - contracts/nutrition-api.md
+  - contracts.lock
+  - tests/test_nut_openapi.py
+  - tests/test_nut_access.py
+  artifacts:
+  - repo: fitos-docs
+    path: contracts/nutrition-api.md
+    commit: 337f60cb16b590fdd7a644cfbc320054ed57c01e
+  tests:
+  - tests/test_nut_openapi.py
+  - tests/test_nut_access.py
+verification_parts:
+- case: REC-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_recipes
+    name: test_a_recipe_is_created_from_the_member_s_foods
+- case: REC-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_recipes
+    name: test_an_invalid_recipe_is_rejected
+- case: REC-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_recipes
+    name: test_a_recipe_cannot_use_another_member_s_food
+- case: REC-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_recipes
+    name: test_recipes_are_listed_by_name_with_their_per_serving_values
+- case: REC-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_recipes
+    name: test_editing_a_recipe_recomputes_its_values
+- case: REC-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_recipes
+    name: test_a_recipe_is_duplicated_with_a_copy_name
+- case: REC-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_recipes
+    name: test_a_member_s_recipes_are_private
+- case: REC-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_values
+    name: test_per_serving_values_divide_the_batch_from_unrounded_values
+- case: REC-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_values
+    name: test_recipe_fiber_is_partial_when_an_ingredient_lacks_it
+- case: REC-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_values
+    name: test_editing_a_food_updates_the_recipes_that_use_it
+- case: REC-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rec_values
+    name: test_a_food_used_by_a_recipe_cannot_be_deleted
+regression:
+- REC-001
+- REC-002
+- REC-003
+- REC-004
+- REC-005
+- REC-006
+- REC-008
+- REC-009
+- REC-010
+- REC-011
+- REC-012
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: 10bc-recipes-targets
+revision: f0783edb528e0bbbe6cda6800bbcccb25a9fb115
+base: 66d19ed14335818b89e00d280496c16f68a99a49
+agreement: 526f8e8d59ee7139ea6039a872ca2731b447a3225fc5bbf2cc77301d56ad37ad
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: Recipes, ingredient rules and recipe values
+  cases:
+  - REC-001
+  - REC-002
+  - REC-003
+  - REC-004
+  - REC-005
+  - REC-006
+  - REC-008
+  - REC-009
+  - REC-010
+  - REC-011
+  - REC-012
+review:
+  reason: 'Resolver hallazgo REC-011: T01 verifica recálculo y T02 verifica snapshots
+    tras editar alimentos, recetas o borrarlas; decisión de Igor'
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T01
+    repo: fitos-backend
+    reason: REC-011 y su punto backend se limitan al recálculo; requiere rehacer el
+      plan borrador.
+    source: declared
+  - task: T02
+    repo: fitos-backend
+    reason: REC-014 incorpora la comprobación del snapshot tras editar un alimento
+      y depende de T01.
+    source: declared
+  decisions:
+  - finding: fitos-backend-T01-F76946f04b5514a8d952673b384ddc092
+    decision: resolved
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - 'plan.yaml y plan.md inmutables: schema, recipes, food_guard y contract'
+  - propuesta 10bc-recipes-targets f0783ed, casos REC de T01, puntos backend y revisión
+    que afecta T01 y T02
+  - decisions.md D01-D15 y contrato nutrition-api 337f60c
+  - 'código backend 66d19ed: modelos, migraciones, nutrición y pruebas existentes'
+  evidence:
+  - Los SHA-256 de plan.yaml, plan.md y nutrition-api coinciden con la solicitud.
+  - REC-011 y su punto backend exigen únicamente recalcular la receta tras editar
+    un alimento; REC-014, asignado a T02, exige conservar el snapshot después de editar
+    un alimento ingrediente, editar la receta y borrarla. El plan respeta esa división
+    y registra la decisión que resolvió el hallazgo.
+  - Los once enlaces de verification_parts coinciden exactamente con los classname
+    y name fijados en los puntos backend, conforme a D15.
+  - La fase schema declara changes_data, previous_states y transformation; enlaza
+    tests.test_migrations::test_ai_migration_preserves_existing_member_data y describe
+    la comparación de filas preexistentes de miembros, alimentos, comidas y entradas
+    después de migrar.
+  - Las rutas, respuestas, validaciones y guarda food_in_recipe previstas en recipes,
+    food_guard y contract concuerdan con el contrato fijado y con los puntos REC asignados.
+  conclusion: El plan cubre el alcance revisado de T01 y sus dependencias de revisión;
+    no encontré omisiones que bloqueen su cierre.
+phase_reviews:
+  schema:
+    fingerprint: b52e15fcba9fc46e5af8c7fc037d00b0ee9747c405b6c845a3a72335165c4bbd
+    review: *id001
+  recipes:
+    fingerprint: 7b33e1464ee703a469a5ac2a39cb2f2fb0ed33749d04e7b4c54af937407a612c
+    review: *id001
+  food_guard:
+    fingerprint: 8ef3d28afadda600300b09b2eba6c3130fd88167051c41e680a10012d8bd5129
+    review: *id001
+  contract:
+    fingerprint: 4776eda1e2593658f714ca64c7c6b463b4aa3342f4552c77a6febfd6ae85fc35
+    review: *id001
+markdown_sha256: 3606f357cd26e134f9e163851b6c56a70ae9071e8747bc019d3b784b2b312e6c
+completed_phases: []
