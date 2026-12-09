@@ -1,0 +1,282 @@
+phases:
+- id: config
+  goal: Parse the AI environment into one validated config object with defaults and
+    a status, touching no existing setting
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/ai/__init__.py
+  - app/ai/config.py
+  - tests/test_ai_config.py
+  tests:
+  - tests/test_ai_config.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_config
+    name: test_the_ai_config_has_safe_defaults_and_reads_overrides
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_config
+    name: test_a_malformed_configuration_is_reported_without_echoing_values
+- id: provider
+  goal: Add the degradation codes and the provider boundary with the real httpx adapter,
+    the fake provider, one explicit timeout per operation, no retries, error classification
+    and a content-free usage log
+  review_depends_on:
+  - config
+  changes_data: false
+  paths:
+  - app/ai/degradation.py
+  - app/ai/provider.py
+  - requirements.txt
+  - requirements-dev.txt
+  - tests/test_ai_provider.py
+  tests:
+  - tests/test_ai_provider.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_provider
+    name: test_each_provider_failure_maps_to_its_code
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_provider
+    name: test_the_provider_makes_no_call_without_a_usable_configuration
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_provider
+    name: test_the_usage_logger_has_a_handler_only_when_nothing_else_does
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_provider
+    name: test_a_call_is_made_once_with_its_timeout_and_logs_usage_without_content
+- id: status
+  goal: Serve GET /api/ai/status and the reusable flag dependency, register the AI
+    router and prove the flag refuses every other assistant route
+  review_depends_on:
+  - config
+  - provider
+  changes_data: false
+  paths:
+  - app/ai/deps.py
+  - app/ai/router.py
+  - app/main.py
+  - tests/test_ai_status.py
+  tests:
+  - tests/test_ai_status.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_with_the_flag_off_every_assistant_route_is_refused
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_status_reports_the_state_without_the_key
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_the_fake_provider_needs_no_key
+- id: contract
+  goal: Vendor the frozen ai-api contract at its pinned revision and prove OpenAPI
+    describes the status route
+  review_depends_on:
+  - status
+  changes_data: false
+  paths:
+  - contracts/ai-api.md
+  - contracts.lock
+  - tests/test_ai_openapi.py
+  tests:
+  - tests/test_ai_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_openapi
+    name: test_the_lock_pins_the_ai_contract
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_openapi
+    name: test_openapi_describes_the_ai_status_route
+verification_parts:
+- case: AIA-001
+  mode: automated
+  description: The flag dependency refuses with 403 assistant_disabled before any
+    provider call, and every AI route except status carries it (the set is empty until
+    T02 and T03 add routes)
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_with_the_flag_off_every_assistant_route_is_refused
+- case: AIA-002
+  mode: automated
+  description: GET /api/ai/status answers 200 with enabled, provider and configured
+    with the flag on and off, never the key, and 401 without a session
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_status_reports_the_state_without_the_key
+- case: AIA-004
+  mode: automated
+  description: With FITOS_AI_PROVIDER=fake and no key the status is configured and
+    the fake provider answers without any network call
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_status
+    name: test_the_fake_provider_needs_no_key
+- case: AIA-005
+  mode: automated
+  description: Each provider failure maps to its code and constant message, with one
+    call and no retry
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_provider
+    name: test_each_provider_failure_maps_to_its_code
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: 12bc-ai-assistant-minimum
+revision: b21f8547ddda1a79eed57ae6d39a950b765c1761
+base: 360fc7c3f55cb876c4007138ce6de1350005ecff
+agreement: 60f711079252feb2abd0c57a48c9238a710aadb9d4030555f5254303e28ac43d
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: AI core with provider boundary, fake provider, degradation and flag
+  cases:
+  - AIA-002
+  - AIA-005
+  - AIA-004
+  - AIA-001
+review: {}
+state: implemented
+dependencies: {}
+independent_review: &id001
+  examined:
+  - T01 config, provider, status and contract phases in the immutable plan.yaml and
+    plan.md artifacts
+  - AIA-001, AIA-002, AIA-004 and AIA-005 points and task assignments in the pinned
+    proposal
+  - Pinned ai-api contract and backend base routes, authentication, CSRF, errors,
+    dependencies and contract lock
+  evidence:
+  - Both plan artifact SHA-256 values match request.json; the pinned contracts/ai-api.md
+    SHA-256 matches d0273d4ab3602987db491aceca6b7e28519115541504aa2e97dfc9ee5d69a8f5.
+  - fitos-docs b21f8547:propose/12bc-ai-assistant-minimum/propose.yaml assigns AIA-004
+    and AIA-005 to backend T01, with tests test_the_fake_provider_needs_no_key and
+    test_each_provider_failure_maps_to_its_code; backend T02 lists neither case.
+  - fitos-docs b21f8547:propose/12bc-ai-assistant-minimum/spec-deltas/delta_AIA.md
+    requires a sent message and answered turn for AIA-004, and a degraded answer for
+    AIA-005; fitos-docs 19c3d884:contracts/ai-api.md defines the message route's 200
+    degraded response.
+  - The immutable plan.md Phase status invokes build_provider(config) directly for
+    AIA-004; Phase provider invokes RealProvider via MockTransport for AIA-005. Its
+    Deferred clauses explicitly state the message route does not exist until T02 and
+    that these assertions are provider-layer only.
+  - Backend base 360fc7c3 contains no AI routes; its app/main.py, app/auth/deps.py,
+    app/security/csrf.py, app/errors.py, requirements-dev.txt, contracts.lock and
+    tests/test_auth_contract.py were inspected. No persisted-data change is declared
+    or indicated by the reviewed T01 paths.
+  conclusion: The four phases cover the reviewed T01 scope. AIA-004 and AIA-005 use
+    the explicitly accepted provider-layer coverage; no other verified finding or
+    undeclared persisted-data change was found.
+  data_changes: []
+phase_reviews:
+  config:
+    fingerprint: 57c63fbc0b0256c842c0153dc1ab43d343222fa9ad7fcd7f03c5e68dbbe7fbe4
+    review: *id001
+  provider:
+    fingerprint: 4d8e579825ebc793da7f4a2aa486de5d9b104dbd9a811237e01b9420b919e94d
+    review: *id001
+  status:
+    fingerprint: 3fc4333941a72826c26cb092b2f3e08371608fa10164a6f64da2554fd10b2265
+    review: *id001
+  contract:
+    fingerprint: 8de03b4b32bf25550c2088db24eb1dd95eed6251aa981c01d2e0af611bf27a82
+    review: *id001
+markdown_sha256: cbc13dd537462e69eabb51e60486a45b8524eedc502408c9cba5b76969906aa8
+completed_phases:
+- config
+- provider
+- status
+- contract
+plan_check:
+  tested: 4670e2f77510be691cd8b4728c0705c9bca3f7e3
+  markdown_sha256: cbc13dd537462e69eabb51e60486a45b8524eedc502408c9cba5b76969906aa8
+  review:
+    examined:
+    - Tested backend commit 4670e2f77510be691cd8b4728c0705c9bca3f7e3 and its prior
+      T01 code commit 308ddfbb4c0435802fc035018a5ac030542865f4
+    - Immutable reviewed plan.md sections Phase config, provider, status and contract
+    - Local default suite attempt e3cb3aa0c4654ff3 and linked test names in its JUnit
+      report
+    evidence:
+    - Config phase paths and linked tests cover defaults, environment overrides, invalid
+      inputs, fake mode, and secret-free config representations.
+    - Provider phase has one-call httpx boundary, operation timeouts, degradation
+      mapping, fake provider and content-free logging. The later tested commit adds
+      answering and overridden timeout assertions, malformed usage token assertions,
+      and proof the usage handler writes to its stream.
+    - Status phase includes the registered /api/ai/status route and reusable assistant_router
+      guard; linked tests cover session requirement, flag refusal on mounted probe
+      GET and POST routes, route guard traversal and fake provider with network methods
+      disabled.
+    - Contract phase includes the pinned ai-api.md and lock hash, with linked tests
+      for the lock and status OpenAPI response. Suite attempt e3cb3aa0c4654ff3 is
+      complete and its JUnit report has 214 tests, zero failures and zero errors.
+      The worktree is clean.
+    conclusion: The tested changes and linked tests now cover the reviewed T01 plan
+      phases and task verification parts; no unresolved finding remains from this
+      assessment.
+tested: 4670e2f77510be691cd8b4728c0705c9bca3f7e3
+configuration_specs_sha: 1952aadceec64b845561878ecd95d88e539d362b
+local_attempts:
+- attempt: e3cb3aa0c4654ff3
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 4670e2f77510be691cd8b4728c0705c9bca3f7e3
+    contracts:
+      contracts:
+        ai-api:
+          path: ai-api.md
+          revision: 19c3d8847268b7c7b061ee58b07c51a39e4775cf
+          sha256: d0273d4ab3602987db491aceca6b7e28519115541504aa2e97dfc9ee5d69a8f5
+      points:
+        AIA-001/task-part: e75062f12fea59354c8ac1475b1910919f361bb8b0bd1c9b206b424c531934f4
+        AIA-002/task-part: 2f533ca5306700f3543e87220bbdd779a6ab36db60ee01b047814d29d59aa7f1
+        AIA-004/task-part: 039561a56f5645a7cb6d82dc236c1ab01526ab4491433c39aa4e84895119caae
+        AIA-005/task-part: 93c12b090f34a0908c96845f19a31b1f29b82b218d9d702696d5d995d095d3ff
+        TASK/phase-config: 5ccf9316c18437ab8126e99234df1a680649249417c455b757ba883f6056cb4e
+        TASK/phase-provider: 07c2c1c61cbd307fcef760f611bdf93422515341498923f06cfb294075496386
+        TASK/phase-status: b2b0237ebcbed324a7b4b400a7bed26cf12253d7a4d5b82d4eeab7e800b63d66
+        TASK/phase-contract: e3cba55770e0ce212bf06a82b6819377fdcbfd7471f10c529e40183c02c83806
+    environment: {}
+  reports:
+    junit-0.xml: 477733e6a26f82652868df273db1e2bd11adcc03a09ad47ac99c364ed0420051
+  log: 5ecffee96479565b5f2eb5b90965bff01b2d87c2dc13dc0b23e2e6442f0c5713
+  specs_sha: 1952aadceec64b845561878ecd95d88e539d362b
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-12bc-ai-assistant-minimum-T01-fitos-backend/04daec57af8884bb3343ec8160511eaa81bb3d02b27ac894645d53fc9644c930/e3cb3aa0c4654ff3

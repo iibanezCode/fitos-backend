@@ -21,3 +21,6 @@ entries:
   nutrition-api.md:
     revision: 414cfa5284dec565efcf33403298ac0bc919357d
     sha256: 97abdc11379d3ecd16dd59efbecca709cd72bcf17e34b76bd440666737be11ff
+  ai-api.md:
+    revision: 19c3d8847268b7c7b061ee58b07c51a39e4775cf
+    sha256: d0273d4ab3602987db491aceca6b7e28519115541504aa2e97dfc9ee5d69a8f5
