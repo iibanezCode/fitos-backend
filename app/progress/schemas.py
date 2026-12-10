@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from uuid import UUID
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class WeekProgress(BaseModel):
@@ -15,3 +15,39 @@ class TodaySession(BaseModel):
     started_at: datetime
     routine_name: str
     duration_s: int
+
+
+class Measurement(BaseModel):
+    id: UUID
+    date: date
+    weight_kg: float
+    waist_cm: float | None
+    note: str | None
+
+
+class MeasurementList(BaseModel):
+    items: list[Measurement]
+
+
+class LatestMeasurement(BaseModel):
+    date: date
+    weight_kg: float
+    waist_cm: float | None
+
+
+class TrendPoint(BaseModel):
+    date: date
+    weight_kg: float
+
+
+class BodyProgress(BaseModel):
+    from_: date = Field(alias='from')
+    to: date
+    count: int
+    latest: LatestMeasurement | None
+    change_kg: float | None
+    trend: list[TrendPoint] | None
+    trend_window_days: int | None
+    waist_chart: bool
+    delta_14d_kg: float | None
+    model_config = ConfigDict(populate_by_name=True)

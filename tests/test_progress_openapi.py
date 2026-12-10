@@ -5,3 +5,18 @@ def test_openapi_describes_the_progress_routes():
     paths = app.openapi()['paths']
     assert '200' in paths['/api/progress/week']['get']['responses']
     assert '200' in paths['/api/sessions/today']['get']['responses']
+
+
+def test_openapi_describes_the_measurement_routes():
+    paths = app.openapi()['paths']
+    assert set(paths['/api/measurements']) == {'get', 'post'}
+    assert set(paths['/api/measurements/{measurement_id}']) == {'put', 'delete'}
+    assert '200' in paths['/api/measurements']['get']['responses']
+    assert '200' in paths['/api/progress/body']['get']['responses']
+    for verb, route, codes in (('post', '/api/measurements', {'201', '409', '422'}),
+                               ('put', '/api/measurements/{measurement_id}', {'200', '404', '409', '422'}),
+                               ('delete', '/api/measurements/{measurement_id}', {'204', '404'})):
+        assert codes <= set(paths[route][verb]['responses']), (verb, route)
+    for verb, route in (('post', '/api/measurements'), ('put', '/api/measurements/{measurement_id}')):
+        assert paths[route][verb]['requestBody']['required'] is True
+    assert 'from' in app.openapi()['components']['schemas']['BodyProgress']['properties']
