@@ -117,7 +117,7 @@ task_definition:
   - DEM-007
   - DEM-008
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -169,4 +169,79 @@ phase_reviews:
     fingerprint: d1178970aa9da89ddf3f3097cae00423d09b09ac024d5066a085e56a94df82bd
     review: *id001
 markdown_sha256: fa59fd3734e260c18efe59f98fdcc51fb9b4f37c3c1c6e3027ccda203d4e4b1c
-completed_phases: []
+completed_phases:
+- seed_routines
+- seed_history
+- seed_nutrition
+plan_check:
+  tested: d60b16f01eb0f17031412053c37fd35fc51e4d44
+  markdown_sha256: fa59fd3734e260c18efe59f98fdcc51fb9b4f37c3c1c6e3027ccda203d4e4b1c
+  review:
+    examined:
+    - reviewed plan.md and plan.yaml
+    - git diff 20b3d66..d60b16f (app/seed_demo.py, tests/test_dem.py)
+    - 'local suite attempt 282c483aa78247a9 junit: 314 tests, 0 failures, 0 errors,
+      0 skipped'
+    evidence:
+    - 'seed_routines: seed() computes today with clock.now() converted via local_zone(member)
+      after seed_member; 3 active + 1 archived routine, 5 exercises each by uuid5
+      slug (no catalog write, RuntimeError if missing), Spanish notes; test_the_demo_member_has_routines_in_every_state
+      (late clock, created_at read from DB) and test_the_demo_member_can_sign_in now
+      with seeded fixture'
+    - 'seed_history: 36 sessions via start_from_routine, 3 per 7-day block, last at
+      today-2, weights base+step*week, finished_at/version=2; test checks counts per
+      block, no future, main lift week 11 > week 0, progress/week vs expected, determinism
+      after --reset'
+    - 'seed_nutrition: 15 own foods, 2 recipes from them, target effective_from today-27,
+      meals from DEFAULTS, 28 days x 4 meals computed by calc.compute/recipe_values;
+      test checks entries, kcal 75-115%, recipe days, recomputation; DEM-007 and DEM-008
+      (extended, fixed clock) linked here and pass'
+    - no schema change, no migration, no AI conversations; reset list unchanged and
+      test_reset_covers_every_table_with_a_member_id passes
+    conclusion: 'All three phases and their linked tests are implemented as planned;
+      limits: PostgreSQL not exercised by the suite (SQLite only), Spanish check is
+      heuristic.'
+    data_changes: []
+tested: d60b16f01eb0f17031412053c37fd35fc51e4d44
+configuration_specs_sha: a6deab18749cb14656469c855bc543bfcd086965
+local_attempts:
+- attempt: 282c483aa78247a9
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: d60b16f01eb0f17031412053c37fd35fc51e4d44
+    contracts:
+      contracts: {}
+      points:
+        DEM-004/task-part: 27b236443a055d533d3c6c0f222b438b87744418ec7fdb12ffa003a6e3eec509
+        DEM-005/task-part: aab4701079b03823df4b9cb3ebdd4ee692fee82ce264324f1c5a334a39073cd5
+        DEM-006/task-part: 706d730251bd4de8faf55ee05ada7415efcf66f7e4ab1b44d837b4342bcc848e
+        DEM-007/task-part: d2317e0ce70ff5d1e5ad15719f4bfb5bc87b65fd13b6417c99c7b62d5ef9d2ef
+        DEM-008/task-part: ee0ad5f5abf9708fd8d4ff00b32271430866d8b273386f6c146f8a689142c48f
+        TASK/phase-seed_routines: 0d760c779229ffa75e7e7c999394f32ef6408dcb96d3acbb5e4173cb070738e9
+        TASK/phase-seed_history: 04ced6b879a8cae577ecdf2b2f3befd0b4d8b2ae4eff35815c86495cc1d7baed
+        TASK/phase-seed_nutrition: 11e3e5837ab638e7b0753b69fbfb86db9de5dc92573d9b505c8c9d6778fad77f
+    environment: {}
+  reports:
+    junit-0.xml: b0a049eb288fd57661b86e353051b36c03943feff078cc1d8e826a77275a860e
+  log: c95ae61aa4a7f7655550d5703bb5a1fca828d8d629bf223eba23cc033b971261
+  specs_sha: a6deab18749cb14656469c855bc543bfcd086965
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-demo-seed-T02-fitos-backend/f9c6f957f5fd6b4e0fd45c548a6320734e5683684484cc492daccaf793428f98/282c483aa78247a9
