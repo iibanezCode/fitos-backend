@@ -162,5 +162,43 @@ task_definition:
   - RTN-015
   - RTN-016
 review: {}
-state: draft
+state: planned
 dependencies: {}
+independent_review: &id001
+  examined:
+  - request.json, plan.yaml y plan.md (5 fases, 7 verification_parts, regression)
+  - propose.yaml (puntos RTN-008 y RTN-011..RTN-016 de fitos-backend) y spec-deltas
+  - contracts routines-api y session-api en 9835081
+  - 'Código en 42ccc7c: models, routines, workouts, history, progress, ai, alembic,
+    contracts.lock y tests existentes'
+  evidence:
+  - Los 7 pares classname/name de verification_parts coinciden literalmente con los
+    puntos de la propose y los nombres existentes existen en la base.
+  - owned solo lo llaman el router de rutinas y workouts.service.start; history, progress
+    y ai usan solo routine_name sin join con Routine.
+  - El único test existente que el cambio rompe es la aserción de test_rtn_openapi.py,
+    sustituida en la fase contract.
+  - La fase schema declara estado previo, transformación y un test con datos existentes
+    ejecutable; review_depends_on es acíclico y coherente.
+  - Las decisiones acordadas se respetan; las suposiciones 1 a 6 del plan están declaradas
+    y no las contradicen.
+  conclusion: El plan cubre el alcance revisado de T01 y es aprobable tal cual.
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: f1cd16d2cbffc311f532296b50243113578e92dfbd298caf448f61e8f0dd07b8
+    review: *id001
+  routines_api:
+    fingerprint: d23d3561e3f2b272f15fb8f337fab7d80a7ef4c3b9e40bff5860844b99503a88
+    review: *id001
+  session_guard:
+    fingerprint: 2296fb38e758f8c3a5a80fa77aae9c6b0a2641fc295a9a1833c94b59566e6ff9
+    review: *id001
+  contract:
+    fingerprint: 343c30f464b6ba505a83a8c84bef31f415d27a59bf6bab73e876594f5fcc42e8
+    review: *id001
+  lifecycle_tests:
+    fingerprint: daff467ae6340828fa1220dd3b90f5db2f7759935b3eac5cd1b337036aae4b00
+    review: *id001
+markdown_sha256: 62bb04e00ba544e855937876b4c119754857b9aec7f7a1fc3e751246c1f7a3e6
+completed_phases: []
