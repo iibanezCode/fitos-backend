@@ -177,7 +177,7 @@ def test_reset_removes_only_the_demo_data(engine, seeded, fake_clock, allow):
         assert len(routines) == 4 and sum(r.archived_at is not None for r in routines) == 1
         assert all(db.scalar(select(func.count()).select_from(RoutineExercise).where(RoutineExercise.routine_id == r.id)) >= 4 for r in routines)
         assert db.scalar(select(func.count()).select_from(WorkoutSession).where(
-            WorkoutSession.member_id == mine, WorkoutSession.finished_at.is_not(None))) == 36
+            WorkoutSession.member_id == mine, WorkoutSession.finished_at.is_not(None))) == 38
         assert db.scalar(select(func.count()).select_from(BodyMeasurement).where(BodyMeasurement.member_id == mine)) == 42
         assert db.scalar(select(func.count()).select_from(WeeklySessionTarget).where(WeeklySessionTarget.member_id == mine)) == 1
         assert db.scalar(select(func.count()).select_from(NutritionFood).where(NutritionFood.member_id == mine)) >= 10
@@ -239,7 +239,7 @@ def test_the_demo_member_has_twelve_weeks_of_finished_sessions(engine, seeded, f
         return [client.get(f"/api/sessions/{item['id']}").json()['session'] for item in items]
 
     sessions = read()
-    assert len(sessions) == 36
+    assert len(sessions) == 38  # 36 in the 12 complete weeks + Mon and Wed of the current week (Thursday)
     monday = today - timedelta(days=today.weekday())
     first_monday = monday - timedelta(days=84)
     weeks, main = {}, {}
@@ -248,22 +248,26 @@ def test_the_demo_member_has_twelve_weeks_of_finished_sessions(engine, seeded, f
         started = datetime.fromisoformat(session['started_at'].replace('Z', '+00:00'))
         finished = datetime.fromisoformat(session['finished_at'].replace('Z', '+00:00'))
         local = started.astimezone(MADRID).date()
-        # none in the future and none in the current week (every session is before today)
-        assert first_monday <= local < monday and local < today and finished <= fake_clock.value and started < finished
+        # Monday, Wednesday or Friday; none dated today or later
+        assert first_monday <= local < today and local.weekday() in (0, 2, 4) and finished <= fake_clock.value and started < finished
         week = (local - first_monday).days // 7
         weeks[week] = weeks.get(week, 0) + 1
         spec = names[session['routine_name']]
         assert [e['slug'] for e in session['exercises']] == [row[0] for row in spec[3]]
         assert all(e['sets'] and all(s['reps'] >= 1 and s['weight_kg'] > 0 for s in e['sets']) for e in session['exercises'])
         main.setdefault(session['routine_name'], {})[week] = session['exercises'][0]['sets'][0]['weight_kg']
-    assert weeks == {week: 3 for week in range(12)}
+    assert weeks == {**{week: 3 for week in range(12)}, 12: 2}
+    # the current week holds exactly the Monday and Wednesday before the fixed Thursday
+    assert sorted(datetime.fromisoformat(s['started_at'].replace('Z', '+00:00')).astimezone(MADRID).date()
+                  for s in sessions if s['started_at'] >= monday.isoformat())[-2:] == [monday, monday + timedelta(days=2)]
     for name, weights in main.items():
         assert weights[11] > weights[0], name
     # progress/week matches the sessions that fall in the local Monday-Sunday week of the fixed day
     inside = [s for s in sessions if monday <= datetime.fromisoformat(s['started_at'].replace('Z', '+00:00')).astimezone(MADRID).date() < monday + timedelta(days=7)]
     week = client.get('/api/progress/week').json()
-    assert week['sessions'] == len(inside) == 0
-    assert week['volume_kg'] == pytest.approx(0, abs=0.01)
+    assert week['sessions'] == len(inside) == 2
+    volume = sum(st['weight_kg'] * st['reps'] for s in inside for e in s['exercises'] for st in e['sets'] if st.get('completed', True))
+    assert week['volume_kg'] == pytest.approx(volume, abs=0.01)
     # the same seed on the same day produces the same sessions
     def shape(rows):
         return sorted((r['started_at'], r['finished_at'], r['routine_name'],
@@ -299,7 +303,7 @@ def test_the_demo_member_has_measurements_and_a_streak(engine, seeded, fake_cloc
         monday = today - timedelta(days=today.weekday())
         assert [(r.effective_from, r.sessions_per_week) for r in rows] == [(monday - timedelta(days=84), 3)]
     training = client.get('/api/progress/training').json()
-    assert training['streak']['current_weeks'] >= 4 and training['target']['sessions_per_week'] == 3
+    assert training['streak']['current_weeks'] == 12 and training['target']['sessions_per_week'] == 3
     # the same seed on the same day produces the same measurements
     assert run_seed(engine, '--reset') == 0
     login(client)
