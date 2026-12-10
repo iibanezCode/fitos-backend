@@ -2,17 +2,20 @@ import os
 import subprocess
 import sys
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, select, text
+from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.orm import Session as DBSession, sessionmaker
 
 from app import seed_demo
+from app.nutrition.calc import MACROS, compute, recipe_values
+from app.nutrition.recipes import recipe_items
 from app.config import settings
 from app.models import (
     AiAction, AiConversation, AiMessage, Base, EmailToken, Exercise, Member, NutritionEntry,
@@ -72,6 +75,25 @@ def snapshot(db, refs):
     return {(m.__tablename__, i): repr([getattr(db.get(m, i), c.key) for c in m.__table__.columns]) for m, i in refs}
 
 
+MADRID = ZoneInfo('Europe/Madrid')
+ENGLISH = {'the', 'and', 'day', 'with', 'workout', 'legs', 'push', 'pull', 'chest', 'back', 'routine'}
+
+
+def late(fake_clock):
+    """23:30 UTC on 31 Dec 2025 is already 1 Jan 2026 in Madrid, so UTC and local dates differ."""
+    fake_clock.value = datetime(2025, 12, 31, 23, 30, tzinfo=timezone.utc)
+    return date(2026, 1, 1)
+
+
+def login(client):
+    r = client.post('/api/auth/login', json={'email': seed_demo.DEMO_EMAIL, 'password': seed_demo.DEMO_PASSWORD})
+    assert r.status_code == 200
+
+
+def spanish(text_):
+    assert text_ and not ENGLISH & set(text_.lower().replace(':', ' ').replace('.', ' ').split()), text_
+
+
 @pytest.fixture
 def allow(monkeypatch):
     monkeypatch.setenv(seed_demo.ALLOW_ENV_VAR, 'true')
@@ -105,7 +127,7 @@ def test_the_seed_runs_when_explicitly_allowed(tmp_path, monkeypatch, allow):
     engine.dispose()
 
 
-def test_the_demo_member_can_sign_in(engine, client, allow):
+def test_the_demo_member_can_sign_in(engine, seeded, client, allow):
     assert run_seed(engine) == 0
     r = client.post('/api/auth/login', json={'email': seed_demo.DEMO_EMAIL, 'password': seed_demo.DEMO_PASSWORD})
     assert r.status_code == 200
@@ -129,7 +151,8 @@ def test_running_the_seed_twice_changes_nothing(engine, seeded, fake_clock, allo
         assert db.scalar(select(Member.id).where(Member.email == seed_demo.DEMO_EMAIL)) == first_id
 
 
-def test_reset_removes_only_the_demo_data(engine, seeded, allow):
+def test_reset_removes_only_the_demo_data(engine, seeded, fake_clock, allow):
+    late(fake_clock)
     with DBSession(engine) as db:
         _, ordinary = populate(db, 'ordinary@example.com')
         demo, demo_refs = populate(db, seed_demo.DEMO_EMAIL)
@@ -146,6 +169,17 @@ def test_reset_removes_only_the_demo_data(engine, seeded, allow):
         assert new and new.id != old_id and new.email_verified_at and new.display_name
         assert db.scalar(select(Member).where(Member.email == 'otro@demo.fitos.local')) is None
         assert snapshot(db, ordinary) == ordinary_before
+        mine = new.id
+        routines = list(db.scalars(select(Routine).where(Routine.member_id == mine)))
+        assert len(routines) == 4 and sum(r.archived_at is not None for r in routines) == 1
+        assert all(db.scalar(select(func.count()).select_from(RoutineExercise).where(RoutineExercise.routine_id == r.id)) >= 4 for r in routines)
+        assert db.scalar(select(func.count()).select_from(WorkoutSession).where(
+            WorkoutSession.member_id == mine, WorkoutSession.finished_at.is_not(None))) == 36
+        assert db.scalar(select(func.count()).select_from(NutritionFood).where(NutritionFood.member_id == mine)) >= 10
+        assert db.scalar(select(func.count()).select_from(NutritionRecipe).where(NutritionRecipe.member_id == mine)) == 2
+        assert db.scalar(select(func.count()).select_from(NutritionTarget).where(NutritionTarget.member_id == mine)) == 1
+        assert db.scalar(select(func.count(func.distinct(NutritionEntry.date))).where(NutritionEntry.member_id == mine)) == 28
+        assert db.scalar(select(func.count()).select_from(AiConversation).where(AiConversation.member_id == mine)) == 0
     with engine.connect() as conn:
         assert conn.execute(text('select * from exercises order by id')).fetchall() == catalog_before
 
@@ -156,3 +190,124 @@ def test_reset_covers_every_table_with_a_member_id():
     for name in owned:
         model = next(m for m in Base.registry.mappers if m.local_table.name == name).class_.__name__
         assert f'delete({model})' in source, name
+
+
+def test_the_demo_member_has_routines_in_every_state(engine, seeded, fake_clock, client, allow):
+    today = late(fake_clock)
+    assert run_seed(engine) == 0
+    login(client)
+    active = client.get('/api/routines').json()
+    archived = client.get('/api/routines', params={'archived': 'true'}).json()
+    assert len(active) == 3 and len(archived) == 1
+    for item in active + archived:
+        detail = client.get(f"/api/routines/{item['id']}").json()
+        spanish(detail['name']); spanish(detail['notes'])
+        assert len(detail['exercises']) >= 4
+        for position, exercise in enumerate(detail['exercises']):
+            assert exercise['slug'] and exercise['target_sets'] >= 1 and exercise['target_reps'] >= 1
+            spanish(exercise['notes'])
+        assert detail['archived'] is (item in archived)
+    with DBSession(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == seed_demo.DEMO_EMAIL))
+        for routine in db.scalars(select(Routine).where(Routine.member_id == member.id)):
+            ordered = list(db.scalars(select(RoutineExercise).where(RoutineExercise.routine_id == routine.id)
+                                      .order_by(RoutineExercise.position)))
+            assert [row.position for row in ordered] == list(range(len(ordered)))
+            assert all(db.get(Exercise, row.exercise_id) for row in ordered)
+            # The local date (Madrid) is used: created 90 local days before today, not before the UTC date.
+            assert routine.created_at.replace(tzinfo=timezone.utc).astimezone(MADRID).date() == today - timedelta(days=90)
+
+
+def test_the_demo_member_has_twelve_weeks_of_finished_sessions(engine, seeded, fake_clock, client, allow):
+    today = late(fake_clock)
+    assert run_seed(engine) == 0
+    login(client)
+
+    def read():
+        items, cursor = [], None
+        while True:
+            page = client.get('/api/sessions', params={'cursor': cursor} if cursor else {}).json()
+            items += page['items']
+            cursor = page['next_cursor']
+            if cursor is None:
+                break
+        return [client.get(f"/api/sessions/{item['id']}").json()['session'] for item in items]
+
+    sessions = read()
+    assert len(sessions) == 36
+    start = today - timedelta(days=84)
+    blocks, main = {}, {}
+    names = {spec[0]: spec for spec in seed_demo.ROUTINES if not spec[2]}
+    for session in sessions:
+        started = datetime.fromisoformat(session['started_at'].replace('Z', '+00:00'))
+        finished = datetime.fromisoformat(session['finished_at'].replace('Z', '+00:00'))
+        local = started.astimezone(MADRID).date()
+        assert start <= local < today and finished <= fake_clock.value and started < finished
+        block = (local - start).days // 7
+        blocks[block] = blocks.get(block, 0) + 1
+        spec = names[session['routine_name']]
+        assert [e['slug'] for e in session['exercises']] == [row[0] for row in spec[3]]
+        assert all(e['sets'] and all(s['reps'] >= 1 and s['weight_kg'] > 0 for s in e['sets']) for e in session['exercises'])
+        main.setdefault(session['routine_name'], {})[block] = session['exercises'][0]['sets'][0]['weight_kg']
+    assert blocks == {block: 3 for block in range(12)}
+    for name, weights in main.items():
+        assert weights[11] > weights[0], name
+    # progress/week matches the sessions that fall in the local Monday-Sunday week of the fixed day
+    monday = today - timedelta(days=today.weekday())
+    inside = [s for s in sessions if monday <= datetime.fromisoformat(s['started_at'].replace('Z', '+00:00')).astimezone(MADRID).date() < monday + timedelta(days=7)]
+    week = client.get('/api/progress/week').json()
+    assert week['sessions'] == len(inside) == 1
+    assert week['volume_kg'] == pytest.approx(sum(e_s['weight_kg'] * e_s['reps'] for s in inside for e in s['exercises'] for e_s in e['sets']), abs=0.01)
+    # the same seed on the same day produces the same sessions
+    def shape(rows):
+        return sorted((r['started_at'], r['finished_at'], r['routine_name'],
+                       [(e['slug'], e['sets']) for e in r['exercises']]) for r in rows)
+    first = shape(sessions)
+    assert run_seed(engine, '--reset') == 0
+    login(client)
+    assert shape(read()) == first
+
+
+def test_the_demo_member_has_a_target_foods_recipes_and_logged_days(engine, seeded, fake_clock, client, allow):
+    today = late(fake_clock)
+    assert run_seed(engine) == 0
+    login(client)
+    foods = client.get('/api/nutrition/foods').json()
+    assert len(foods) >= 10 and all(f['source'] == 'manual' for f in foods)
+    food_names = {f['name'] for f in foods}
+    recipes = client.get('/api/nutrition/recipes').json()
+    assert len(recipes) >= 2
+    for recipe in recipes:
+        detail = client.get(f"/api/nutrition/recipes/{recipe['id']}").json()
+        assert detail['ingredients'] and {i['name'] for i in detail['ingredients']} <= food_names
+    first = today - timedelta(days=27)
+    targets = client.get('/api/nutrition/targets').json()
+    assert len(targets) == 1 and targets[0]['effective_from'] == first.isoformat() and targets[0]['effective_to'] is None
+    assert targets[0]['kcal'] > 0 and targets[0]['protein'] > 0 and targets[0]['carbs'] > 0 and targets[0]['fat'] > 0
+    assert client.get('/api/nutrition/target').json()['target']['id'] == targets[0]['id']
+    recipe_days = 0
+    for index in range(28):
+        day = first + timedelta(days=index)
+        summary = client.get('/api/nutrition/day', params={'date': day.isoformat()}).json()
+        filled = [meal for meal in summary['meals'] if meal['entries']]
+        assert len(filled) >= 3, day
+        recipe_days += any(e['recipe_id'] for meal in filled for e in meal['entries'])
+        assert 0.75 * targets[0]['kcal'] <= summary['totals']['kcal'] <= 1.15 * targets[0]['kcal'], day
+        assert summary['target']['id'] == targets[0]['id']
+    assert 0 < recipe_days < 28
+    with DBSession(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == seed_demo.DEMO_EMAIL))
+        entries = list(db.scalars(select(NutritionEntry).where(NutritionEntry.member_id == member.id)))
+        assert {e.date for e in entries} == {first + timedelta(days=i) for i in range(28)}
+        for entry in entries:
+            if entry.recipe_id:
+                recipe = db.get(NutritionRecipe, entry.recipe_id)
+                per_serving = recipe_values(recipe_items(db, recipe), recipe.servings)[2]
+                assert all(getattr(entry, 'base_' + key) == per_serving[key] for key in MACROS)
+            else:
+                food = db.get(NutritionFood, entry.food_id)
+                assert all(getattr(entry, 'base_' + key) == getattr(food, key) for key in MACROS)
+            expected = NutritionEntry(unit=entry.unit, quantity=entry.quantity, basis=entry.basis, serving_size=entry.serving_size,
+                                      **{'base_' + key: getattr(entry, 'base_' + key) for key in MACROS})
+            compute(expected)
+            assert all(getattr(expected, key) == getattr(entry, key) for key in MACROS)

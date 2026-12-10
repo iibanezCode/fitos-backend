@@ -1,0 +1,247 @@
+phases:
+- id: seed_routines
+  goal: Fecha local del miembro en seed() y rutinas activas y archivada del catalogo
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py::test_the_demo_member_has_routines_in_every_state
+  - tests/test_dem.py::test_the_demo_member_can_sign_in
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_routines_in_every_state
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_can_sign_in
+- id: seed_history
+  goal: 36 sesiones terminadas en 12 semanas con progresion de pesos, via snapshot
+    de rutina
+  review_depends_on:
+  - seed_routines
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py::test_the_demo_member_has_twelve_weeks_of_finished_sessions
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_twelve_weeks_of_finished_sessions
+- id: seed_nutrition
+  goal: Alimentos, recetas, objetivo, comidas y 28 dias de entradas calculadas con
+    calc
+  review_depends_on:
+  - seed_routines
+  - seed_history
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py::test_the_demo_member_has_a_target_foods_recipes_and_logged_days
+  - tests/test_dem.py::test_running_the_seed_twice_changes_nothing
+  - tests/test_dem.py::test_reset_removes_only_the_demo_data
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_a_target_foods_recipes_and_logged_days
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_running_the_seed_twice_changes_nothing
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_removes_only_the_demo_data
+verification_parts:
+- case: DEM-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_routines_in_every_state
+- case: DEM-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_twelve_weeks_of_finished_sessions
+- case: DEM-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_a_target_foods_recipes_and_logged_days
+- case: DEM-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_running_the_seed_twice_changes_nothing
+- case: DEM-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_removes_only_the_demo_data
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: demo-seed
+revision: a9f7204dc7c2bda4e8d5768e675d98b53abe45c6
+base: 20b3d6664b6883d593ea0404afee8e197a3ca8de
+agreement: 702b6dbf48cfda0985bb407125785934b3dd515cfd0aa9f19071c76fa8ee8cbc
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: Routines, twelve weeks of sessions and nutrition data
+  depends_on:
+  - T01
+  cases:
+  - DEM-004
+  - DEM-005
+  - DEM-006
+  - DEM-007
+  - DEM-008
+review: {}
+state: implemented
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: fab16a046f07f470844ce33b043f73110473a365
+    tested: dfc518d1accfa2a3bf3fef60614850fb57d57cde
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md (fases seed_routines, seed_history, seed_nutrition, verification_parts,
+    review_depends_on, changes_data)
+  - propose.yaml, decisions.md (D01-D12) y spec-deltas/delta_DEM.md (DEM-R03, DEM-R04,
+    DEM-004..008)
+  - 'fitos-backend@20b3d66: app/seed_demo.py, tests/test_dem.py, tests/conftest.py,
+    app/models.py, app/routines/{snapshot,service,router}.py, app/progress/service.py,
+    app/nutrition/{calc,meals,targets,entries,day}.py, app/history/service.py, app/catalog/seed.py,
+    alembic 0003'
+  evidence:
+  - 'test_links de las tres fases y verification_parts: classname tests.test_dem y
+    nombres exactos de propose.yaml (D12); DEM-004 y DEM-005 y DEM-006 en su fase;
+    DEM-007/008 en seed_nutrition'
+  - 'tests/test_dem.py@20b3d66: test_the_demo_member_can_sign_in usa fixtures engine/client/allow
+    sin seeded (create_all sin catalogo), por eso el plan lo modifica en seed_routines;
+    DEM-007/008/001 ya usan seeded; DEM-002 usa alembic upgrade head'
+  - 'Aritmetica: 2026-01-01 menos 90 = 2025-10-03; menos 84 = 2025-10-09; menos 27
+    = 2025-12-05; 28 dias inclusivos hasta 1-ene; ultimo bloque empieza hoy-7 con
+    sesiones hoy-6,-4,-2 (26,28,30-dic), 36 = 12x3'
+  - app/progress/service.py local_window y nutrition/calc.today usan local_zone(member)
+    con default Europe/Madrid; models.Member.timezone default aplicado en flush de
+    seed_member
+  - snapshot.start_from_routine y entries.create_entry/create_recipe_entry reproducen
+    la construccion que el plan imita; calc.compute y recipe_values existen con la
+    firma citada
+  - 'reset(): borra todas las tablas con member_id; no se anaden tablas, test_reset_covers_every_table_with_a_member_id
+    sigue valido'
+  conclusion: 'El plan cubre DEM-004, DEM-005 y DEM-006 y preserva DEM-007 y DEM-008
+    con las modificaciones a tests de T01 enlazadas donde ocurren; sin hallazgos bloqueantes.
+    No se detectan cambios de datos persistidos sin declarar (solo escritura de la
+    semilla guardada por FITOS_ALLOW_DEMO_SEED; un miembro demo previo de T01 requiere
+    --reset, limitacion ya declarada). Limite de la inspeccion: no se ejecuto la suite
+    ni se leyeron los routers/esquemas de respuesta completos.'
+  data_changes: []
+phase_reviews:
+  seed_routines:
+    fingerprint: 43348a148d4dba53dfca66a344f61e763a5c4f13b34c2539df09372b91f8b5c6
+    review: *id001
+  seed_history:
+    fingerprint: e3042cc6ebb0fffad6610c534ac8b71a5a5e7c429b26d2d555640f1ba1a33cf0
+    review: *id001
+  seed_nutrition:
+    fingerprint: d1178970aa9da89ddf3f3097cae00423d09b09ac024d5066a085e56a94df82bd
+    review: *id001
+markdown_sha256: fa59fd3734e260c18efe59f98fdcc51fb9b4f37c3c1c6e3027ccda203d4e4b1c
+completed_phases:
+- seed_routines
+- seed_history
+- seed_nutrition
+plan_check:
+  tested: d60b16f01eb0f17031412053c37fd35fc51e4d44
+  markdown_sha256: fa59fd3734e260c18efe59f98fdcc51fb9b4f37c3c1c6e3027ccda203d4e4b1c
+  review:
+    examined:
+    - reviewed plan.md and plan.yaml
+    - git diff 20b3d66..d60b16f (app/seed_demo.py, tests/test_dem.py)
+    - 'local suite attempt 282c483aa78247a9 junit: 314 tests, 0 failures, 0 errors,
+      0 skipped'
+    evidence:
+    - 'seed_routines: seed() computes today with clock.now() converted via local_zone(member)
+      after seed_member; 3 active + 1 archived routine, 5 exercises each by uuid5
+      slug (no catalog write, RuntimeError if missing), Spanish notes; test_the_demo_member_has_routines_in_every_state
+      (late clock, created_at read from DB) and test_the_demo_member_can_sign_in now
+      with seeded fixture'
+    - 'seed_history: 36 sessions via start_from_routine, 3 per 7-day block, last at
+      today-2, weights base+step*week, finished_at/version=2; test checks counts per
+      block, no future, main lift week 11 > week 0, progress/week vs expected, determinism
+      after --reset'
+    - 'seed_nutrition: 15 own foods, 2 recipes from them, target effective_from today-27,
+      meals from DEFAULTS, 28 days x 4 meals computed by calc.compute/recipe_values;
+      test checks entries, kcal 75-115%, recipe days, recomputation; DEM-007 and DEM-008
+      (extended, fixed clock) linked here and pass'
+    - no schema change, no migration, no AI conversations; reset list unchanged and
+      test_reset_covers_every_table_with_a_member_id passes
+    conclusion: 'All three phases and their linked tests are implemented as planned;
+      limits: PostgreSQL not exercised by the suite (SQLite only), Spanish check is
+      heuristic.'
+    data_changes: []
+tested: d60b16f01eb0f17031412053c37fd35fc51e4d44
+configuration_specs_sha: a6deab18749cb14656469c855bc543bfcd086965
+local_attempts:
+- attempt: 282c483aa78247a9
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: d60b16f01eb0f17031412053c37fd35fc51e4d44
+    contracts:
+      contracts: {}
+      points:
+        DEM-004/task-part: 27b236443a055d533d3c6c0f222b438b87744418ec7fdb12ffa003a6e3eec509
+        DEM-005/task-part: aab4701079b03823df4b9cb3ebdd4ee692fee82ce264324f1c5a334a39073cd5
+        DEM-006/task-part: 706d730251bd4de8faf55ee05ada7415efcf66f7e4ab1b44d837b4342bcc848e
+        DEM-007/task-part: d2317e0ce70ff5d1e5ad15719f4bfb5bc87b65fd13b6417c99c7b62d5ef9d2ef
+        DEM-008/task-part: ee0ad5f5abf9708fd8d4ff00b32271430866d8b273386f6c146f8a689142c48f
+        TASK/phase-seed_routines: 0d760c779229ffa75e7e7c999394f32ef6408dcb96d3acbb5e4173cb070738e9
+        TASK/phase-seed_history: 04ced6b879a8cae577ecdf2b2f3befd0b4d8b2ae4eff35815c86495cc1d7baed
+        TASK/phase-seed_nutrition: 11e3e5837ab638e7b0753b69fbfb86db9de5dc92573d9b505c8c9d6778fad77f
+    environment: {}
+  reports:
+    junit-0.xml: b0a049eb288fd57661b86e353051b36c03943feff078cc1d8e826a77275a860e
+  log: c95ae61aa4a7f7655550d5703bb5a1fca828d8d629bf223eba23cc033b971261
+  specs_sha: a6deab18749cb14656469c855bc543bfcd086965
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-demo-seed-T02-fitos-backend/f9c6f957f5fd6b4e0fd45c548a6320734e5683684484cc492daccaf793428f98/282c483aa78247a9
