@@ -1,0 +1,162 @@
+phases:
+- id: seed_module
+  goal: Comando app.seed_demo con guarda, constantes, miembro demo y bloques de datos
+    extensibles
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py::test_the_seed_refuses_to_run_unless_allowed
+  - tests/test_dem.py::test_the_seed_runs_when_explicitly_allowed
+  - tests/test_dem.py::test_the_demo_member_can_sign_in
+  - tests/test_dem.py::test_running_the_seed_twice_changes_nothing
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_seed_refuses_to_run_unless_allowed
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_seed_runs_when_explicitly_allowed
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_can_sign_in
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_running_the_seed_twice_changes_nothing
+- id: reset
+  goal: Opcion --reset que borra solo los miembros del dominio demo y todo lo suyo
+  review_depends_on:
+  - seed_module
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py::test_reset_removes_only_the_demo_data
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_removes_only_the_demo_data
+verification_parts:
+- case: DEM-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_seed_refuses_to_run_unless_allowed
+- case: DEM-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_seed_runs_when_explicitly_allowed
+- case: DEM-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_can_sign_in
+- case: DEM-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_running_the_seed_twice_changes_nothing
+- case: DEM-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_removes_only_the_demo_data
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: demo-seed
+revision: a9f7204dc7c2bda4e8d5768e675d98b53abe45c6
+base: e4e99d5df02464fce3549022839c96288047d1f1
+agreement: 2b3afdf28742185cf91099cc088a1dda0f90b9c435660776736068cf8e90616e
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: Guarded seed command, demo member, reset and idempotence
+  cases:
+  - DEM-001
+  - DEM-002
+  - DEM-003
+  - DEM-007
+  - DEM-008
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md (fases seed_module y reset, contexto compartido)
+  - casos DEM-001, DEM-002, DEM-003, DEM-007, DEM-008 y requisitos DEM-R01, DEM-R02,
+    DEM-R04
+  - propose/demo-seed/propose.yaml (tareas y test_links) y decisions.md D01-D12
+  - app/models.py, app/db.py, app/config.py, app/clock.py, app/auth/deps.py, tests/conftest.py,
+    tests/test_migrations.py y alembic/versions en e4e99d5
+  evidence:
+  - 'git show e4e99d5:app/models.py: tablas con member_id (sessions, email_tokens,
+    routines, workout_sessions, nutrition_foods, nutrition_recipes, nutrition_meals,
+    nutrition_targets, nutrition_entries, ai_conversations) y sus hijas (routine_exercises,
+    workout_session_exercises, workout_session_sets, nutrition_recipe_ingredients,
+    ai_messages, ai_actions) estan todas en la lista de borrado de la decision 4 del
+    plan, mas members; el orden hijo a padre respeta todas las FK (entries antes de
+    meals/foods/recipes, ingredients antes de recipes/foods, workout_sessions antes
+    de routines, ai_actions antes de messages y conversations). Las tablas creadas
+    en alembic coinciden con los modelos (no hay tablas fuera de models.py).'
+  - exercises no tiene member_id y el plan nunca la toca; ai_expiry_audit solo guarda
+    conversation_id como cadena sin member_id, el plan la declara explicitamente fuera
+    de alcance (no contiene datos de miembro).
+  - 'Datos persistidos: el plan no crea migracion ni cambia columnas, modelos ni formato
+    de datos (D02); solo anade app/seed_demo.py y tests/test_dem.py, ambos en los
+    paths; changes_data false en las dos fases es coherente y la escritura/borrado
+    en tiempo de ejecucion se prueba con DEM-007 y DEM-008 sobre bases con datos ordinarios.'
+  - 'test_links: los cinco enlaces de verification_parts y de las fases (repo fitos-backend,
+    suite default, classname tests.test_dem, nombres test_the_seed_refuses_to_run_unless_allowed,
+    test_the_seed_runs_when_explicitly_allowed, test_the_demo_member_can_sign_in,
+    test_running_the_seed_twice_changes_nothing, test_reset_removes_only_the_demo_data)
+    coinciden literalmente con propose.yaml (T01 DEM-001/002/003/007/008) y con D12;
+    los tests DEM-004/005/006 de T02 no estan en este plan, correcto.'
+  - 'Cobertura de casos: DEM-001 guarda con valores ausente/vacio/false/1/yes, con
+    y sin --reset, volcado completo identico y subproceso real; DEM-002 migrada con
+    alembic a head; DEM-003 login y /me (onboarded = display_name is not None, confirmado
+    en deps.py:39) y hash argon2; DEM-007 mismo dia con reloj fijo; DEM-008 compara
+    filas ordinarias y exercises. Reglas: R01 guarda exacta ''true'', R02 email, verificado,
+    nombre y contrasena de 16 caracteres con hash_password, R04 filtro por dominio
+    e idempotencia.'
+  - El filtro de reset por conjunto de ids de miembros demo (email LIKE '%@demo.fitos.local')
+    no afecta a otros miembros; en pruebas SQLite no se aplican FK ni cascadas, el
+    plan no depende de ellas.
+  conclusion: 'El plan cubre las fases revisadas y los cinco casos de T01; reset cubre
+    todas las tablas con member_id y sus hijas de app/models.py en orden correcto,
+    no hay cambios de datos persistidos sin declarar y los test_links coinciden con
+    el propose. Notas no bloqueantes para el implementador: (1) en el test DEM-002
+    pasar a main un session_factory ligado al engine temporal, porque app.db.engine
+    se crea al importar con settings.database_url y el monkeypatch posterior no lo
+    afecta; (2) la decision 5 habla de fecha local pero clock.now() es UTC, T02 deberia
+    decidir la zona; (3) una prueba que recorra Base.metadata y falle si aparece una
+    tabla con member_id fuera de la lista de reset reforzaria el comentario previsto.'
+  data_changes: []
+phase_reviews:
+  seed_module:
+    fingerprint: 4e80b0c00328aafd1f11c18f42992ddade1f3835fa79e4477ed895811ae7c55b
+    review: *id001
+  reset:
+    fingerprint: 348ca787d9cd8119459e2557a81722944f36e58142ba71fa0f282a7bd31f53e2
+    review: *id001
+markdown_sha256: d2258dc991997ec1bfa099be6d3dfc494d2f1e504779360681a19f964fa721f6
+completed_phases: []
