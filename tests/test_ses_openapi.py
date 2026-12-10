@@ -16,3 +16,9 @@ def test_openapi_describes_finish_and_last_time():
     paths = app.openapi()['paths']
     assert {'201', '404', '409', '422'} <= set(paths['/api/sessions/draft/finish']['post']['responses'])
     assert {'200', '204'} <= set(paths['/api/exercises/{exercise_id}/last-time']['get']['responses'])
+
+
+def test_openapi_describes_new_records_in_the_finish_summary():
+    schemas = app.openapi()['components']['schemas']
+    assert 'new_records' in schemas['SummaryResponse']['properties']
+    assert set(schemas['NewRecord']['properties']) == {'exercise_id', 'name', 'weight_kg', 'reps'}

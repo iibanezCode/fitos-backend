@@ -2,10 +2,10 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
-from app.progress import body, measurements, service, target
+from app.progress import body, measurements, records, service, target
 from app.progress.measurements import raw_body
-from app.progress.schemas import (BodyProgress, Measurement, MeasurementList, Target, TodaySession,
-                                  TrainingProgress, WeekProgress)
+from app.progress.schemas import (BodyProgress, ExerciseProgression, ExerciseRef, Measurement, MeasurementList, Target, TodaySession,
+                                  RecordsResponse, TrainingProgress, VolumeResponse, WeekProgress)
 from app.security.csrf import csrf_dependency
 
 router = APIRouter(prefix='/api', tags=['progress'], dependencies=[Depends(csrf_dependency)])
@@ -82,3 +82,24 @@ def put_target(raw=Depends(raw_body), member=Depends(current_member), db: Sessio
 @router.get('/progress/training', response_model=TrainingProgress)
 def training(member=Depends(current_member), db: Session = Depends(get_db)):
     return service.training_progress(db, member)
+
+
+@router.get('/progress/records', response_model=RecordsResponse)
+def progress_records(member=Depends(current_member), db: Session = Depends(get_db)):
+    return records.records(db, member)
+
+
+@router.get('/progress/exercises', response_model=list[ExerciseRef])
+def progress_exercises(member=Depends(current_member), db: Session = Depends(get_db)):
+    return records.exercise_list(db, member)
+
+
+@router.get('/progress/exercises/{exercise_id}', response_model=ExerciseProgression,
+            responses={404: MISSING})
+def progress_exercise(exercise_id: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    return records.exercise_progression(db, member, exercise_id)
+
+
+@router.get('/progress/volume', response_model=VolumeResponse)
+def progress_volume(member=Depends(current_member), db: Session = Depends(get_db)):
+    return records.weekly_volume(db, member)

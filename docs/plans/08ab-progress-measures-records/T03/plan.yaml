@@ -1,0 +1,290 @@
+phases:
+- id: records_api
+  goal: Compute records, best session, exercise progression and weekly volume at read
+    time and expose the four progress routes
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/progress/records.py
+  - app/progress/schemas.py
+  - app/progress/router.py
+  tests:
+  - tests/test_trp.py
+- id: finish_records
+  goal: Add new_records to the finish summary and vendor the frozen session-api revision
+  review_depends_on:
+  - records_api
+  changes_data: false
+  paths:
+  - app/workouts/service.py
+  - app/workouts/schemas.py
+  - contracts/session-api.md
+  - contracts.lock
+  tests:
+  - tests/test_ses.py
+  - tests/test_trp.py
+- id: trp_tests
+  goal: The seven TRP case tests, the updated SES-010 test and the OpenAPI description
+    of the new routes
+  review_depends_on:
+  - records_api
+  - finish_records
+  changes_data: false
+  paths:
+  - tests/test_trp.py
+  - tests/test_ses.py
+  - tests/test_progress_openapi.py
+  - tests/test_ses_openapi.py
+  tests:
+  - tests/test_trp.py
+  - tests/test_ses.py
+  - tests/test_progress_openapi.py
+  - tests/test_ses_openapi.py
+verification_parts:
+- case: TRP-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_record_is_the_heaviest_set_per_exercise
+- case: TRP-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_best_session_is_the_one_with_the_highest_volume
+- case: TRP-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_zero_load_sets_make_no_record
+- case: TRP-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_deleting_the_record_session_falls_back
+- case: TRP-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_finishing_reports_the_records_it_beats
+- case: TRP-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_an_exercise_shows_its_top_set_and_volume_per_session
+- case: TRP-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_weekly_volume_covers_twelve_weeks
+- case: SES-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_finishing_returns_the_summary
+regression:
+- TRP-010
+- TRP-011
+- TRP-012
+- TRP-013
+- TRP-014
+- TRP-015
+- TRP-016
+- SES-010
+schema: 1
+repo: fitos-backend
+task: T03
+proposal: 08ab-progress-measures-records
+revision: 9b7af3b10b436e46e187ac6b3f0e28d705520457
+base: a412bf3d826e41f5e24537fec633a6f8af54b228
+agreement: 8110ce9a36821fbf1ff67a7965c977c25ae85de664041cb5d12d14bd993b6171
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: Records, exercise progression, weekly volume and new records at finish
+  depends_on:
+  - T02
+  cases:
+  - TRP-010
+  - TRP-011
+  - TRP-012
+  - TRP-013
+  - TRP-014
+  - TRP-015
+  - TRP-016
+  - SES-010
+review: {}
+state: implemented
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: 0c5da273137b01c3543c7a12b0408a397945185d
+    tested: 5f577c0d4ae1e0483b648addb49559176b11cf25
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phases records_api, finish_records, trp_tests, shared context,
+    verification_parts)
+  - show.py output for T03 and propose/08ab-progress-measures-records/{decisions.md,propose.yaml,spec-deltas/delta_TRP.md}
+    (TRP-R03, TRP-R04, TRP-010..016, SES-010)
+  - fitos-docs contracts/progress-api.md 'Records and charts' and contracts/session-api.md
+    new_records (sha256 of both at e9a8205 matches request and plan)
+  - 'fitos-backend at a412bf3: app/progress/{service,streak,router,schemas}.py, app/history/service.py,
+    app/workouts/{service,schemas,router}.py, app/models.py, contracts.lock, tests/test_ses.py,
+    tests/test_trp.py, tests/test_progress_openapi.py, tests/test_ses_openapi.py,
+    tests/test_progress_contract.py'
+  evidence:
+  - 'Test links: all 8 verification_parts match propose.yaml exactly (classname tests.test_trp
+    / tests.test_ses; names test_the_record_is_the_heaviest_set_per_exercise, test_the_best_session_is_the_one_with_the_highest_volume,
+    test_zero_load_sets_make_no_record, test_deleting_the_record_session_falls_back,
+    test_finishing_reports_the_records_it_beats, test_an_exercise_shows_its_top_set_and_volume_per_session,
+    test_weekly_volume_covers_twelve_weeks, test_finishing_returns_the_summary), suite
+    default, backend only, consistent with D15. SES-010 reuses the existing test name
+    in tests/test_ses.py, so the name is preserved.'
+  - 'TRP-010: plan covers 100x5/100x8/90x10 across sessions, an ignored pending 120
+    set (pending sets are deleted at finish, and rows are also filtered with completed
+    = true) and the equal-set tie going to the earlier date; tie rule (weight, then
+    reps, then earlier started_at, then id) matches the contract and D13.'
+  - 'TRP-011/012/013: best_session is the highest volume with ties to the earlier
+    date, null without sessions, and longest_streak_weeks = streak.streak(db, member)[1],
+    the same value as /progress/training streak.best_weeks (streak.py returns (current,
+    best)). Zero-load sets are excluded from records only, as in the contract. Deletion
+    is a soft delete (deleted_at) and all reads use visible(), so TRP-013 is satisfied
+    through DELETE /sessions/{id}.'
+  - 'TRP-014 and new_records: first-time rule (earlier sessions must hold a weighted
+    set of the exercise, then strictly heavier or equal load with more reps) matches
+    session-api and D13; the finished session is excluded by id after the commit;
+    the list is always present and ordered by name. Equal weight and equal reps is
+    not a record, consistent with ''heavier load or the same load and more reps''.
+    Minor note: the plan compares against all other visible sessions rather than only
+    ''earlier'' ones; with the one-draft-per-member rule this only differs for backdated
+    data, so it is not a finding.'
+  - 'TRP-015/016: 12-week window = Monday 11 weeks before the current local Monday
+    up to the end of the current week, the same weeks as /progress/volume and consistent
+    with ''last 12 weeks including the current one''; progression points ascending
+    by date with top set and exercise volume, 404 for an unknown exercise id (exercise
+    names and slugs are unique catalog rows, no per-member exercises), empty points
+    for a known exercise without sessions (contract: ''empty points when none'').
+    Weekly volume lists 12 weeks ascending with 0 sessions and 0 volume for empty
+    weeks. The zero-load-point and ''sessions counted even without completed sets''
+    assumptions are disclosed and follow the contract wording literally.'
+  - 'SES-010: base finish() returns summary {duration_s, sets, volume_kg} and SummaryResponse
+    lacks new_records; the plan adds NewRecord and new_records. The only exact ''summary
+    =='' assertions are at tests/test_ses.py lines 272 and 309 (the third use, line
+    318, indexes [''sets''] only), which matches the plan''s ''two assertions updated''.
+    No other test compares the finish summary.'
+  - 'Contract vendoring: base contracts/session-api.md sha 2d39... equals the lock
+    entry at 9835081; the frozen version at e9a8205 has sha 4e6dd... equal to the
+    request and plan. Updating contracts/session-api.md and contracts.lock to that
+    revision is consistent. No test checks session-api against the lock, and progress-api.md
+    in the backend already has sha 5d5754... (e9a8205), so nothing contradicts the
+    contract.'
+  - 'Persisted data: no new tables or columns, no migration, no writes outside the
+    existing finish flow (finish already deletes pending sets and sets finished_at).
+    Records, progression and volume are computed at read time from workout_session_sets
+    of visible() sessions, so existing data needs no transformation; changes_data
+    false in every phase is accurate.'
+  conclusion: The plan covers TRP-010..TRP-016 and SES-010 with exact, non-parametrized
+    test names and classnames, implements the contract formulas (tie breaks, 12-week
+    window, new_records first-time rule) consistently with the pinned code, declares
+    and requires no persisted-data change, and does not contradict progress-api or
+    session-api. No findings or questions.
+  data_changes: []
+phase_reviews:
+  records_api:
+    fingerprint: 360a1228a6c1d4d3d9ec739726e53d1ac796badd376b0fa41518f5fa7d325e84
+    review: *id001
+  finish_records:
+    fingerprint: cc61064280ddb4a6b56c274990bb37449bf1653f7a3c1937318cae35a7570e54
+    review: *id001
+  trp_tests:
+    fingerprint: 9a4a36868f6fcd29121e1c3cd08738b7372cff8b73d212b85b64e445c6e9abbf
+    review: *id001
+markdown_sha256: e7ac08675b537b934bb9e0edb5fc647c74c143a6cdf03eb20822a366a038d3da
+completed_phases:
+- records_api
+- finish_records
+- trp_tests
+plan_check:
+  tested: c9abe4529eff361b620f875f6b56cb0fd1eae6ef
+  markdown_sha256: e7ac08675b537b934bb9e0edb5fc647c74c143a6cdf03eb20822a366a038d3da
+  review:
+    examined:
+    - plan.md reviewed (3 phases, 8 verification_parts)
+    - diff a412bf3..c9abe45 (13 paths)
+    - junit-0.xml of attempt c462061ef3a94f97 (350 tests, 0 failures)
+    evidence:
+    - 'records_api: app/progress/records.py (records, best_session, exercise_list,
+      exercise_progression, weekly_volume) plus schemas and four routes; longest_streak_weeks
+      = streak.streak()[1]; deleted sessions excluded through visible()'
+    - 'finish_records: finish() returns summary.new_records via records.new_records
+      (earlier visible sessions only, first-time exercises excluded); NewRecord/SummaryResponse
+      updated; contracts/session-api.md and contracts.lock at e9a8205 (sha 4e6dd1...)'
+    - 'trp_tests: the seven TRP tests with classname tests.test_trp and exact names
+      appear in the junit; test_finishing_returns_the_summary updated for new_records
+      []; openapi tests added in test_progress_openapi.py and test_ses_openapi.py'
+    - 'No persisted-data change: no migration, no model change'
+    conclusion: All three phases and eight verification parts are implemented and
+      the full suite passes (350 tests, 0 failures); no missing work found.
+    data_changes: []
+tested: c9abe4529eff361b620f875f6b56cb0fd1eae6ef
+configuration_specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+local_attempts:
+- attempt: c462061ef3a94f97
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: c9abe4529eff361b620f875f6b56cb0fd1eae6ef
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: e9a82058be9ffd982cc8f31cb0157705c31c3c7d
+          sha256: 4e6dd1151cc7f261d032c71a6db2c34d3a1c4967a91aaaded2b8d5c836b89ce0
+      points:
+        TRP-010/task-part: 6b12921e8a4e32e89547b998f91afcde22c7333b291fa193fea499f602e52e48
+        TRP-011/task-part: 4ffaa739f5f7c73cc7c4353a9b5771d6777f911914516e5b7096839e0bb26120
+        TRP-012/task-part: a96246904be0f1485c2d14228e33de8bc4d91b0a4d838bdfa52768a55726fa31
+        TRP-013/task-part: e1e70d7b73353b048650bd1c76c1e6bf11b3f694940a7996a68415f8bbd1eddc
+        TRP-014/task-part: a5589f91540d0b5b7494df256dbdcc6d2ea6c2a4b498508e901f02843e38af76
+        TRP-015/task-part: 0a4cbd30b5d3247320a5a38ddaa32ef1cbacd10f26d2afc7f952b19ce6deb103
+        TRP-016/task-part: d89568c6460de1081b45ad8386b3e2f64083e522cf89de261cadb6a9e31ed4a6
+        SES-010/task-part: c5d0d3060bd49611a94f47acf7c429b22e117b6cf876d379df3985996e29e821
+    environment: {}
+  reports:
+    junit-0.xml: d326885ab70cde64e9a41ea84aee7eb886718c2e526b2c80f3b76b0dbea676ca
+  log: fdbd3d6d0a49c9ed339f865d04e12405d591c08fbe5aad7ae515a9c7739c60c2
+  specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-08ab-progress-measures-records-T03-fitos-backend/fca01d16dee9ef17756b82defe530dd46377a5f8e836d0e7e63a46dc049c575d/c462061ef3a94f97

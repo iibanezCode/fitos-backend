@@ -29,3 +29,12 @@ def test_openapi_describes_the_training_routes():
     assert {'200', '422'} <= set(paths['/api/training/target']['put']['responses'])
     assert paths['/api/training/target']['put']['requestBody']['required'] is True
     assert '200' in paths['/api/progress/training']['get']['responses']
+
+
+def test_openapi_describes_the_records_routes():
+    paths = app.openapi()['paths']
+    for route in ('/api/progress/records', '/api/progress/exercises', '/api/progress/volume'):
+        assert '200' in paths[route]['get']['responses'], route
+    assert {'200', '404'} <= set(paths['/api/progress/exercises/{exercise_id}']['get']['responses'])
+    schemas = app.openapi()['components']['schemas']
+    assert set(schemas['RecordsResponse']['properties']) == {'exercises', 'best_session', 'longest_streak_weeks'}

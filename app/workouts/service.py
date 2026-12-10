@@ -123,6 +123,7 @@ def finished_detail(db, session):
 
 
 def finish(db, member, data):
+    from app.progress.records import new_records
     from decimal import Decimal, ROUND_HALF_UP
     draft = current_draft(db, member)
     if draft is None:
@@ -178,7 +179,8 @@ def finish(db, member, data):
     db.refresh(draft)
     duration = max(0, int((clock.aware(draft.finished_at) - clock.aware(draft.started_at)).total_seconds()))
     return dict(session=finished_detail(db, draft), summary=dict(duration_s=duration, sets=count,
-                volume_kg=float(volume.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))))
+                volume_kg=float(volume.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)),
+                new_records=new_records(db, member, draft.id)))
 
 
 def last_time(db, member, exercise_id):

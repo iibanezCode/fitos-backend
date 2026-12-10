@@ -10,8 +10,8 @@ entries:
     revision: 9835081ab548561fa87078dcec6f3a7a4dd115ea
     sha256: a85c1340d6694a7626ae08b19b527c3d950cd5f3534b6f3c33e8f0bbcaddc973
   session-api.md:
-    revision: 9835081ab548561fa87078dcec6f3a7a4dd115ea
-    sha256: 2d395362478965cacdd460994574f1def121b78cafb93834e49b3b0bee93cbde
+    revision: e9a82058be9ffd982cc8f31cb0157705c31c3c7d
+    sha256: 4e6dd1151cc7f261d032c71a6db2c34d3a1c4967a91aaaded2b8d5c836b89ce0
   history-api.md:
     revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
     sha256: a57781c314c1b1c3365197ea252811f5229d8a03d4cd51bd74df70ea6bf40fd0
