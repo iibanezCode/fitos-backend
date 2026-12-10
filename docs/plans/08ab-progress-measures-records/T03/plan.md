@@ -1,0 +1,36 @@
+# Plan T03 (fitos-backend): records, exercise progression, weekly volume and new records at finish
+
+## Shared context
+
+Proposal `08ab-progress-measures-records`, task T03. Cases: TRP-010 to TRP-016 and SES-010 (modified: `new_records`). Source of truth: `contracts/progress-api.md` section "Records and charts" (revision e9a8205) and `session-api.md` (`new_records`). Decisions: D13 (records), D14 (contracts), D15 (test names). Base is develop with T01 (migration 0012) and T02 (migration 0013, `app/progress/streak.py`, `target.py`).
+
+Audit of the code (read before planning):
+- `app/history/service.py` gives `visible()` (finished, not deleted) and `rounded()`; `DELETE /sessions/{id}` is a soft delete via `deleted_at`, so every read that uses `visible()` reacts to deletes.
+- `app/progress/service.py` has `local_zone`, `local_window` and `week_progress`; `app/progress/streak.py` has `streak(db, member)` returning `(current, best)`; `GET /progress/training` already returns `streak.best_weeks`.
+- `app/workouts/service.py::finish` keeps only completed sets (pending sets are deleted at finish), builds `summary {duration_s, sets, volume_kg}`; `SummaryResponse` in `app/workouts/schemas.py` is the response model.
+- `contracts.lock` pins `session-api` at 9835081; `contracts/session-api.md` is the old text. The frozen revision e9a8205 only adds `new_records` to the table and one paragraph.
+
+No schema change: everything is computed at read time from `workout_session_sets` with `completed = true` of `visible()` sessions, so no migration is needed and no persisted data is written (`changes_data: false` in every phase). Existing data (sessions already stored) is exercised by the tests, which insert sessions through the real draft/finish flow and through direct rows, and by deleting a session.
+
+Definitions used by every route (one module, `app/progress/records.py`):
+- A "set row" is (session, exercise_id, weight_kg, reps, started_at local date) for completed sets of `visible()` sessions of the member. Pending sets, drafts and deleted sessions never appear.
+- The record set of a group of rows with `weight_kg > 0`: heaviest weight, tie to more reps, then to the earlier `started_at` (then session id for determinism). The same rule gives `top_weight_kg`/`top_reps` of a session (no date tie inside a session; the earlier set position wins).
+- The date of a record or point is the local date (member timezone) of the session `started_at`.
+- Session volume is the sum of `weight_kg * reps` of its completed sets (zero-load sets add 0), rounded with `rounded()` to two decimals as everywhere else; exercise volume the same per exercise.
+- The 12-week window starts on the Monday 11 weeks before the current local Monday and ends at the end of the current week (the same weeks as `GET /progress/volume`); `GET /progress/exercises` and the progression use sessions whose local start falls in it. The progression of an exercise lists points for sessions where it has at least one completed set (a zero-load-only session gives `top_weight_kg` 0 with its top reps, tie by reps; volume 0), because the contract says `volume_kg` is the exercise volume and `points` hold the top completed set; records, in contrast, need load above zero. Assumption noted: contract is silent on zero-load points and this follows its literal wording.
+
+Assumptions beyond the contract (not contradicting it): `GET /progress/exercises/{id}` for an exercise that exists in the catalog but has no sessions answers 200 with empty `points`; unknown id (including a malformed UUID) answers 404 `not_found`. `exercises` of `/progress/exercises` lists exercises with a completed set (any load) in the window.
+
+Regression: `GET /progress/week` and `GET /progress/training` are untouched. `test_reset_covers_every_table_with_a_member_id` is unaffected because there is no new table. The two existing `summary ==` assertions in `tests/test_ses.py` are updated to include `new_records: []`.
+
+## Phase records_api
+
+New `app/progress/records.py` with `set_rows`, `records`, `best_session`, `exercise_list`, `exercise_progression`, `weekly_volume`. Add pydantic schemas (`ExerciseRecord`, `BestSession`, `RecordsResponse`, `ExerciseRef`, `ProgressPoint`, `ExerciseProgression`, `VolumeWeek`, `VolumeResponse`) and four routes in `app/progress/router.py` under `/api`: `GET /progress/records`, `/progress/exercises`, `/progress/exercises/{exercise_id}`, `/progress/volume`. `longest_streak_weeks` is `streak.streak(db, member)[1]`, so it equals `streak.best_weeks`. `best_session` is the visible session with the highest volume (a session with no completed set has volume 0; sessions with zero total volume still count only if there is any session; ties go to the earlier `started_at`), or null without sessions. `weekly_volume` returns 12 weeks ascending with `sessions` (visible sessions started in the week, counted even if without completed sets, consistent with `week_progress`) and `volume_kg`, 0 for empty weeks. Records are ordered by exercise name.
+
+## Phase finish_records
+
+In `finish`, after the commit that finalises the draft, compute `new_records`: for each exercise of the finished session with a completed set of load above zero, take its top set; compare to the record set over the member's other `visible()` sessions (excluding the finished session id); report only if earlier sessions hold at least one weighted set of that exercise and the new set is heavier, or the same load with more reps. Items `{exercise_id, name, weight_kg, reps}` ordered by name; `[]` otherwise. Add `NewRecord` to `app/workouts/schemas.py` and `new_records` to `SummaryResponse` (always present). Copy the frozen `session-api.md` content from fitos-docs to `contracts/session-api.md` and update `contracts.lock` (revision e9a82058be9ffd982cc8f31cb0157705c31c3c7d, sha256 4e6dd1151cc7f261d032c71a6db2c34d3a1c4967a91aaaded2b8d5c836b89ce0); the content of the contract is not changed.
+
+## Phase trp_tests
+
+Tests in `tests/test_trp.py` (classname `tests.test_trp`, one non-parametrized test per case, exact names from the proposal): `test_the_record_is_the_heaviest_set_per_exercise` (TRP-010: 100x5, 100x8, 90x10 in different sessions, plus a pending 120 set that is ignored; and a tie with equal sets going to the earlier date), `test_the_best_session_is_the_one_with_the_highest_volume` (TRP-011: 8,000, 10,500 and 9,000 kg; `longest_streak_weeks` equals `/progress/training` `streak.best_weeks`), `test_zero_load_sets_make_no_record` (TRP-012), `test_deleting_the_record_session_falls_back` (TRP-013, through `DELETE /sessions/{id}`), `test_finishing_reports_the_records_it_beats` (TRP-014: earlier 100x5, draft with 102.5x5 and a first-time exercise), `test_an_exercise_shows_its_top_set_and_volume_per_session` (TRP-015: three sessions and one older than 12 weeks; 404 for an unknown exercise), `test_weekly_volume_covers_twelve_weeks` (TRP-016: 12 weeks ascending ending with the current, an empty week with 0). SES-010: `tests/test_ses.py::test_finishing_returns_the_summary` keeps its name and asserts `new_records == []`; the other `summary ==` assertion is updated. OpenAPI tests in `tests/test_progress_openapi.py` and `tests/test_ses_openapi.py` check the new routes and the `new_records` property. The full suite must pass.
