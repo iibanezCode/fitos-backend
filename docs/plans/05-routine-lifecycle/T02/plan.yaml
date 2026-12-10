@@ -110,7 +110,7 @@ review:
   decisions:
   - finding: fitos-backend-T01-F2ff3e2409e2242b7adf84f56fd717d20
     decision: adapt
-state: planned
+state: implementing
 dependencies:
   T01:
     repo: fitos-backend
