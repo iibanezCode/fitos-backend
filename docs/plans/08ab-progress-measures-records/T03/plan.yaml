@@ -129,7 +129,7 @@ task_definition:
   - TRP-016
   - SES-010
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T02:
     repo: fitos-backend
@@ -215,4 +215,76 @@ phase_reviews:
     fingerprint: 9a4a36868f6fcd29121e1c3cd08738b7372cff8b73d212b85b64e445c6e9abbf
     review: *id001
 markdown_sha256: e7ac08675b537b934bb9e0edb5fc647c74c143a6cdf03eb20822a366a038d3da
-completed_phases: []
+completed_phases:
+- records_api
+- finish_records
+- trp_tests
+plan_check:
+  tested: c9abe4529eff361b620f875f6b56cb0fd1eae6ef
+  markdown_sha256: e7ac08675b537b934bb9e0edb5fc647c74c143a6cdf03eb20822a366a038d3da
+  review:
+    examined:
+    - plan.md reviewed (3 phases, 8 verification_parts)
+    - diff a412bf3..c9abe45 (13 paths)
+    - junit-0.xml of attempt c462061ef3a94f97 (350 tests, 0 failures)
+    evidence:
+    - 'records_api: app/progress/records.py (records, best_session, exercise_list,
+      exercise_progression, weekly_volume) plus schemas and four routes; longest_streak_weeks
+      = streak.streak()[1]; deleted sessions excluded through visible()'
+    - 'finish_records: finish() returns summary.new_records via records.new_records
+      (earlier visible sessions only, first-time exercises excluded); NewRecord/SummaryResponse
+      updated; contracts/session-api.md and contracts.lock at e9a8205 (sha 4e6dd1...)'
+    - 'trp_tests: the seven TRP tests with classname tests.test_trp and exact names
+      appear in the junit; test_finishing_returns_the_summary updated for new_records
+      []; openapi tests added in test_progress_openapi.py and test_ses_openapi.py'
+    - 'No persisted-data change: no migration, no model change'
+    conclusion: All three phases and eight verification parts are implemented and
+      the full suite passes (350 tests, 0 failures); no missing work found.
+    data_changes: []
+tested: c9abe4529eff361b620f875f6b56cb0fd1eae6ef
+configuration_specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+local_attempts:
+- attempt: c462061ef3a94f97
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: c9abe4529eff361b620f875f6b56cb0fd1eae6ef
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: e9a82058be9ffd982cc8f31cb0157705c31c3c7d
+          sha256: 4e6dd1151cc7f261d032c71a6db2c34d3a1c4967a91aaaded2b8d5c836b89ce0
+      points:
+        TRP-010/task-part: 6b12921e8a4e32e89547b998f91afcde22c7333b291fa193fea499f602e52e48
+        TRP-011/task-part: 4ffaa739f5f7c73cc7c4353a9b5771d6777f911914516e5b7096839e0bb26120
+        TRP-012/task-part: a96246904be0f1485c2d14228e33de8bc4d91b0a4d838bdfa52768a55726fa31
+        TRP-013/task-part: e1e70d7b73353b048650bd1c76c1e6bf11b3f694940a7996a68415f8bbd1eddc
+        TRP-014/task-part: a5589f91540d0b5b7494df256dbdcc6d2ea6c2a4b498508e901f02843e38af76
+        TRP-015/task-part: 0a4cbd30b5d3247320a5a38ddaa32ef1cbacd10f26d2afc7f952b19ce6deb103
+        TRP-016/task-part: d89568c6460de1081b45ad8386b3e2f64083e522cf89de261cadb6a9e31ed4a6
+        SES-010/task-part: c5d0d3060bd49611a94f47acf7c429b22e117b6cf876d379df3985996e29e821
+    environment: {}
+  reports:
+    junit-0.xml: d326885ab70cde64e9a41ea84aee7eb886718c2e526b2c80f3b76b0dbea676ca
+  log: fdbd3d6d0a49c9ed339f865d04e12405d591c08fbe5aad7ae515a9c7739c60c2
+  specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-08ab-progress-measures-records-T03-fitos-backend/fca01d16dee9ef17756b82defe530dd46377a5f8e836d0e7e63a46dc049c575d/c462061ef3a94f97
