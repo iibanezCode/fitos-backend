@@ -492,7 +492,9 @@ def test_body_measurements_migration_keeps_existing_data(tmp_path, monkeypatch):
         existing = {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables}
     assert 'body_measurements' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
-    assert ScriptDirectory.from_config(config).get_heads() == ['0012_body_measurements']
+    heads = ScriptDirectory.from_config(config).get_heads()
+    assert heads == ['0013_weekly_session_target']
+    assert ScriptDirectory.from_config(config).get_revision(heads[0]).down_revision == '0012_body_measurements'
     assert 'body_measurements' in inspect(engine).get_table_names()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('body_measurements')}
     assert indexes['uq_body_measurements_member_date']['unique']
@@ -501,6 +503,32 @@ def test_body_measurements_migration_keeps_existing_data(tmp_path, monkeypatch):
         assert {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables} == existing
     command.downgrade(config, '0011_routine_lifecycle')
     assert 'body_measurements' not in inspect(engine).get_table_names()
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        assert {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables} == existing
+    engine.dispose()
+
+
+def test_weekly_session_target_migration_keeps_existing_data(tmp_path, monkeypatch):
+    from alembic.script import ScriptDirectory
+    config, engine, before = catalog_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0012_body_measurements')
+    with engine.begin() as conn:
+        conn.execute(text("insert into routines (id, member_id, name, notes, created_at) values (:id, :member, 'Old routine', null, '2026-01-01')"), {'id': '3'*32, 'member': '1'*32})
+    tables = ('members', 'sessions', 'routines')
+    with engine.connect() as conn:
+        existing = {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables}
+    assert 'weekly_session_targets' not in inspect(engine).get_table_names()
+    command.upgrade(config, 'head')
+    assert ScriptDirectory.from_config(config).get_heads() == ['0013_weekly_session_target']
+    engine.dispose()
+    indexes = {i['name']: i for i in inspect(engine).get_indexes('weekly_session_targets')}
+    assert indexes['uq_weekly_session_targets_member_week']['unique']
+    with engine.connect() as conn:
+        assert conn.execute(text('select count(*) from weekly_session_targets')).scalar_one() == 0
+        assert {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables} == existing
+    command.downgrade(config, '0012_body_measurements')
+    assert 'weekly_session_targets' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     with engine.connect() as conn:
         assert {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables} == existing

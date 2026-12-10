@@ -2,10 +2,10 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
-from app.progress import body, measurements, service
+from app.progress import body, measurements, service, target
 from app.progress.measurements import raw_body
-from app.progress.schemas import (BodyProgress, Measurement, MeasurementList, TodaySession,
-                                  WeekProgress)
+from app.progress.schemas import (BodyProgress, Measurement, MeasurementList, Target, TodaySession,
+                                  TrainingProgress, WeekProgress)
 from app.security.csrf import csrf_dependency
 
 router = APIRouter(prefix='/api', tags=['progress'], dependencies=[Depends(csrf_dependency)])
@@ -61,3 +61,24 @@ def delete_measurement(measurement_id: str, member=Depends(current_member),
 @router.get('/progress/body', response_model=BodyProgress, response_model_by_alias=True)
 def body_progress(member=Depends(current_member), db: Session = Depends(get_db)):
     return body.body_summary(db, member)
+
+
+TARGET_BODY = {'required': True, 'content': {'application/json': {'schema': {
+    'type': 'object', 'required': ['sessions_per_week'],
+    'properties': {'sessions_per_week': {'type': 'integer', 'minimum': 1, 'maximum': 14}}}}}}
+
+
+@router.get('/training/target', response_model=Target)
+def get_target(member=Depends(current_member), db: Session = Depends(get_db)):
+    return target.read(db, member)
+
+
+@router.put('/training/target', response_model=Target, openapi_extra={'requestBody': TARGET_BODY},
+            responses={422: {'description': 'invalid_target'}})
+def put_target(raw=Depends(raw_body), member=Depends(current_member), db: Session = Depends(get_db)):
+    return target.change(db, member, raw)
+
+
+@router.get('/progress/training', response_model=TrainingProgress)
+def training(member=Depends(current_member), db: Session = Depends(get_db)):
+    return service.training_progress(db, member)

@@ -51,3 +51,28 @@ class BodyProgress(BaseModel):
     waist_chart: bool
     delta_14d_kg: float | None
     model_config = ConfigDict(populate_by_name=True)
+
+
+class PendingTarget(BaseModel):
+    sessions_per_week: int
+    effective_from: date
+
+
+class Target(BaseModel):
+    sessions_per_week: int
+    next: PendingTarget | None
+
+
+class Streak(BaseModel):
+    current_weeks: int
+    best_weeks: int
+
+
+class TrainingProgress(BaseModel):
+    week_start: date
+    week_end: date
+    sessions: int
+    volume_kg: float
+    active_days: int
+    target: Target
+    streak: Streak

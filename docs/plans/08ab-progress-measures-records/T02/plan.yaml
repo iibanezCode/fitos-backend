@@ -1,0 +1,336 @@
+phases:
+- id: schema
+  goal: Add the weekly_session_targets table and WeeklySessionTarget model without
+    touching existing rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0012_body_measurements; no weekly_session_targets table exists; members and
+    every other table may hold rows, and every member implicitly has the default target
+    3.
+  transformation: Upgrade to 0013_weekly_session_target creates the new empty table
+    weekly_session_targets (id, member_id FK to members, effective_from date, sessions_per_week
+    integer, created_at, updated_at) with a unique index on (member_id, effective_from);
+    no existing row is read or rewritten and no target is backfilled, since a member
+    with no row has the default 3. Downgrade drops the table, which is for development
+    only.
+  paths:
+  - alembic/versions/0013_weekly_session_target.py
+  - app/models.py
+  - app/seed_demo.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  - tests/test_dem.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_weekly_session_target_migration_keeps_existing_data
+- id: target_api
+  goal: GET and PUT /training/target with the pending change and invalid_target validation
+    as the progress-api contract
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/progress/target.py
+  - app/progress/schemas.py
+  - app/progress/router.py
+  tests:
+  - tests/test_trp.py
+- id: training_progress
+  goal: GET /progress/training with week figures, active days, target and the streak
+    recomputed at read time
+  review_depends_on:
+  - schema
+  - target_api
+  changes_data: false
+  paths:
+  - app/progress/streak.py
+  - app/progress/service.py
+  - app/progress/schemas.py
+  - app/progress/router.py
+  tests:
+  - tests/test_trp.py
+  - tests/test_progress.py
+- id: trp_tests
+  goal: The nine TRP case tests plus the OpenAPI description of the new routes
+  review_depends_on:
+  - target_api
+  - training_progress
+  changes_data: false
+  paths:
+  - tests/test_trp.py
+  - tests/test_progress_openapi.py
+  tests:
+  - tests/test_trp.py
+  - tests/test_progress_openapi.py
+  - tests/test_auth_contract.py
+verification_parts:
+- case: TRP-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_target_is_3_by_default
+- case: TRP-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_a_new_target_applies_from_the_next_monday
+- case: TRP-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_an_invalid_target_is_rejected
+- case: TRP-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_past_weeks_keep_the_target_they_had
+- case: TRP-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_streak_counts_consecutive_met_weeks
+- case: TRP-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_current_week_never_counts
+- case: TRP-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_a_missed_week_resets_the_streak
+- case: TRP-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_deleting_a_session_recomputes_the_streak
+- case: TRP-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_a_timezone_change_recomputes_the_streak
+regression:
+- TRP-001
+- TRP-002
+- TRP-003
+- TRP-004
+- TRP-005
+- TRP-006
+- TRP-007
+- TRP-008
+- TRP-009
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: 08ab-progress-measures-records
+revision: 9b7af3b10b436e46e187ac6b3f0e28d705520457
+base: a2fb3042474b9f6d4e6aedb50f3b1fc6b40de6fb
+agreement: ae477f2d689b9a790c5ab5b69ed724f28be19e527c75d870b5e1c4b5bbe235d5
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: Weekly session target and training streak
+  cases:
+  - TRP-001
+  - TRP-002
+  - TRP-003
+  - TRP-004
+  - TRP-005
+  - TRP-006
+  - TRP-007
+  - TRP-008
+  - TRP-009
+review: {}
+state: implemented
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md inmutables (4 fases, verification_parts, regression)
+  - contracts/progress-api.md seccion 'Weekly session target and streak' (backend
+    en a2fb304 y fitos-docs)
+  - delta_TRP.md TRP-001..TRP-009 y decisions.md D09, D10, D14, D15
+  - 'propose.yaml: enlaces de verificacion TRP-001..009'
+  - 'fitos-backend a2fb304: app/progress/{service,router,measurements}.py, app/history/{service,router}.py
+    (visible(), DELETE /sessions/{id}), app/models.py, app/seed_demo.py (reset), alembic/versions/0012_body_measurements.py,
+    tests/test_migrations.py, tests/test_dem.py, tests/test_progress*.py, tests/test_auth_contract.py,
+    app/errors.py, app/me/profile.py'
+  evidence:
+  - 'Cobertura: los 9 verification_parts del plan usan classname tests.test_trp y
+    los nombres exactos de propose.yaml (test_the_target_is_3_by_default, test_a_new_target_applies_from_the_next_monday,
+    test_an_invalid_target_is_rejected, test_past_weeks_keep_the_target_they_had,
+    test_the_streak_counts_consecutive_met_weeks, test_the_current_week_never_counts,
+    test_a_missed_week_resets_the_streak, test_deleting_a_session_recomputes_the_streak,
+    test_a_timezone_change_recomputes_the_streak). Los puntos web de TRP-002 pertenecen
+    a la tarea web.'
+  - 'Alembic: en a2fb304 solo hay 0001..0012 con 0012_body_measurements como cabeza;
+    el plan anade 0013_weekly_session_target con down_revision 0012_body_measurements
+    (id de 26 caracteres, cabe en alembic_version VARCHAR(32)). El unico assert de
+    cabeza es tests/test_migrations.py:495 (== [''0012_body_measurements'']); el plan
+    lo actualiza (0013 desciende de 0012 y una sola cabeza). El resto de tests de
+    migracion hacen upgrade a ''head'' y no fijan el id.'
+  - 'Datos: la migracion solo crea weekly_session_targets vacia, sin leer ni reescribir
+    filas ni backfill (miembro sin fila = 3, coherente con D09 y el contrato). Declarado
+    con changes_data true, estado previo, transformacion y test test_weekly_session_target_migration_keeps_existing_data
+    (upgrade desde 0012 con filas, tabla vacia con indice unico, una cabeza, downgrade/upgrade
+    conserva filas), siguiendo el patron del test de 0012. No hay cambio persistido
+    no declarado.'
+  - 'Regresion test_reset_covers_every_table_with_a_member_id (tests/test_dem.py:187):
+    exige ''delete(<ClassName>)'' en el texto de seed_demo.py para toda tabla con
+    member_id; el plan anade delete(WeeklySessionTarget).where(member_id.in_(ids))
+    en reset (y su import), que cumple la comprobacion. No hay otro sitio del codigo
+    base que enumere tablas con member_id (git grep de BodyMeasurement solo da models,
+    body/measurements y seed_demo).'
+  - 'Formulas de racha: recorrido desde la semana de la primera sesion visible hasta
+    lunes actual - 7, cumplida si sesiones >= objetivo vigente de su lunes (mayor
+    effective_from <= lunes, o 3), current = racha que acaba en la ultima semana completa,
+    best = mas larga. TRP-005 (3,4,3 + actual 1 -> 3/3, sessions 1, target 3) ok;
+    TRP-006 (actual con 3 no cuenta -> 3) ok; TRP-007 (3,3,2,3 -> current 1, best
+    2) ok; TRP-008 (quitar una sesion de la semana mas antigua -> 2/2; DELETE /sessions/{id}
+    es borrado logico y visible() lo excluye) ok; TRP-004 (3 semanas con 3 bajo defecto,
+    cambio a 4 efectivo el lunes siguiente -> 3 y una semana con 3 bajo 4 no cumple,
+    porque cada semana usa el objetivo de su lunes) ok; TRP-009 (domingo 23:30 Madrid
+    = 22:30 UTC = lunes 00:30 Helsinki; con reloj miercoles 2026-01-14 la semana del
+    5 al 11 tiene 3 en Madrid y 2 en Helsinki, la sesion pasa a la semana actual)
+    ok.'
+  - 'Contrato: GET/PUT /training/target y GET /progress/training con los cuerpos y
+    codigos del contrato (200, 422 invalid_target; next = {sessions_per_week, effective_from}
+    o null; reemplazo de un cambio pendiente por un segundo PUT; target de /progress/training
+    con los mismos campos; GET /progress/week intacto segun D14, que HIS-005 exige).
+    Suposiciones 1-9 no contradicen el contrato.'
+  - 'Suposiciones que amplian el contrato sin contradecirlo (no bloquean): (a) un
+    PUT igual al objetivo vigente no inserta fila y deja next null (cancela el pendiente);
+    (b) 4.0 se rechaza como no entero (el contrato dice ''integer''; TRP-003 solo
+    fija 0, 15, 2.5 y ausente); (c) al aplicar el PUT se borran filas con effective_from
+    posterior al lunes actual. El plan las declara y las prueba.'
+  - 'Observaciones para implement: (1) convertir started_at con clock.aware(...) antes
+    de .astimezone(zone), como hace todo el codigo existente, para no depender del
+    manejo de datetimes sin zona en SQLite; (2) la lectura de la racha debe usar la
+    zona actual del miembro tanto para agrupar como para el lunes actual; (3) en el
+    backend contracts.lock fija session-api en 2d39... (rev 9835081) mientras la request
+    lista session-api e9a8205 (4e6dd...): es el cambio new_records de T03, fuera del
+    alcance de T02 y el plan correctamente no toca contracts/.'
+  conclusion: 'El plan cubre el alcance revisado (schema, target_api, training_progress,
+    trp_tests): casos TRP-001..009 con nombres exactos, cabeza unica 0013 sobre 0012
+    con el assert de cabeza actualizado, cambio de datos declarado con transformacion
+    y test, regresion de seed y de migraciones tratadas, y formulas coherentes con
+    los ejemplos del contrato y los casos. Ninguna suposicion contradice el contrato.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 62337571f5cc7d753ffc2068c2071a08ead9e449bba0aa81be764afa78abe32e
+    review: *id001
+  target_api:
+    fingerprint: be959b313b8446f1ca87dfbfd916bf01b7ae249469267d37b1a1d36f5f237ea3
+    review: *id001
+  training_progress:
+    fingerprint: 8b88efbceedd8fb39173290dec2b34b9fe08851df47d5e5faad64ab29d8c4695
+    review: *id001
+  trp_tests:
+    fingerprint: 0c71ca86845c2ecacc8f343842344b7f5721b04cbaeec37448d18a9660269275
+    review: *id001
+markdown_sha256: 81747b88de8d1281fe03f83bbb48fb6eba7b4f9543b14c48068293a73e0a84e9
+completed_phases:
+- schema
+- target_api
+- training_progress
+- trp_tests
+plan_check:
+  tested: 5f577c0d4ae1e0483b648addb49559176b11cf25
+  markdown_sha256: 81747b88de8d1281fe03f83bbb48fb6eba7b4f9543b14c48068293a73e0a84e9
+  review:
+    examined:
+    - plan.md reviewed (4 phases, 9 verification_parts)
+    - diff a2fb304..5f577c0 (11 paths)
+    - junit-0.xml of the latest attempt (341 tests, 0 failures)
+    evidence:
+    - 'schema: 0013_weekly_session_target (down_revision 0012_body_measurements),
+      WeeklySessionTarget model with unique (member_id, effective_from), reset in
+      app/seed_demo.py deletes WeeklySessionTarget; test_weekly_session_target_migration_keeps_existing_data
+      passes (existing rows intact, single head, downgrade/upgrade roundtrip); the
+      T01 head assertion was updated to the new head'
+    - 'target_api: app/progress/target.py with GET/PUT /training/target, raw_body
+      validation giving 422 invalid_target, pending change replaced by a second PUT,
+      PUT equal to the current target clears next'
+    - 'training_progress: app/progress/streak.py recomputes streak at read from visible
+      sessions in the member zone per Monday week with the target in effect for that
+      week; GET /progress/training composes week_progress, active_days, target and
+      streak; GET /progress/week untouched'
+    - 'trp_tests: nine TRP tests appear in the junit with classname tests.test_trp
+      and exact names (TRP-003 is a single non-parametrized test after a fix); openapi
+      test added'
+    - 'Deviation: tests/test_progress.py was listed in training_progress paths but
+      not changed; no behavior missing'
+    conclusion: All four phases and nine verification parts are implemented and the
+      full suite passes; no missing work found.
+    data_changes: []
+tested: 5f577c0d4ae1e0483b648addb49559176b11cf25
+configuration_specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+local_attempts:
+- attempt: ef02589e2cb04aa7
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 5f577c0d4ae1e0483b648addb49559176b11cf25
+    contracts:
+      contracts:
+        progress-api:
+          path: progress-api.md
+          revision: e9a82058be9ffd982cc8f31cb0157705c31c3c7d
+          sha256: 5d5754f942a654d72a2dd17ad2a0794b44c291ddd0c0615063526ef141a1d4af
+      points:
+        TRP-001/task-part: 6a114a22a294d48c792b99d8ee998cd1081fd98a3a6259ea3f0a48094964da47
+        TRP-002/task-part: c5bdaa7cf70bb176b8f891c1b922e925245c549bd09cb26ef4d4dea3228b8126
+        TRP-003/task-part: 1fa5426a2f743c27746553660208cea2d3ae91fb9b57b382b69634d0f645287d
+        TRP-004/task-part: a343f97eaa06301d51c447d7585f2889a80e09cdbdc43dbc81cf7f9370e0e338
+        TRP-005/task-part: 4a0099c8551bc9225777f0aaf71aeeff349a3466ae176025f8786ae2e03b50d4
+        TRP-006/task-part: a9c0ce3083350a7c13bb33326ec5d581f9ece43814a17f1173b7f365984b3526
+        TRP-007/task-part: e0701d11e02f0ce6fa3defb66f17158f40cfbd6fdd7fa843157b0836ec66c34a
+        TRP-008/task-part: 77acff058aa2257573b4671ca77f38d12a44fde52511ec1779f1fdb847523db2
+        TRP-009/task-part: 387349a00a8f66bac892bbf7e3633b4b2812a5062ba18abdfbf34f8c9840675e
+        TASK/phase-schema: de87b0a89bc1930fdc0e05351c3acce642e02b93b4100e4f73d193d6ea4710b5
+    environment: {}
+  reports:
+    junit-0.xml: 10aa8b80db1a93f80eba096804036b504e3c0ce7ee88146ede737f03e8ec9048
+  log: e124ba6fecce8748a5fd9ca08ee69ca9809a09b0eaa1041440b185e98564587d
+  specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-08ab-progress-measures-records-T02-fitos-backend/38203ad0bb60b469d59fe0801e1bb437731b779ff5b15c166f62e1f5f1f51674/ef02589e2cb04aa7

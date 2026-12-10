@@ -20,3 +20,12 @@ def test_openapi_describes_the_measurement_routes():
     for verb, route in (('post', '/api/measurements'), ('put', '/api/measurements/{measurement_id}')):
         assert paths[route][verb]['requestBody']['required'] is True
     assert 'from' in app.openapi()['components']['schemas']['BodyProgress']['properties']
+
+
+def test_openapi_describes_the_training_routes():
+    paths = app.openapi()['paths']
+    assert set(paths['/api/training/target']) == {'get', 'put'}
+    assert '200' in paths['/api/training/target']['get']['responses']
+    assert {'200', '422'} <= set(paths['/api/training/target']['put']['responses'])
+    assert paths['/api/training/target']['put']['requestBody']['required'] is True
+    assert '200' in paths['/api/progress/training']['get']['responses']
