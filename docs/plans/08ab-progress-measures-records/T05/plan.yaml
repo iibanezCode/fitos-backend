@@ -1,0 +1,140 @@
+schema: 1
+phases:
+- id: weekday_schedule
+  goal: Sesiones en lunes, miercoles y viernes y las de la semana actual anteriores
+    a hoy
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py::test_the_demo_member_has_twelve_weeks_of_finished_sessions
+  - tests/test_dem.py::test_reset_removes_only_the_demo_data
+  - tests/test_dem.py::test_running_the_seed_twice_changes_nothing
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_twelve_weeks_of_finished_sessions
+- id: streak_stays
+  goal: La racha del seed sigue en 12 semanas con la semana actual sin contar
+  review_depends_on:
+  - weekday_schedule
+  changes_data: false
+  paths:
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py::test_the_demo_member_has_measurements_and_a_streak
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_measurements_and_a_streak
+verification_parts:
+- case: DEM-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_twelve_weeks_of_finished_sessions
+- case: DEM-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_measurements_and_a_streak
+repo: fitos-backend
+task: T05
+proposal: 08ab-progress-measures-records
+revision: 4620cbcaa463db194ac97a2af61bb95202ce1e14
+base: f3c87df3e01b6820826bc8006212aaf16709bb85
+agreement: 70e9317e3b4fb3b2bfab77b1242d842ad5d2641c04b0ca5111c022c193f69503
+task_definition:
+  id: T05
+  repo: fitos-backend
+  title: Seed sessions on Monday, Wednesday and Friday and in the current week
+  depends_on:
+  - T04
+  addresses:
+  - T04
+  cases:
+  - DEM-005
+  - DEM-010
+review:
+  reason: Add T05 backend addressing T04 so the demo seed fills the current week
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T04
+    repo: fitos-backend
+    reason: DEM-005 changed; T04 is implemented and stays as it is, T05 adapts it
+    source: declared
+  - task: T05
+    repo: fitos-backend
+    reason: task added in review
+    source: declared
+  decisions: []
+state: planned
+dependencies:
+  T04:
+    repo: fitos-backend
+    commit: 0e9e726a21def146f42d895258dcb173093a97ba
+    tested: 89611a5cf500ee2804a4f9262236eff4bc54a361
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md de T05 (fases weekday_schedule y streak_stays)
+  - propose.yaml review y decisions.md D07, D10, D16
+  - spec-deltas/delta_DEM.md DEM-R03, DEM-005, DEM-010
+  - fitos-backend f3c87df app/seed_demo.py (SESSION_DAYS, seed_history, seed_progress,
+    reset)
+  - fitos-backend f3c87df tests/test_dem.py (DEM-005, DEM-008, DEM-009 idempotencia,
+    DEM-010)
+  - fitos-backend f3c87df app/progress/streak.py
+  evidence:
+  - SESSION_DAYS actual (1,3,5) es martes/jueves/sabado; el plan lo pasa a (0,2,4)
+    lunes/miercoles/viernes, un dia por rutina activa, como exige DEM-005 modificado
+    y D16.
+  - 'seed_history actual recorre 12 semanas (0..11) con lunes monday-7*(12-k); el
+    plan extiende a k=0..12 y filtra day < today en la semana actual: 36 completas
+    + sesiones previas a hoy, sin sesion de hoy ni futura. Con el reloj fijo (jueves
+    2026-01-01 Madrid, 00:30 local) salen lunes 29 y miercoles 31 dic: 2 sesiones,
+    total 38; el finished_at (18:30+50-75 min del 31 dic) queda antes del reloj (23:30
+    UTC).'
+  - 'Peso: base+paso*k; el test compara semanas 11 y 0 (index (local-first_monday)//7),
+    que no cambia al anadir k=12; la progresion continua en la semana actual.'
+  - 'Determinismo: horas y pesos son funciones puras de k/slot, sin azar; el test
+    existente compara shape() antes y despues de --reset y el plan lo mantiene. Idempotencia:
+    test_running_the_seed_twice_changes_nothing (dump igual) esta en la fase; seed
+    no cambia el flujo de miembro existente.'
+  - 'Reset: el plan actualiza el conteo de DEM-008 de 36 a 38 (test_dem.py linea 180);
+    unico otro 36 es DEM-005 (linea 242), tambien actualizado. No hay otros usos de
+    SESSION_DAYS/HISTORY_WEEKS fuera de seed_demo.py y test_dem.py.'
+  - 'Racha: streak.py recorre desde la primera semana hasta current_monday-7 y nunca
+    cuenta la semana actual (D10); con target 3 en monday-84 y 12 semanas de 3 sesiones,
+    current_weeks==12 con cualquier dia de ejecucion. La fase streak_stays endurece
+    >=4 a ==12, consistente con DEM-010 (al menos 4) y con la semana actual sin contar.
+    El objetivo sigue anclado a monday-84 y el test lo comprueba.'
+  - 'changes_data false es correcto: solo filas demo bajo FITOS_ALLOW_DEMO_SEED, sin
+    esquema ni migracion; la limitacion (miembro ya sembrado necesita --reset) esta
+    declarada.'
+  - 'Observacion no bloqueante: los tests solo cubren un dia fijo (jueves); lunes
+    (0 sesiones) y sabado/domingo (3) quedan sin probar, pero el filtro day < today
+    estricto del plan cubre la regla de DEM-005 y la verificacion exigida es un caso
+    con dia conocido.'
+  conclusion: El plan T05 cubre DEM-005 (lun/mie/vie, 12 semanas x3 = 36, semana actual
+    con las sesiones de dias anteriores a hoy, peso del lift principal creciente,
+    determinismo, idempotencia y reset con conteo 38) y DEM-010 (racha 12 con la semana
+    actual sin contar). Sin hallazgos ni cambios de datos no declarados.
+  data_changes: []
+phase_reviews:
+  weekday_schedule:
+    fingerprint: 707d1baffa229eae8f729f628dd9f131a08b1ef65d2bf5fd7628a53b65d17adc
+    review: *id001
+  streak_stays:
+    fingerprint: 157a372ae8f0ea76460500f0a7425ab7dc05dbcbb133299dbfb318a00206d2ad
+    review: *id001
+markdown_sha256: 9ef5d6a7637ff8e13536bc3c025ab33f3ae7cde1ef537fd62ea2f2dd448e2550
+completed_phases: []
