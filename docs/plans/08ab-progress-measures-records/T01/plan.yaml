@@ -1,0 +1,249 @@
+phases:
+- id: schema
+  goal: Add the body_measurements table and BodyMeasurement model without touching
+    existing rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0011_routine_lifecycle; no body_measurements table exists; members and every
+    other table may hold rows.
+  transformation: Upgrade to 0012_body_measurements creates the new empty table body_measurements
+    (id, member_id FK to members, date, weight_kg, waist_cm, note, created_at, updated_at)
+    with a unique index on (member_id, date); no existing row is read or rewritten.
+    Downgrade drops the table and its measurements, which is for development only.
+  paths:
+  - alembic/versions/0012_body_measurements.py
+  - app/models.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_body_measurements_migration_keeps_existing_data
+- id: body_api
+  goal: Measurement CRUD, validation, member-timezone dates and the GET /progress/body
+    summary exactly as the progress-api contract
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/progress/measurements.py
+  - app/progress/body.py
+  - app/progress/schemas.py
+  - app/progress/router.py
+  - app/main.py
+  tests:
+  - tests/test_bdy.py
+- id: contract
+  goal: Pin progress-api at e9a8205 and describe the new routes and codes in OpenAPI
+  review_depends_on:
+  - body_api
+  changes_data: false
+  paths:
+  - contracts/progress-api.md
+  - contracts.lock
+  - tests/test_progress_openapi.py
+  artifacts:
+  - repo: fitos-docs
+    path: contracts/progress-api.md
+    commit: e9a82058be9ffd982cc8f31cb0157705c31c3c7d
+  tests:
+  - tests/test_progress_openapi.py
+  - tests/test_auth_contract.py
+- id: bdy_tests
+  goal: The eleven BDY case tests against the real routes
+  review_depends_on:
+  - body_api
+  changes_data: false
+  paths:
+  - tests/test_bdy.py
+  tests:
+  - tests/test_bdy.py
+verification_parts:
+- case: BDY-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_a_measurement_is_saved
+- case: BDY-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_a_date_holds_one_measurement
+- case: BDY-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_an_invalid_measurement_is_rejected
+- case: BDY-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_a_measurement_can_be_edited
+- case: BDY-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_a_measurement_can_be_deleted_after_confirming
+- case: BDY-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_another_member_s_measurements_are_unreachable
+- case: BDY-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_the_latest_measurement_is_the_most_recent_date
+- case: BDY-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_the_trend_appears_at_the_third_measurement
+- case: BDY-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_the_trend_falls_back_to_14_days
+- case: BDY-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_hoy_gets_a_simple_14_day_change
+- case: BDY-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy
+    name: test_the_waist_chart_needs_three_values
+regression:
+- BDY-001
+- BDY-002
+- BDY-003
+- BDY-004
+- BDY-005
+- BDY-006
+- BDY-007
+- BDY-008
+- BDY-009
+- BDY-010
+- BDY-011
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: 08ab-progress-measures-records
+revision: 9b7af3b10b436e46e187ac6b3f0e28d705520457
+base: 154acc78b150844941c3c77e7a9220e46f461cf2
+agreement: 42a2c3ea45bf40eeb1033f7917772e4617f490c3f2cdd731aab7000001890b0f
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: 'Body measurements: model, API, trend and summary'
+  cases:
+  - BDY-001
+  - BDY-002
+  - BDY-003
+  - BDY-004
+  - BDY-005
+  - BDY-006
+  - BDY-007
+  - BDY-008
+  - BDY-009
+  - BDY-010
+  - BDY-011
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (immutable artifacts, all four phases, verification_parts,
+    regression)
+  - contracts/progress-api.md at e9a82058 section Body measurements
+  - BDY-R01, BDY-R02 and BDY-001..BDY-011 via show.py; propose.yaml test links and
+    decisions D11, D12, D14, D15
+  - 'fitos-backend at 154acc78: alembic/versions (head 0011_routine_lifecycle), contracts.lock,
+    tests/test_auth_contract.py, tests/test_progress_openapi.py, tests/test_migrations.py,
+    tests/conftest.py, app/errors.py, app/progress/router.py and service.py'
+  evidence:
+  - 'Coverage: all 11 cases have one verification_part each, with classname tests.test_bdy
+    and names identical to propose.yaml (including test_another_member_s_measurements_are_unreachable
+    and test_hoy_gets_a_simple_14_day_change); BDY-001 and BDY-004 are shared-contract
+    points whose backend producer tests are the ones linked.'
+  - 'Alembic: the only 0011 file at the SHA is 0011_routine_lifecycle (down 0010_targets)
+    and nothing else follows it; plan makes 0012_body_measurements with down_revision
+    0011_routine_lifecycle and checks the single head in the migration test.'
+  - 'Formulas hand-checked against the contract and cases: BDY-008 gives 79.0/78.5/78.0,
+    window 7, change -1.0; BDY-009 gives one point 79.0 at 14 days (point at -9 has
+    only 2 in its 14-day window), change null; BDY-010 gives -2.0 using [today-13,
+    today] (81.0 at -13 included) and null with two; BDY-007 latest by date; BDY-011
+    waist_chart needs 3 waist values. Trend means using pre-window measurements and
+    count/waist_chart restricted to the window are consistent with the contract wording.'
+  - 'Persisted data: schema phase declares changes_data true with previous_states,
+    transformation (creates an empty table, no row read or rewritten, downgrade drops
+    it) and a test_link to tests.test_migrations::test_body_measurements_migration_keeps_existing_data
+    covering rows at 0011, upgrade to head, downgrade and re-upgrade. data_review
+    candidates (0012 migration and tests/test_migrations.py) are covered; no other
+    persisted-data change found (body_api writes only runtime rows into the new table).'
+  - 'Dependencies: schema -> body_api -> contract and bdy_tests; no cycles; plan has
+    no cross-task dependencies, consistent with request.dependencies empty.'
+  - 'contracts.lock: test_contract_copies_match_the_lock iterates entries and compares
+    the sha256 of each contracts/<name> with its own lock entry, independent per file.
+    Updating only progress-api.md (copy and entry) keeps it green; session-api.md
+    and its entry stay at the old consistent pair. The session-api change in e9a8205
+    only adds new_records (SES-010, T03), so not syncing it in T01 is viable; the
+    plan states the fallback (record a finding) if the harness demands both. The DSDD
+    scripts/reference contain no automatic lock sync, so the manual sync described
+    is the only mechanism and not blocking.'
+  - 'Errors: RequestValidationError maps to invalid_request in app/errors.py, so the
+    plan''s manual body parse (raw_body dependency returning errors without raising,
+    401 and 404 before 422) is needed to produce 422 invalid_measurement; ApiError(status,
+    code, **extra) supports 409 measurement_exists {id} and fields.'
+  conclusion: 'The plan covers the reviewed scope (schema, body_api, contract, bdy_tests)
+    and BDY-001..BDY-011 with exact test names, a single Alembic head 0012 over 0011,
+    formulas consistent with the contract and a declared data change with a migration
+    test. The decision to leave session-api and its lock entry untouched is viable
+    with test_contract_copies_match_the_lock. Non-blocking notes for the implementer:
+    (a) body_api says the write routes ''leen await request.body()'' while assumption
+    1 says routes stay sync with an async raw_body dependency; follow the dependency
+    approach; (b) json.loads with parse_float=Decimal still yields float for NaN/Infinity
+    constants, which must be treated as range; (c) tests/test_bdy.py is listed in
+    both body_api and bdy_tests paths, which is harmless but should be created once.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: d49a0ed53db1fa361976da54f85124fcba508a9089cfb9c1e1d5c8df1790a433
+    review: *id001
+  body_api:
+    fingerprint: 587af6eeaa931efadf550e8a31efc3ee373668bbcd174503791f7e06e93c3e93
+    review: *id001
+  contract:
+    fingerprint: 6edd7fb4cef7bc8d5c077faa78e70d66ca4e27d55b7084e2f302a499a9c57deb
+    review: *id001
+  bdy_tests:
+    fingerprint: ba38d001aa30b69e0352c3e9197a89588652a69221dc1d72523bf7b384f1d883
+    review: *id001
+markdown_sha256: 27513f6d169534f09fce025aa0941f059addc61aba1793e341107ced894a6cef
+completed_phases: []
