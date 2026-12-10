@@ -162,7 +162,7 @@ task_definition:
   - RTN-015
   - RTN-016
 review: {}
-state: planned
+state: implementing
 dependencies: {}
 independent_review: &id001
   examined:
