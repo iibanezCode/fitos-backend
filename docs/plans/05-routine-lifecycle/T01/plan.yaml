@@ -162,7 +162,7 @@ task_definition:
   - RTN-015
   - RTN-016
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -201,4 +201,92 @@ phase_reviews:
     fingerprint: daff467ae6340828fa1220dd3b90f5db2f7759935b3eac5cd1b337036aae4b00
     review: *id001
 markdown_sha256: 62bb04e00ba544e855937876b4c119754857b9aec7f7a1fc3e751246c1f7a3e6
-completed_phases: []
+completed_phases:
+- schema
+- routines_api
+- session_guard
+- contract
+- lifecycle_tests
+plan_check:
+  tested: 15076af825069dfc58bd7ee39eb3cc5c7eda639b
+  markdown_sha256: 62bb04e00ba544e855937876b4c119754857b9aec7f7a1fc3e751246c1f7a3e6
+  review:
+    examined:
+    - plan.md revisado y plan.yaml (5 fases, 7 verification_parts)
+    - diff 42ccc7c..15076af (13 ficheros de código y tests, más docs/plans del harness)
+    - intento de suite 033a8dddc03846ca y su junit-0.xml (305 casos, 0 fallos)
+    - finding no bloqueante F2ff3e24 sobre session-api
+    evidence:
+    - 'schema: existen 0011_routine_lifecycle (add/drop de archived_at y deleted_at)
+      y las dos columnas en Routine; test_routine_lifecycle_migration_keeps_existing_routines
+      pasa en el JUnit.'
+    - 'routines_api: owned filtra deleted_at; editable da 409 routine_archived; duplicate,
+      archive, restore y delete_routine; list_routines con archived; campo archived
+      y 4 rutas nuevas; test_routines_are_ordered_by_last_performed_then_name ampliado
+      y OK.'
+    - 'session_guard: workouts.service.start lanza 409 routine_archived antes de escribir
+      y se documenta en el router; lo cubren RTN-013 y RTN-015 y tests/test_ses.py
+      sigue en verde.'
+    - 'contract: test_rtn_openapi.py sustituye la aserción de no-lifecycle por las
+      rutas, el parámetro archived y los códigos 201/200/204/409; routines-api.md
+      y contracts.lock sincronizados por el harness a 9835081 y test_auth_contract
+      en verde.'
+    - 'lifecycle_tests: los 6 tests de tests.test_rtn_lifecycle aparecen en el JUnit
+      con el classname y name exactos de verification_parts y todos OK; RTN-008 también.'
+    - 'Desviación declarada: la fase contract pedía fijar session-api en 9835081,
+      pero el harness no sincroniza ese contrato ni permite editar contracts.lock
+      a mano; contracts/session-api.md y su entrada del lock quedan en b8d757e y se
+      registró el finding F2ff3e24 (no bloqueante) para corregir la propose.'
+    conclusion: 'El código y las pruebas cubren las 5 fases y los 7 puntos de verificación,
+      con la suite completa en verde. Única carencia: el pin de session-api de la
+      fase contract, ya registrado como finding no bloqueante para revisar en la propose.
+      No se ejecutaron pruebas manuales ni se comprobó semántica más allá de lo que
+      cubren los tests.'
+tested: 15076af825069dfc58bd7ee39eb3cc5c7eda639b
+configuration_specs_sha: 46621ede1cfbbac4c0d3668916a3e662a2a10513
+local_attempts:
+- attempt: 033a8dddc03846ca
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 15076af825069dfc58bd7ee39eb3cc5c7eda639b
+    contracts:
+      contracts:
+        routines-api:
+          path: routines-api.md
+          revision: 9835081ab548561fa87078dcec6f3a7a4dd115ea
+          sha256: a85c1340d6694a7626ae08b19b527c3d950cd5f3534b6f3c33e8f0bbcaddc973
+      points:
+        RTN-008/task-part: c989e8cbfa70f6594f343bee1a36bdafa1c08cff412ed46a792f2486ec522de6
+        RTN-011/task-part: 2590f1a72e43239a8a52ce837eeb970299a10094a3238632a631bca09566e346
+        RTN-012/task-part: a8fd52925652a52cb797f863e972c2222d3f790c75a3ebe3af620ff1bd222683
+        RTN-013/task-part: 47cdb7d750fb33c001e6411427f36d5b972da60e6465c12f58b7f2943f5af6fa
+        RTN-014/task-part: 9983727c20fd53c3a1bd5eff421f3d0e9b208132db28eee7cc892e0900a145f8
+        RTN-015/task-part: 1b408f65747de46281b6deae4d4219f306a2ce578fc0e7ed9010a1fcc98f05e3
+        RTN-016/task-part: 28d223d5c809d25b116ead0d4bf07044b92f08f195fb7c698e022f4689815426
+        TASK/phase-schema: 4c0d6a2194e8f9039dfb5f7c450a0037336c2a6e3361ad09134241bc8f48c1ec
+        TASK/phase-routines_api: 43e07086a3ba3f0bdbf8485b65388202cd992d7e95d437ac35618be0f3e86bd7
+    environment: {}
+  reports:
+    junit-0.xml: b1da21c703482a3604ff815d81677de66193ba271930acfcc420bf8afb35416a
+  log: 78d673b7da95494a670a721513ac3cb351f0eae45c04c6813a5428555636f26e
+  specs_sha: 46621ede1cfbbac4c0d3668916a3e662a2a10513
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-05-routine-lifecycle-T01-fitos-backend/36eadf15c4e092e5423cfa555373e8dfec28a7fbd95b5db5ca4ec84d47e12c0d/033a8dddc03846ca
