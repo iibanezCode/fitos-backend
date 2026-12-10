@@ -77,7 +77,7 @@ review:
     reason: task added in review
     source: declared
   decisions: []
-state: implementing
+state: implemented
 dependencies:
   T04:
     repo: fitos-backend
@@ -137,4 +137,64 @@ phase_reviews:
     fingerprint: 157a372ae8f0ea76460500f0a7425ab7dc05dbcbb133299dbfb318a00206d2ad
     review: *id001
 markdown_sha256: 9ef5d6a7637ff8e13536bc3c025ab33f3ae7cde1ef537fd62ea2f2dd448e2550
-completed_phases: []
+completed_phases:
+- weekday_schedule
+- streak_stays
+plan_check:
+  tested: ce7ad0eea70bfc9c8cb68c74ffb066b92456bc8c
+  markdown_sha256: 9ef5d6a7637ff8e13536bc3c025ab33f3ae7cde1ef537fd62ea2f2dd448e2550
+  review:
+    examined:
+    - plan.md reviewed (2 phases, 2 verification_parts)
+    - diff f3c87df..ce7ad0e (app/seed_demo.py, tests/test_dem.py)
+    - local suite attempt junit
+    evidence:
+    - 'weekday_schedule: SESSION_DAYS=(0,2,4); seed_history loops weeks 0..12 and
+      skips days >= today; test DEM-005 asserts weekdays 0/2/4, 12 weeks x3 plus 2
+      in the current week (38), none >= today, main lift weight week11>week0, progress/week
+      == 2 sessions and matching volume, determinism after --reset; DEM-008 count
+      updated to 38'
+    - 'streak_stays: DEM-010 test asserts streak current_weeks == 12 and target 3'
+    - test names and classname tests.test_dem match verification_parts
+    conclusion: 'Both phases implemented and tested; no missing work. Limit: tests
+      cover a single fixed day (Thursday), SQLite only.'
+    data_changes: []
+tested: ce7ad0eea70bfc9c8cb68c74ffb066b92456bc8c
+configuration_specs_sha: 850832ef1ca7c111dae518cadd51777a9e8ecd05
+local_attempts:
+- attempt: e45b55e466ac4d09
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: ce7ad0eea70bfc9c8cb68c74ffb066b92456bc8c
+    contracts:
+      contracts: {}
+      points:
+        DEM-005/task-part: c87f200c808769c40de0654d06e2a515254d7c3c796e1af857f03681a6ca39f1
+        DEM-010/task-part: e0c4749e57dae9f60df367354046e00b65c3376f154824359b3a47e9ddc0bc44
+        TASK/phase-weekday_schedule: 354372fdba5a77a020c3d1f4e852a653fc2eb37ba3211f95532e6c9fe0483898
+        TASK/phase-streak_stays: 827d89faa282a38fd6c402b0977c29fd72b76f32c035861211a989aea4e43038
+    environment: {}
+  reports:
+    junit-0.xml: 3cdcca1dbc521ad45c893f85f09b4026f57e1dd395a469b54d61e90a8e8333b7
+  log: 0ee70c1e60aa683cdbaede6973d567505c46823734042a99e653e808e4bfcf1b
+  specs_sha: 850832ef1ca7c111dae518cadd51777a9e8ecd05
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-08ab-progress-measures-records-T05-fitos-backend/5e2a47275ddd7818b8b528b7fb1a51916cb45ae3806ccce6ee04efd6d3ae92a9/e45b55e466ac4d09
