@@ -82,7 +82,7 @@ ROUTINES = [
     ]),
 ]
 HISTORY_WEEKS = 12
-SESSION_DAYS = (1, 3, 5)  # days after the Monday of each calendar week (Tue, Thu, Sat), one per active routine
+SESSION_DAYS = (0, 2, 4)  # days after the Monday of each calendar week (Mon, Wed, Fri), one per active routine
 MEASUREMENT_OFFSETS = range(-82, 1, 2)  # days relative to today: 42 measurements, the last one today
 WEIGHT_START, WEIGHT_END = Decimal('84.0'), Decimal('79.5')
 WAIST_START, WAIST_END = Decimal('92.0'), Decimal('87.5')
@@ -115,16 +115,19 @@ def seed_routines(db, member, today):
 
 
 def seed_history(db, member, today):
-    """36 finished sessions: three in each of the 12 complete Monday-Sunday weeks before the current one.
+    """36 finished sessions in the 12 complete Monday-Sunday weeks before the current one (Mon, Wed, Fri),
+    plus those sessions of the current week that fall strictly before today (none today or later).
 
-    The current week gets none (keeps the total at 36; the streak never counts the current week).
+    The streak never counts the current week. Weights continue the routine's weekly progression.
     """
     zone = local_zone(member)
     active = [spec for spec in ROUTINES if not spec[2]]
     monday = today - timedelta(days=today.weekday())
-    for week in range(HISTORY_WEEKS):
+    for week in range(HISTORY_WEEKS + 1):  # the last one is the current week
         for slot, (name, _, _, exercises) in enumerate(active):
             day = monday - timedelta(days=7 * (HISTORY_WEEKS - week)) + timedelta(days=SESSION_DAYS[slot])
+            if day >= today:
+                continue
             started = local_at(zone, day, 18, 30 + (week * 5 + slot * 7) % 20)
             routine = db.scalar(select(Routine).where(Routine.member_id == member.id, Routine.name == name))
             session = start_from_routine(db, member, routine, started)
