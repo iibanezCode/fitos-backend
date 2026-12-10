@@ -269,7 +269,7 @@ def test_finishing_returns_the_summary(member_client, fake_clock):
     assert result.status_code == 201, result.text
     answer = result.json()
     assert answer['session']['id'] == draft['id']
-    assert answer['summary'] == {'duration_s': 91, 'sets': 1, 'volume_kg': 100.0}
+    assert answer['summary'] == {'duration_s': 91, 'sets': 1, 'volume_kg': 100.0, 'new_records': []}
     assert datetime.fromisoformat(answer['session']['finished_at']).tzinfo is not None
     assert member_client.get(PATH).status_code == 204
 
@@ -306,7 +306,7 @@ def test_a_zero_load_set_completes_and_adds_zero_volume(member_client):
     draft = save(member_client, data).json()['draft']
     result = finish_request(member_client, draft['version'])
     assert result.status_code == 201
-    assert result.json()['summary'] == {'duration_s': 0, 'sets': 2, 'volume_kg': 10.0}
+    assert result.json()['summary'] == {'duration_s': 0, 'sets': 2, 'volume_kg': 10.0, 'new_records': []}
 
 
 def test_pending_sets_never_reach_history_or_progreso(member_client, engine):

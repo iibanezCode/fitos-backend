@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy.orm import Session
 
-from app.models import Member, WorkoutSession
+from app.models import Member, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
 from tests.test_acc_profile import profile
 from tests.test_rtn import create, headers, member_client
 
@@ -151,3 +151,134 @@ def test_the_week_route_is_unchanged_and_training_needs_a_session(member_client,
     anonymous = client_factory()
     assert anonymous.get(TRAINING).status_code == 401
     assert anonymous.get(TARGET).status_code == 401
+
+
+RECORDS = '/api/progress/records'
+EXERCISES = '/api/progress/exercises'
+VOLUME = '/api/progress/volume'
+
+
+def catalog(client):
+    rows = client.get('/api/exercises').json()
+    return rows[0]['id'], rows[1]['id']
+
+
+def lifted(client, engine, day, work, pending=(), hour=10):
+    """Insert a finished session on `day` with {exercise_id: [(weight, reps), ...]} completed sets."""
+    routine = create(client, f'L{day}{hour}{len(work)}')
+    with Session(engine) as db:
+        member = db.query(Member).one()
+        started = datetime.combine(day, time(hour, 0), tzinfo=MADRID).astimezone(timezone.utc)
+        row = WorkoutSession(member_id=member.id, routine_id=UUID(routine['id']), routine_name='R',
+                             started_at=started, finished_at=started + timedelta(minutes=30))
+        db.add(row); db.flush()
+        for position, (exercise_id, sets) in enumerate(work.items()):
+            line = WorkoutSessionExercise(session_id=row.id, position=position, exercise_id=UUID(exercise_id))
+            db.add(line); db.flush()
+            done = [(w, r, True) for w, r in sets] + [(w, r, False) for w, r in pending]
+            for index, (weight, reps, completed) in enumerate(done):
+                db.add(WorkoutSessionSet(session_exercise_id=line.id, position=index, weight_kg=weight,
+                                         reps=reps, completed=completed))
+        db.commit()
+        return str(row.id)
+
+
+def test_the_record_is_the_heaviest_set_per_exercise(member_client, engine):
+    bench, _ = catalog(member_client)
+    lifted(member_client, engine, week_monday(3), {bench: [(100, 5)]})
+    lifted(member_client, engine, week_monday(2), {bench: [(100, 8), (90, 10)]}, pending=[(120, 5)])
+    lifted(member_client, engine, week_monday(1), {bench: [(100, 8)]})
+    exercises = member_client.get(RECORDS).json()['exercises']
+    assert [(e['exercise_id'], e['weight_kg'], e['reps'], e['date']) for e in exercises] == [
+        (bench, 100.0, 8, week_monday(2).isoformat())]
+    assert exercises[0]['name']
+
+
+def test_the_best_session_is_the_one_with_the_highest_volume(member_client, engine):
+    bench, _ = catalog(member_client)
+    lifted(member_client, engine, week_monday(3), {bench: [(100, 80)]})
+    best = lifted(member_client, engine, week_monday(2), {bench: [(105, 100)]})
+    lifted(member_client, engine, week_monday(1), {bench: [(100, 90)]})
+    body = member_client.get(RECORDS).json()
+    assert body['best_session'] == {'session_id': best, 'routine_name': 'R', 'volume_kg': 10500.0,
+                                    'date': week_monday(2).isoformat()}
+    assert body['longest_streak_weeks'] == member_client.get(TRAINING).json()['streak']['best_weeks']
+    assert member_client.get(RECORDS).json()['exercises'][0]['weight_kg'] == 105.0
+
+
+def test_zero_load_sets_make_no_record(member_client, engine):
+    bench, _ = catalog(member_client)
+    lifted(member_client, engine, week_monday(1), {bench: [(0, 12), (0, 10)]})
+    body = member_client.get(RECORDS).json()
+    assert body['exercises'] == []
+    assert body['best_session']['volume_kg'] == 0.0
+
+
+def test_deleting_the_record_session_falls_back(member_client, engine):
+    bench, _ = catalog(member_client)
+    lifted(member_client, engine, week_monday(2), {bench: [(90, 6)]})
+    newest = lifted(member_client, engine, week_monday(1), {bench: [(100, 5)]})
+    assert member_client.get(RECORDS).json()['exercises'][0]['weight_kg'] == 100.0
+    assert member_client.delete(f'/api/sessions/{newest}', headers=headers(member_client)).status_code == 204
+    after = member_client.get(RECORDS).json()['exercises']
+    assert [(e['weight_kg'], e['reps']) for e in after] == [(90.0, 6)]
+
+
+def test_finishing_reports_the_records_it_beats(member_client, engine):
+    from tests.test_ses import start, payload, save, finish_request
+    bench, other = catalog(member_client)
+    lifted(member_client, engine, week_monday(1), {bench: [(100, 5)]})
+    routine = create(member_client, 'Hoy')
+    draft = start(member_client, routine)
+    ids = [e['exercise_id'] for e in draft['exercises']]
+    data = payload(draft)
+    data['exercises'][0]['sets'][0] = {'weight_kg': 102.5, 'reps': 5, 'completed': True}
+    data['exercises'][1]['sets'][0] = {'weight_kg': 50, 'reps': 5, 'completed': True}
+    # make the first exercise the one that was done before and the second a first-time exercise
+    data['exercises'][0]['exercise_id'] = bench
+    assert bench not in ids[1:]
+    saved = save(member_client, data)
+    assert saved.status_code == 200, saved.text
+    version = saved.json()['draft']['version']
+    result = finish_request(member_client, version)
+    assert result.status_code == 201, result.text
+    records = result.json()['summary']['new_records']
+    assert [(r['exercise_id'], r['weight_kg'], r['reps']) for r in records] == [(bench, 102.5, 5)]
+    assert records[0]['name']
+    assert ids[1] not in [r['exercise_id'] for r in records]
+
+
+def test_an_exercise_shows_its_top_set_and_volume_per_session(member_client, engine):
+    bench, other = catalog(member_client)
+    old = lifted(member_client, engine, week_monday(12), {bench: [(200, 5)]})
+    first = lifted(member_client, engine, week_monday(5), {bench: [(60, 10), (80, 5)], other: [(10, 10)]})
+    second = lifted(member_client, engine, week_monday(3), {bench: [(80, 8), (80, 6)]})
+    third = lifted(member_client, engine, week_monday(1), {bench: [(85, 5)]})
+    body = member_client.get(f'/api/progress/exercises/{bench}').json()
+    assert body['exercise_id'] == bench
+    assert body['points'] == [
+        {'session_id': first, 'date': week_monday(5).isoformat(), 'top_weight_kg': 80.0, 'top_reps': 5, 'volume_kg': 1000.0},
+        {'session_id': second, 'date': week_monday(3).isoformat(), 'top_weight_kg': 80.0, 'top_reps': 8, 'volume_kg': 1120.0},
+        {'session_id': third, 'date': week_monday(1).isoformat(), 'top_weight_kg': 85.0, 'top_reps': 5, 'volume_kg': 425.0}]
+    assert old not in [p['session_id'] for p in body['points']]
+    assert {e['exercise_id'] for e in member_client.get(EXERCISES).json()} == {bench, other}
+    assert member_client.get(f'/api/progress/exercises/{uuid4_str()}').status_code == 404
+
+
+def uuid4_str():
+    from uuid import uuid4
+    return str(uuid4())
+
+
+def test_weekly_volume_covers_twelve_weeks(member_client, engine):
+    bench, _ = catalog(member_client)
+    lifted(member_client, engine, week_monday(0), {bench: [(10, 10)]})
+    lifted(member_client, engine, week_monday(2), {bench: [(50, 10)]})
+    lifted(member_client, engine, week_monday(2), {bench: [(20, 5)]}, hour=18)
+    lifted(member_client, engine, week_monday(12), {bench: [(999, 9)]})
+    weeks = member_client.get(VOLUME).json()['weeks']
+    assert [w['week_start'] for w in weeks] == [week_monday(n).isoformat() for n in range(11, -1, -1)]
+    by = {w['week_start']: w for w in weeks}
+    assert by[week_monday(2).isoformat()] == {'week_start': week_monday(2).isoformat(), 'sessions': 2, 'volume_kg': 600.0}
+    assert by[week_monday(0).isoformat()]['sessions'] == 1 and by[week_monday(0).isoformat()]['volume_kg'] == 100.0
+    assert by[week_monday(1).isoformat()] == {'week_start': week_monday(1).isoformat(), 'sessions': 0, 'volume_kg': 0.0}

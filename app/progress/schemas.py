@@ -76,3 +76,53 @@ class TrainingProgress(BaseModel):
     active_days: int
     target: Target
     streak: Streak
+
+
+class ExerciseRecord(BaseModel):
+    exercise_id: UUID
+    name: str
+    weight_kg: float
+    reps: int
+    date: date
+
+
+class BestSession(BaseModel):
+    session_id: UUID
+    routine_name: str
+    volume_kg: float
+    date: date
+
+
+class RecordsResponse(BaseModel):
+    exercises: list[ExerciseRecord]
+    best_session: BestSession | None
+    longest_streak_weeks: int
+
+
+class ExerciseRef(BaseModel):
+    exercise_id: UUID
+    name: str
+
+
+class ProgressPoint(BaseModel):
+    session_id: UUID
+    date: date
+    top_weight_kg: float
+    top_reps: int
+    volume_kg: float
+
+
+class ExerciseProgression(BaseModel):
+    exercise_id: UUID
+    name: str
+    points: list[ProgressPoint]
+
+
+class VolumeWeek(BaseModel):
+    week_start: date
+    sessions: int
+    volume_kg: float
+
+
+class VolumeResponse(BaseModel):
+    weeks: list[VolumeWeek]

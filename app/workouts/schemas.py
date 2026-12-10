@@ -84,10 +84,18 @@ class FinishedSessionResponse(BaseModel):
     exercises: list[FinishedExerciseResponse]
 
 
+class NewRecord(BaseModel):
+    exercise_id: UUID
+    name: str
+    weight_kg: float
+    reps: int
+
+
 class SummaryResponse(BaseModel):
     duration_s: int
     sets: int
     volume_kg: float
+    new_records: list[NewRecord]
 
 
 class FinishEnvelope(BaseModel):
