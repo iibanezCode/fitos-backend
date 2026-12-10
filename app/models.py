@@ -249,3 +249,17 @@ class AiExpiryAudit(Base):
     conversation_id: Mapped[str] = mapped_column(String(36), nullable=False)
     expired_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
     code: Mapped[str] = mapped_column(String(32), nullable=False)
+
+
+class BodyMeasurement(Base):
+    __tablename__ = 'body_measurements'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
+    date: Mapped[object] = mapped_column(Date, nullable=False)
+    weight_kg: Mapped[Decimal] = mapped_column(Numeric(4, 1), nullable=False)
+    waist_cm: Mapped[Decimal | None] = mapped_column(Numeric(4, 1), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    updated_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False,
+                                               default=clock.now, onupdate=clock.now)
+    __table_args__ = (Index('uq_body_measurements_member_date', 'member_id', 'date', unique=True),)

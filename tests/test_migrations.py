@@ -479,3 +479,29 @@ def test_routine_lifecycle_migration_keeps_existing_routines(tmp_path, monkeypat
         assert conn.execute(text('select archived_at, deleted_at from routines')).one() == (None, None)
         assert conn.execute(text('select count(*) from workout_sessions where routine_id = :r'), {'r': '3'*32}).scalar_one() == 2
     engine.dispose()
+
+
+def test_body_measurements_migration_keeps_existing_data(tmp_path, monkeypatch):
+    from alembic.script import ScriptDirectory
+    config, engine, before = catalog_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0011_routine_lifecycle')
+    with engine.begin() as conn:
+        conn.execute(text("insert into routines (id, member_id, name, notes, created_at) values (:id, :member, 'Old routine', null, '2026-01-01')"), {'id': '3'*32, 'member': '1'*32})
+    tables = ('members', 'sessions', 'routines')
+    with engine.connect() as conn:
+        existing = {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables}
+    assert 'body_measurements' not in inspect(engine).get_table_names()
+    command.upgrade(config, 'head')
+    assert ScriptDirectory.from_config(config).get_heads() == ['0012_body_measurements']
+    assert 'body_measurements' in inspect(engine).get_table_names()
+    indexes = {i['name']: i for i in inspect(engine).get_indexes('body_measurements')}
+    assert indexes['uq_body_measurements_member_date']['unique']
+    with engine.connect() as conn:
+        assert conn.execute(text('select count(*) from body_measurements')).scalar_one() == 0
+        assert {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables} == existing
+    command.downgrade(config, '0011_routine_lifecycle')
+    assert 'body_measurements' not in inspect(engine).get_table_names()
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        assert {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables} == existing
+    engine.dispose()

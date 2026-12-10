@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
-from app.progress import service
-from app.progress.schemas import TodaySession, WeekProgress
+from app.progress import body, measurements, service
+from app.progress.measurements import raw_body
+from app.progress.schemas import (BodyProgress, Measurement, MeasurementList, TodaySession,
+                                  WeekProgress)
 from app.security.csrf import csrf_dependency
 
 router = APIRouter(prefix='/api', tags=['progress'], dependencies=[Depends(csrf_dependency)])
@@ -17,3 +19,45 @@ def week(member=Depends(current_member), db: Session = Depends(get_db)):
 @router.get('/sessions/today', response_model=list[TodaySession])
 def today(member=Depends(current_member), db: Session = Depends(get_db)):
     return service.todays_sessions(db, member)
+
+
+BODY = {'required': True, 'content': {'application/json': {'schema': {
+    'type': 'object', 'required': ['date', 'weight_kg'],
+    'properties': {'date': {'type': 'string', 'format': 'date'},
+                   'weight_kg': {'type': 'number'},
+                   'waist_cm': {'type': 'number', 'nullable': True},
+                   'note': {'type': 'string', 'maxLength': 200, 'nullable': True}}}}}}
+EXISTS = {'description': 'measurement_exists'}
+INVALID = {'description': 'invalid_measurement'}
+MISSING = {'description': 'not_found'}
+
+
+@router.get('/measurements', response_model=MeasurementList)
+def list_measurements(member=Depends(current_member), db: Session = Depends(get_db)):
+    return measurements.list_recent(db, member)
+
+
+@router.post('/measurements', response_model=Measurement, status_code=201,
+             openapi_extra={'requestBody': BODY}, responses={409: EXISTS, 422: INVALID})
+def create_measurement(raw=Depends(raw_body), member=Depends(current_member),
+                       db: Session = Depends(get_db)):
+    return measurements.create(db, member, raw)
+
+
+@router.put('/measurements/{measurement_id}', response_model=Measurement,
+            openapi_extra={'requestBody': BODY}, responses={404: MISSING, 409: EXISTS, 422: INVALID})
+def update_measurement(measurement_id: str, raw=Depends(raw_body), member=Depends(current_member),
+                       db: Session = Depends(get_db)):
+    return measurements.update(db, member, measurement_id, raw)
+
+
+@router.delete('/measurements/{measurement_id}', status_code=204, responses={404: MISSING})
+def delete_measurement(measurement_id: str, member=Depends(current_member),
+                       db: Session = Depends(get_db)):
+    measurements.delete(db, member, measurement_id)
+    return Response(status_code=204)
+
+
+@router.get('/progress/body', response_model=BodyProgress, response_model_by_alias=True)
+def body_progress(member=Depends(current_member), db: Session = Depends(get_db)):
+    return body.body_summary(db, member)
