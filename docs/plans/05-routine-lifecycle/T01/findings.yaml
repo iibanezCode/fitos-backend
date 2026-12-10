@@ -1,0 +1,19 @@
+findings:
+- id: fitos-backend-T01-F2ff3e2409e2242b7adf84f56fd717d20
+  summary: 'session-api no figura como contrato de T01: el harness no sincroniza contracts/session-api.md
+    ni su entrada en contracts.lock'
+  evidence: El plan (fase contract) pide fijar session-api en 9835081 (sha256 2d395362…),
+    pero implement solo sincroniza los contratos citados por los puntos de la propose
+    para T01 (routines-api) y bloquea cualquier cambio manual de contracts.lock (tasks.py:863
+    y contracts.synchronize). Con el 409 routine_archived de POST /sessions/draft
+    implementado, la copia local de session-api queda en b8d757e. La propose debe
+    añadir session-api como contrato de T01 o de una tarea posterior.
+  repo: fitos-backend
+  task: T01
+  source: 84a3874bdc648f892d8861fed41182191c64aa38
+  affected:
+  - - T01
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez
+  phase: contract
