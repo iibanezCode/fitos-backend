@@ -19,7 +19,8 @@ def read(member=Depends(current_member), db: Session = Depends(get_db)):
 
 
 @router.post('/sessions/draft', response_model=DraftEnvelope, status_code=201,
-             responses={404: {'description': 'Routine not found'}, 409: {'description': 'Draft exists'}})
+             responses={404: {'description': 'Routine not found'},
+                        409: {'description': 'Draft exists or routine archived'}})
 def start(data: StartDraft, member=Depends(current_member), db: Session = Depends(get_db)):
     return {'draft': service.start(db, member, data.routine_id)}
 

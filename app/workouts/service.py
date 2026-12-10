@@ -41,6 +41,8 @@ def conflict(db, draft, code):
 
 def start(db, member, routine_id):
     routine = owned(db, member, routine_id)
+    if routine.archived_at is not None:
+        raise ApiError(409, 'routine_archived')
     draft = current_draft(db, member)
     if draft is not None:
         conflict(db, draft, 'draft_exists')

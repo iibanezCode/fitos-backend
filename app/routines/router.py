@@ -1,5 +1,5 @@
 from uuid import UUID
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
@@ -11,8 +11,8 @@ router = APIRouter(prefix='/api', tags=['routines'], dependencies=[Depends(csrf_
 
 
 @router.get('/routines', response_model=list[RoutineListItem])
-def routines(member=Depends(current_member), db: Session = Depends(get_db)):
-    return service.list_routines(db, member)
+def routines(archived: bool = False, member=Depends(current_member), db: Session = Depends(get_db)):
+    return service.list_routines(db, member, archived)
 
 
 @router.post('/routines', response_model=RoutineResponse, status_code=201)
@@ -25,6 +25,32 @@ def read(routine_id: UUID, member=Depends(current_member), db: Session = Depends
     return service.detail(db, service.owned(db, member, routine_id))
 
 
-@router.put('/routines/{routine_id}', response_model=RoutineResponse)
+@router.put('/routines/{routine_id}', response_model=RoutineResponse,
+            responses={404: {'description': 'Routine not found'}, 409: {'description': 'Routine archived'}})
 def replace(routine_id: UUID, data: RoutineInput, member=Depends(current_member), db: Session = Depends(get_db)):
-    return service.save(db, member, data, service.owned(db, member, routine_id))
+    return service.save(db, member, data, service.editable(db, member, routine_id))
+
+
+@router.post('/routines/{routine_id}/duplicate', response_model=RoutineResponse, status_code=201,
+             responses={404: {'description': 'Routine not found'}})
+def duplicate(routine_id: UUID, member=Depends(current_member), db: Session = Depends(get_db)):
+    return service.duplicate(db, member, service.owned(db, member, routine_id))
+
+
+@router.post('/routines/{routine_id}/archive', response_model=RoutineResponse,
+             responses={404: {'description': 'Routine not found'}})
+def archive(routine_id: UUID, member=Depends(current_member), db: Session = Depends(get_db)):
+    return service.archive(db, service.owned(db, member, routine_id))
+
+
+@router.post('/routines/{routine_id}/restore', response_model=RoutineResponse,
+             responses={404: {'description': 'Routine not found'}})
+def restore(routine_id: UUID, member=Depends(current_member), db: Session = Depends(get_db)):
+    return service.restore(db, service.owned(db, member, routine_id))
+
+
+@router.delete('/routines/{routine_id}', status_code=204,
+               responses={204: {'description': 'Routine deleted'}, 404: {'description': 'Routine not found'}})
+def delete(routine_id: UUID, member=Depends(current_member), db: Session = Depends(get_db)):
+    service.delete_routine(db, service.owned(db, member, routine_id))
+    return Response(status_code=204)

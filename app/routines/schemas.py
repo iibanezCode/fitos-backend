@@ -33,6 +33,7 @@ class RoutineResponse(BaseModel):
     id: UUID
     name: str
     notes: str | None
+    archived: bool
     exercises: list[RoutineExerciseResponse]
 
 

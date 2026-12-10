@@ -59,6 +59,8 @@ class Routine(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     notes: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    archived_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deleted_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class RoutineExercise(Base):

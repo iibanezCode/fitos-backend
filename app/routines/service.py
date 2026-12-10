@@ -5,9 +5,16 @@ from app.models import Exercise, Routine, RoutineExercise, WorkoutSession
 
 
 def owned(db, member, routine_id):
-    routine = db.scalar(select(Routine).where(Routine.id == routine_id, Routine.member_id == member.id))
+    routine = db.scalar(select(Routine).where(Routine.id == routine_id, Routine.member_id == member.id, Routine.deleted_at.is_(None)))
     if routine is None:
         raise ApiError(404, 'not_found')
+    return routine
+
+
+def editable(db, member, routine_id):
+    routine = owned(db, member, routine_id)
+    if routine.archived_at is not None:
+        raise ApiError(409, 'routine_archived')
     return routine
 
 
@@ -22,7 +29,8 @@ def detail(db, routine):
         exercise = db.get(Exercise, row.exercise_id)
         exercises.append(dict(exercise_id=row.exercise_id, slug=exercise.slug, name=exercise.name,
                               target_sets=row.target_sets, target_reps=row.target_reps, notes=row.notes))
-    return dict(id=routine.id, name=routine.name, notes=routine.notes, exercises=exercises)
+    return dict(id=routine.id, name=routine.name, notes=routine.notes, archived=routine.archived_at is not None,
+                exercises=exercises)
 
 
 def save(db, member, data, routine=None):
@@ -44,6 +52,38 @@ def save(db, member, data, routine=None):
     return detail(db, routine)
 
 
+COPY_SUFFIX = ' (copia)'
+
+
+def duplicate(db, member, routine):
+    copy = Routine(member_id=member.id, name=routine.name[:255 - len(COPY_SUFFIX)] + COPY_SUFFIX, notes=routine.notes)
+    db.add(copy)
+    db.flush()
+    for row in ordered_exercises(db, routine):
+        db.add(RoutineExercise(routine_id=copy.id, position=row.position, exercise_id=row.exercise_id,
+                               target_sets=row.target_sets, target_reps=row.target_reps, notes=row.notes))
+    db.commit()
+    return detail(db, copy)
+
+
+def archive(db, routine):
+    if routine.archived_at is None:
+        routine.archived_at = clock.now()
+    db.commit()
+    return detail(db, routine)
+
+
+def restore(db, routine):
+    routine.archived_at = None
+    db.commit()
+    return detail(db, routine)
+
+
+def delete_routine(db, routine):
+    routine.deleted_at = clock.now()
+    db.commit()
+
+
 def last_performed(db, routine_ids):
     rows = db.execute(select(WorkoutSession.routine_id, func.max(WorkoutSession.finished_at)).where(
         WorkoutSession.routine_id.in_(routine_ids), WorkoutSession.finished_at.is_not(None),
@@ -51,8 +91,10 @@ def last_performed(db, routine_ids):
     return {routine_id: clock.aware(finished) for routine_id, finished in rows}
 
 
-def list_routines(db, member):
-    routines = list(db.scalars(select(Routine).where(Routine.member_id == member.id)))
+def list_routines(db, member, archived=False):
+    state = Routine.archived_at.is_not(None) if archived else Routine.archived_at.is_(None)
+    routines = list(db.scalars(select(Routine).where(
+        Routine.member_id == member.id, Routine.deleted_at.is_(None), state)))
     performed = last_performed(db, [r.id for r in routines])
     counts = dict(db.execute(select(RoutineExercise.routine_id, func.count()).where(
         RoutineExercise.routine_id.in_([r.id for r in routines])).group_by(RoutineExercise.routine_id)).all())
