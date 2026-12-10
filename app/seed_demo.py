@@ -82,7 +82,13 @@ ROUTINES = [
     ]),
 ]
 HISTORY_WEEKS = 12
-SESSION_DAYS = (1, 3, 5)  # days into each 7-day block, one per active routine
+SESSION_DAYS = (1, 3, 5)  # days after the Monday of each calendar week (Tue, Thu, Sat), one per active routine
+MEASUREMENT_OFFSETS = range(-82, 1, 2)  # days relative to today: 42 measurements, the last one today
+WEIGHT_START, WEIGHT_END = Decimal('84.0'), Decimal('79.5')
+WAIST_START, WAIST_END = Decimal('92.0'), Decimal('87.5')
+WEIGHT_NOISE = ('0.3', '-0.2', '0.1', '-0.3', '0.2', '0', '-0.1', '0.25')  # kg, fixed pattern (no randomness)
+WAIST_NOISE = ('-0.2', '0.3', '0', '0.2', '-0.3', '0.1')  # cm
+TARGET_SESSIONS = 3
 NUTRITION_DAYS = 28
 
 
@@ -109,12 +115,16 @@ def seed_routines(db, member, today):
 
 
 def seed_history(db, member, today):
-    """36 finished sessions: three per 7-day block over the 12 weeks before today."""
+    """36 finished sessions: three in each of the 12 complete Monday-Sunday weeks before the current one.
+
+    The current week gets none (keeps the total at 36; the streak never counts the current week).
+    """
     zone = local_zone(member)
     active = [spec for spec in ROUTINES if not spec[2]]
+    monday = today - timedelta(days=today.weekday())
     for week in range(HISTORY_WEEKS):
         for slot, (name, _, _, exercises) in enumerate(active):
-            day = today - timedelta(days=HISTORY_WEEKS * 7) + timedelta(days=7 * week + SESSION_DAYS[slot])
+            day = monday - timedelta(days=7 * (HISTORY_WEEKS - week)) + timedelta(days=SESSION_DAYS[slot])
             started = local_at(zone, day, 18, 30 + (week * 5 + slot * 7) % 20)
             routine = db.scalar(select(Routine).where(Routine.member_id == member.id, Routine.name == name))
             session = start_from_routine(db, member, routine, started)
@@ -127,6 +137,25 @@ def seed_history(db, member, today):
                     item.weight_kg, item.reps, item.completed = weight, reps - 1 if short else reps, True
             session.finished_at = started + timedelta(minutes=50 + (week * 7 + slot * 3) % 25)
             session.version = 2
+    db.flush()
+
+
+def seed_progress(db, member, today):
+    """Weight and waist measurements with a believable downward trend, and the weekly target of 3."""
+    last = len(MEASUREMENT_OFFSETS) - 1
+    for index, offset in enumerate(MEASUREMENT_OFFSETS):
+        share = Decimal(index) / Decimal(last)
+        weight = WEIGHT_START + (WEIGHT_END - WEIGHT_START) * share + Decimal(WEIGHT_NOISE[index % len(WEIGHT_NOISE)])
+        waist = None
+        if index % 2 == 0:
+            waist = WAIST_START + (WAIST_END - WAIST_START) * share + Decimal(WAIST_NOISE[index % len(WAIST_NOISE)])
+        db.add(BodyMeasurement(member_id=member.id, date=today + timedelta(days=offset),
+                               weight_kg=weight.quantize(Decimal('0.1')),
+                               waist_cm=None if waist is None else waist.quantize(Decimal('0.1')),
+                               note='Primera medición del plan.' if index == 0 else None))
+    monday = today - timedelta(days=today.weekday())
+    db.add(WeeklySessionTarget(member_id=member.id, sessions_per_week=TARGET_SESSIONS,
+                               effective_from=monday - timedelta(days=7 * HISTORY_WEEKS)))
     db.flush()
 
 
@@ -234,6 +263,7 @@ def seed(db, today=None):
     today = today or clock.now().astimezone(local_zone(member)).date()
     seed_routines(db, member, today)
     seed_history(db, member, today)
+    seed_progress(db, member, today)
     seed_nutrition(db, member, today)
     return True
 

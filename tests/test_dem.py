@@ -18,9 +18,10 @@ from app.nutrition.calc import MACROS, compute, recipe_values
 from app.nutrition.recipes import recipe_items
 from app.config import settings
 from app.models import (
-    AiAction, AiConversation, AiMessage, Base, EmailToken, Exercise, Member, NutritionEntry,
+    AiAction, AiConversation, AiMessage, Base, BodyMeasurement, EmailToken, Exercise, Member, NutritionEntry,
     NutritionFood, NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget,
-    Routine, RoutineExercise, Session, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet,
+    Routine, RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise,
+    WorkoutSessionSet,
 )
 from app.security.passwords import hash_password
 
@@ -65,9 +66,11 @@ def populate(db, email):
     action = AiAction(conversation_id=conversation.id, message_id=message.id, type='create_routine')
     token = EmailToken(member_id=member.id, purpose='verify', token_hash=uuid.uuid4().hex, expires_at=NOW)
     login = Session(member_id=member.id, token_hash=uuid.uuid4().hex, expires_at=NOW)
-    db.add_all([action, token, login]); db.flush()
+    measurement = BodyMeasurement(member_id=member.id, date=date(2026, 1, 1), weight_kg=Decimal('80.0'))
+    weekly = WeeklySessionTarget(member_id=member.id, effective_from=date(2025, 12, 29), sessions_per_week=4)
+    db.add_all([action, token, login, measurement, weekly]); db.flush()
     rows = [member, routine, routine_exercise, workout, session_exercise, workout_set, food, recipe, meal, target,
-            ingredient, entry, conversation, message, action, token, login]
+            ingredient, entry, conversation, message, action, token, login, measurement, weekly]
     return member, [(type(r), r.id) for r in rows]
 
 
@@ -175,6 +178,8 @@ def test_reset_removes_only_the_demo_data(engine, seeded, fake_clock, allow):
         assert all(db.scalar(select(func.count()).select_from(RoutineExercise).where(RoutineExercise.routine_id == r.id)) >= 4 for r in routines)
         assert db.scalar(select(func.count()).select_from(WorkoutSession).where(
             WorkoutSession.member_id == mine, WorkoutSession.finished_at.is_not(None))) == 36
+        assert db.scalar(select(func.count()).select_from(BodyMeasurement).where(BodyMeasurement.member_id == mine)) == 42
+        assert db.scalar(select(func.count()).select_from(WeeklySessionTarget).where(WeeklySessionTarget.member_id == mine)) == 1
         assert db.scalar(select(func.count()).select_from(NutritionFood).where(NutritionFood.member_id == mine)) >= 10
         assert db.scalar(select(func.count()).select_from(NutritionRecipe).where(NutritionRecipe.member_id == mine)) == 2
         assert db.scalar(select(func.count()).select_from(NutritionTarget).where(NutritionTarget.member_id == mine)) == 1
@@ -235,29 +240,30 @@ def test_the_demo_member_has_twelve_weeks_of_finished_sessions(engine, seeded, f
 
     sessions = read()
     assert len(sessions) == 36
-    start = today - timedelta(days=84)
-    blocks, main = {}, {}
+    monday = today - timedelta(days=today.weekday())
+    first_monday = monday - timedelta(days=84)
+    weeks, main = {}, {}
     names = {spec[0]: spec for spec in seed_demo.ROUTINES if not spec[2]}
     for session in sessions:
         started = datetime.fromisoformat(session['started_at'].replace('Z', '+00:00'))
         finished = datetime.fromisoformat(session['finished_at'].replace('Z', '+00:00'))
         local = started.astimezone(MADRID).date()
-        assert start <= local < today and finished <= fake_clock.value and started < finished
-        block = (local - start).days // 7
-        blocks[block] = blocks.get(block, 0) + 1
+        # none in the future and none in the current week (every session is before today)
+        assert first_monday <= local < monday and local < today and finished <= fake_clock.value and started < finished
+        week = (local - first_monday).days // 7
+        weeks[week] = weeks.get(week, 0) + 1
         spec = names[session['routine_name']]
         assert [e['slug'] for e in session['exercises']] == [row[0] for row in spec[3]]
         assert all(e['sets'] and all(s['reps'] >= 1 and s['weight_kg'] > 0 for s in e['sets']) for e in session['exercises'])
-        main.setdefault(session['routine_name'], {})[block] = session['exercises'][0]['sets'][0]['weight_kg']
-    assert blocks == {block: 3 for block in range(12)}
+        main.setdefault(session['routine_name'], {})[week] = session['exercises'][0]['sets'][0]['weight_kg']
+    assert weeks == {week: 3 for week in range(12)}
     for name, weights in main.items():
         assert weights[11] > weights[0], name
     # progress/week matches the sessions that fall in the local Monday-Sunday week of the fixed day
-    monday = today - timedelta(days=today.weekday())
     inside = [s for s in sessions if monday <= datetime.fromisoformat(s['started_at'].replace('Z', '+00:00')).astimezone(MADRID).date() < monday + timedelta(days=7)]
     week = client.get('/api/progress/week').json()
-    assert week['sessions'] == len(inside) == 1
-    assert week['volume_kg'] == pytest.approx(sum(e_s['weight_kg'] * e_s['reps'] for s in inside for e in s['exercises'] for e_s in e['sets']), abs=0.01)
+    assert week['sessions'] == len(inside) == 0
+    assert week['volume_kg'] == pytest.approx(0, abs=0.01)
     # the same seed on the same day produces the same sessions
     def shape(rows):
         return sorted((r['started_at'], r['finished_at'], r['routine_name'],
@@ -266,6 +272,38 @@ def test_the_demo_member_has_twelve_weeks_of_finished_sessions(engine, seeded, f
     assert run_seed(engine, '--reset') == 0
     login(client)
     assert shape(read()) == first
+
+
+def test_the_demo_member_has_measurements_and_a_streak(engine, seeded, fake_clock, client, allow):
+    today = late(fake_clock)
+    assert run_seed(engine) == 0
+    login(client)
+    body = client.get('/api/progress/body').json()
+    assert body['count'] >= 30 and body['trend'] and body['waist_chart'] is True
+    assert body['change_kg'] < 0 and body['latest']['date'] == today.isoformat()
+    items = client.get('/api/measurements').json()['items']
+
+    def read():
+        rows = client.get('/api/measurements').json()['items']
+        return sorted((m['date'], m['weight_kg'], m['waist_cm'], m['note']) for m in rows)
+
+    first = read()
+    dates = [date.fromisoformat(row[0]) for row in first]
+    assert len(items) >= 30 and len(first) == 42
+    assert all(today - timedelta(days=90) < d <= today for d in dates)
+    assert sum(row[2] is not None for row in first) >= 10
+    assert client.get('/api/training/target').json() == {'sessions_per_week': 3, 'next': None}
+    with DBSession(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == seed_demo.DEMO_EMAIL))
+        rows = list(db.scalars(select(WeeklySessionTarget).where(WeeklySessionTarget.member_id == member.id)))
+        monday = today - timedelta(days=today.weekday())
+        assert [(r.effective_from, r.sessions_per_week) for r in rows] == [(monday - timedelta(days=84), 3)]
+    training = client.get('/api/progress/training').json()
+    assert training['streak']['current_weeks'] >= 4 and training['target']['sessions_per_week'] == 3
+    # the same seed on the same day produces the same measurements
+    assert run_seed(engine, '--reset') == 0
+    login(client)
+    assert read() == first
 
 
 def test_the_demo_member_has_a_target_foods_recipes_and_logged_days(engine, seeded, fake_clock, client, allow):
