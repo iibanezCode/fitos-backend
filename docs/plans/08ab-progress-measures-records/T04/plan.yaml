@@ -1,0 +1,194 @@
+phases:
+- id: calendar_weeks
+  goal: Alinear las 36 sesiones sembradas a 12 semanas calendario lunes-domingo anteriores
+    a la semana actual
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py::test_the_demo_member_has_twelve_weeks_of_finished_sessions
+  - tests/test_dem.py::test_reset_removes_only_the_demo_data
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_twelve_weeks_of_finished_sessions
+- id: measurements_and_target
+  goal: Sembrar 84 dias de mediciones de peso y cintura y el objetivo semanal 3 para
+    una racha visible
+  review_depends_on:
+  - calendar_weeks
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py::test_the_demo_member_has_measurements_and_a_streak
+  - tests/test_dem.py::test_reset_removes_only_the_demo_data
+  - tests/test_dem.py::test_reset_covers_every_table_with_a_member_id
+  - tests/test_dem.py::test_running_the_seed_twice_changes_nothing
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_measurements_and_a_streak
+verification_parts:
+- case: DEM-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_twelve_weeks_of_finished_sessions
+- case: DEM-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_measurements_and_a_streak
+schema: 1
+repo: fitos-backend
+task: T04
+proposal: 08ab-progress-measures-records
+revision: 9b7af3b10b436e46e187ac6b3f0e28d705520457
+base: 3cc0b437b3f9a0d6ba123ab588b000fc039122a2
+agreement: 7468a750f2be11bc047c7f6f4fdf16f16187369a81b17e9d7e3fd1324352d1cf
+task_definition:
+  id: T04
+  repo: fitos-backend
+  title: Demo seed with measurements, target and a streak
+  depends_on:
+  - T01
+  - T02
+  cases:
+  - DEM-005
+  - DEM-010
+review: {}
+state: implemented
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: 729409aca2bcb71d739d81915bd7cdf3fa1d6dab
+    tested: 6214bdd1be8cbe26b376f6e39b1b05f64f343803
+  T02:
+    repo: fitos-backend
+    commit: 0c5da273137b01c3543c7a12b0408a397945185d
+    tested: 5f577c0d4ae1e0483b648addb49559176b11cf25
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md (fases calendar_weeks y measurements_and_target)
+  - propose/08ab-progress-measures-records/spec-deltas/delta_DEM.md y decisions.md
+    (D07, D09-D12, D15)
+  - contracts/progress-api.md en 3cc0b43 (medidas, objetivo, racha, week/training)
+  - app/seed_demo.py, tests/test_dem.py en 3cc0b43
+  - app/progress/target.py y streak.py en 3cc0b43
+  - git diff a412bf3..3cc0b43 (T03)
+  evidence:
+  - T03 (a412bf3..3cc0b43) toca solo app/progress/{records,router,schemas}.py, app/workouts/{schemas,service}.py
+    (new_records en finish), contracts, tests trp/ses y openapi; NO toca app/models.py,
+    app/seed_demo.py, tests/test_dem.py ni conftest. El seed crea sesiones con start_from_routine
+    y no pasa por finish, asi que new_records/volumen no cambian lo sembrado; records.py
+    no anade tablas, por lo que reset y test_reset_covers_every_table_with_a_member_id
+    siguen validos.
+  - seed_history en 3cc0b43 usa bloques de 7 dias relativos a hoy (today-84+7*week+SESSION_DAYS);
+    el test actual afirma 1 sesion en la semana actual y bloques (local-start)//7.
+    El plan lo reemplaza por 12 semanas lunes-domingo previas a la actual con 3 cada
+    una (36), 0 en la actual, cumpliendo DEM-005 (la semana actual solo con sesiones
+    anteriores a hoy queda satisfecha trivialmente) y la afirmacion de 36 de test_reset_removes_only_the_demo_data.
+  - Con today=2026-01-01 (jueves, late()), lunes actual 2025-12-29; semanas k=0..11
+    con lunes monday-7*(12-k); sesiones en +1,+3,+5 (todas < lunes actual). Los pesos
+    base+paso*k crecen, cumpliendo mayor en la ultima semana que la primera.
+  - 'Mediciones: 42 filas en today-82..today paso 2 (>=30 en 90 dias), cintura en
+    21 (>=10 y >=3 para waist_chart), >=3 por ventana de 7 dias da tendencia; peso
+    84.0->79.5 da change_kg<0; limites D11 respetados (20-500, 30-300, un decimal,
+    una por fecha, ninguna posterior a hoy, nota <=200).'
+  - 'Objetivo: WeeklySessionTarget(effective_from=lunes de la primera semana, 3);
+    segun streak.py con 12 semanas de 3 sesiones desde la primera semana hasta el
+    ultimo lunes completo, current_weeks=12 y best=12 (>=4); GET /training/target
+    da 3 y la fila prueba que se sembro (el valor por defecto tambien es 3, lo cual
+    el plan cubre comprobando la fila en BD).'
+  - reset de 3cc0b43 ya borra BodyMeasurement y WeeklySessionTarget; DEM-007 (dump
+    de todas las tablas, idempotencia) y DEM-008 se cubren con tests listados. test_links
+    con classname tests.test_dem y nombres exactos (D15) para DEM-005 y DEM-010.
+  conclusion: 'El plan cubre las fases revisadas y los casos DEM-005/DEM-010 sin lagunas.
+    T03 no introduce cambios que afecten al seed ni a tests/test_dem.py. Observaciones
+    menores no bloqueantes: plan.md cita la base a412bf3 y dice que T03 corre en paralelo
+    (ya integrado en 3cc0b43; sin efecto sobre el alcance) y el test existente de
+    /api/progress/week debe pasar de 1 a 0 sesiones, como el plan indica.'
+  data_changes: []
+phase_reviews:
+  calendar_weeks:
+    fingerprint: 0af932c7410163ed114a552cb893f7baf339ffa30aae7ee9fb0eddff301d56ae
+    review: *id001
+  measurements_and_target:
+    fingerprint: b00aee7399f55a02cd731e9ec69e97a54424c3f604602dead4dc150ab9c2697e
+    review: *id001
+markdown_sha256: 2263aaa2b05fc3f64339f2d73ba04b74dd56b3dfdcfe38b5e8adc84ddf49aa90
+completed_phases:
+- calendar_weeks
+- measurements_and_target
+plan_check:
+  tested: 89611a5cf500ee2804a4f9262236eff4bc54a361
+  markdown_sha256: 2263aaa2b05fc3f64339f2d73ba04b74dd56b3dfdcfe38b5e8adc84ddf49aa90
+  review:
+    examined:
+    - plan.md y plan.yaml revisados
+    - git show 89611a5 (app/seed_demo.py, tests/test_dem.py)
+    - 'intento local suite default: 342 tests, 0 fallos, 0 errores'
+    evidence:
+    - 'calendar_weeks: seed_history usa monday - 7*(12-week) + SESSION_DAYS; 36 sesiones,
+      3 por semana completa, ninguna en la semana actual; test DEM-005 agrupa por
+      semana lunes-domingo, comprueba ninguna futura, peso ultima>primera semana,
+      determinismo tras --reset, progress/week = 0'
+    - 'measurements_and_target: seed_progress crea 42 BodyMeasurement (offsets -82..0
+      paso 2, ultima hoy, cintura en 21, ruido determinista de tablas fijas) y WeeklySessionTarget(3)
+      en el lunes de la primera semana; test DEM-010 comprueba count>=30, trend, waist_chart,
+      change_kg<0, latest=hoy, fila de objetivo por BD, racha>=4 y determinismo'
+    - 'reset: populate() incluye BodyMeasurement y WeeklySessionTarget en refs y test_reset_removes_only_the_demo_data
+      cuenta 42 mediciones y 1 objetivo del miembro nuevo; reset_covers_every_table
+      sigue pasando'
+    - nombres de test y classname tests.test_dem conformes con verification_parts
+    conclusion: 'Las dos fases estan implementadas y probadas segun el plan; sin trabajo
+      pendiente. Limite: SQLite solamente.'
+tested: 89611a5cf500ee2804a4f9262236eff4bc54a361
+configuration_specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+local_attempts:
+- attempt: 1c210af8cfb24862
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 89611a5cf500ee2804a4f9262236eff4bc54a361
+    contracts:
+      contracts: {}
+      points:
+        DEM-005/task-part: 81bd39db9b2aab3087db8b80ed041315ee24511bdffd903e6b456eabef363df1
+        DEM-010/task-part: 6cfc87d27379df6b247b5ef326b306872ece4a432c326839ebb881bda8a0794a
+        TASK/phase-calendar_weeks: 588d83cc5e79aa37a178433163ac9564578a75bda4dcebd840edd77dd624e211
+        TASK/phase-measurements_and_target: bc32e64b9fbc04fd9ad75fe336bb8a84ea6bda7e1028ca49219a199b0caaae6a
+    environment: {}
+  reports:
+    junit-0.xml: 62cd9742d3f346c5232b8ed253bb2a962bc0906ae52d618567212cc30d1d1d44
+  log: 8c1e39ab50bd5de26d60d4da6cf20db630cdeb9915d077c6d8844c80aa386478
+  specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-08ab-progress-measures-records-T04-fitos-backend/e9d8148420663248548683f033041721accf379e94d9f70f7e9f3e0b3b5a9dfa/1c210af8cfb24862
