@@ -175,7 +175,7 @@ task_definition:
   - BDY-010
   - BDY-011
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -246,4 +246,88 @@ phase_reviews:
     fingerprint: ba38d001aa30b69e0352c3e9197a89588652a69221dc1d72523bf7b384f1d883
     review: *id001
 markdown_sha256: 27513f6d169534f09fce025aa0941f059addc61aba1793e341107ced894a6cef
-completed_phases: []
+completed_phases:
+- schema
+- body_api
+- contract
+- bdy_tests
+plan_check:
+  tested: 6214bdd1be8cbe26b376f6e39b1b05f64f343803
+  markdown_sha256: 27513f6d169534f09fce025aa0941f059addc61aba1793e341107ced894a6cef
+  review:
+    examined:
+    - plan.md reviewed (4 phases, 11 verification_parts)
+    - diff 154acc7..6214bdd (14 paths)
+    - suite attempt cbac723ed60a4181 and its junit-0.xml (329 tests, 0 failures)
+    evidence:
+    - 'schema: 0012_body_measurements (down_revision 0011_routine_lifecycle), BodyMeasurement
+      model, unique (member_id,date); test_body_measurements_migration_keeps_existing_data
+      passes, asserts single head, existing rows intact, downgrade/upgrade roundtrip'
+    - 'body_api: measurements.py (raw_body async dependency, sync routes, manual validation
+      with required/range/decimals/too_long/future_date, 404/409/422), body.py (trend
+      7/14 days, change_kg from rounded points, waist_chart, delta_14d_kg, latest
+      by date), schemas and 5 routes in router.py; app/main.py needed no change because
+      the progress router was already included'
+    - 'contract: contracts/progress-api.md and contracts.lock pinned at e9a8205 by
+      the harness; session-api intentionally untouched (T03); test_openapi_describes_the_measurement_routes
+      asserts routes, requestBody.required and codes'
+    - 'bdy_tests: the 11 BDY tests appear in the junit with classname tests.test_bdy
+      and exact names; plus auxiliary tests (timezone limit, 401)'
+    - 'Unplanned but necessary change: app/seed_demo.py reset now deletes BodyMeasurement
+      before members, required by tests.test_dem test_reset_covers_every_table_with_a_member_id
+      which failed on the first attempt (329 tests, 1 failure) and passes now'
+    conclusion: All four phases and eleven verification parts are implemented and
+      passing; the full suite is green. No missing work found. Only deviation from
+      the plan paths is app/seed_demo.py (reset), a regression fix.
+    data_changes: []
+tested: 6214bdd1be8cbe26b376f6e39b1b05f64f343803
+configuration_specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+local_attempts:
+- attempt: cbac723ed60a4181
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 6214bdd1be8cbe26b376f6e39b1b05f64f343803
+    contracts:
+      contracts:
+        progress-api:
+          path: progress-api.md
+          revision: e9a82058be9ffd982cc8f31cb0157705c31c3c7d
+          sha256: 5d5754f942a654d72a2dd17ad2a0794b44c291ddd0c0615063526ef141a1d4af
+      points:
+        BDY-001/task-part: 4ab1eee2b991f9b4f2b63333df575abb4c8c870a41b3ef2384693625feb5e3cf
+        BDY-002/task-part: 6e6721ab75cb47a01ff7f658446eb1209ea058b2c8350dcb7f23d82df4b676eb
+        BDY-003/task-part: 5212edfbb10e3f467f276ada08417c73c416fce747bea26399b1272e6b7c8b44
+        BDY-004/task-part: 1802eb69122bb00fedd41449a19d9787d194c7963cdee31bc239836f6c6e1862
+        BDY-005/task-part: 11fb99dae191a4cb573ce82a500cf41a55819eae6a3ca7779770943fb1a0613a
+        BDY-006/task-part: 4b718fcbc8a4521b5a012d047f59c409177f0def4d1816592f85506d9589f418
+        BDY-007/task-part: 1a53a6c6290a269336ec859b0e62296e82756fffbc12b8debd9d0dcfed99c79d
+        BDY-008/task-part: 2eb4b6eab049088f61f2aa46d8f65b1f414a8af6a18519a9cd4a5881b2a39e15
+        BDY-009/task-part: a5d7829e0c629489b0a319721e22aaf678e37d23ff96b48a3d46f5ce9af6f8d4
+        BDY-010/task-part: 9009de6712311fe126a9b9f6e3be27441cec4e40121a72dc62857d4fa23014e2
+        BDY-011/task-part: 01e6f83101b7d53fc9f9bedd8c592b4de3c374212c322b6888b453017dfd599f
+        TASK/phase-schema: 81fffabab9dd63956e58d27174230715d74252cf09f13e7cfb54de6b51adbd47
+    environment: {}
+  reports:
+    junit-0.xml: ce6b001b9d8cf397f00233e225908cace9a1b46b4e47ea1f08d839c3033eaa2f
+  log: 4b874931b1cc384ce38f942aa1ccc2b0df73935ae004af1bb8c4ac32db3bc659
+  specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-08ab-progress-measures-records-T01-fitos-backend/44d2fe6104ac1edd0e82f3e317527a459d075967c2340cba56a09ac7a872a13b/cbac723ed60a4181
