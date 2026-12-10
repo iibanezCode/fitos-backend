@@ -67,7 +67,7 @@ task_definition:
   - DEM-005
   - DEM-010
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -127,4 +127,68 @@ phase_reviews:
     fingerprint: b00aee7399f55a02cd731e9ec69e97a54424c3f604602dead4dc150ab9c2697e
     review: *id001
 markdown_sha256: 2263aaa2b05fc3f64339f2d73ba04b74dd56b3dfdcfe38b5e8adc84ddf49aa90
-completed_phases: []
+completed_phases:
+- calendar_weeks
+- measurements_and_target
+plan_check:
+  tested: 89611a5cf500ee2804a4f9262236eff4bc54a361
+  markdown_sha256: 2263aaa2b05fc3f64339f2d73ba04b74dd56b3dfdcfe38b5e8adc84ddf49aa90
+  review:
+    examined:
+    - plan.md y plan.yaml revisados
+    - git show 89611a5 (app/seed_demo.py, tests/test_dem.py)
+    - 'intento local suite default: 342 tests, 0 fallos, 0 errores'
+    evidence:
+    - 'calendar_weeks: seed_history usa monday - 7*(12-week) + SESSION_DAYS; 36 sesiones,
+      3 por semana completa, ninguna en la semana actual; test DEM-005 agrupa por
+      semana lunes-domingo, comprueba ninguna futura, peso ultima>primera semana,
+      determinismo tras --reset, progress/week = 0'
+    - 'measurements_and_target: seed_progress crea 42 BodyMeasurement (offsets -82..0
+      paso 2, ultima hoy, cintura en 21, ruido determinista de tablas fijas) y WeeklySessionTarget(3)
+      en el lunes de la primera semana; test DEM-010 comprueba count>=30, trend, waist_chart,
+      change_kg<0, latest=hoy, fila de objetivo por BD, racha>=4 y determinismo'
+    - 'reset: populate() incluye BodyMeasurement y WeeklySessionTarget en refs y test_reset_removes_only_the_demo_data
+      cuenta 42 mediciones y 1 objetivo del miembro nuevo; reset_covers_every_table
+      sigue pasando'
+    - nombres de test y classname tests.test_dem conformes con verification_parts
+    conclusion: 'Las dos fases estan implementadas y probadas segun el plan; sin trabajo
+      pendiente. Limite: SQLite solamente.'
+tested: 89611a5cf500ee2804a4f9262236eff4bc54a361
+configuration_specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+local_attempts:
+- attempt: 1c210af8cfb24862
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 89611a5cf500ee2804a4f9262236eff4bc54a361
+    contracts:
+      contracts: {}
+      points:
+        DEM-005/task-part: 81bd39db9b2aab3087db8b80ed041315ee24511bdffd903e6b456eabef363df1
+        DEM-010/task-part: 6cfc87d27379df6b247b5ef326b306872ece4a432c326839ebb881bda8a0794a
+        TASK/phase-calendar_weeks: 588d83cc5e79aa37a178433163ac9564578a75bda4dcebd840edd77dd624e211
+        TASK/phase-measurements_and_target: bc32e64b9fbc04fd9ad75fe336bb8a84ea6bda7e1028ca49219a199b0caaae6a
+    environment: {}
+  reports:
+    junit-0.xml: 62cd9742d3f346c5232b8ed253bb2a962bc0906ae52d618567212cc30d1d1d44
+  log: 8c1e39ab50bd5de26d60d4da6cf20db630cdeb9915d077c6d8844c80aa386478
+  specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-08ab-progress-measures-records-T04-fitos-backend/e9d8148420663248548683f033041721accf379e94d9f70f7e9f3e0b3b5a9dfa/1c210af8cfb24862
