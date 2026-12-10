@@ -1,0 +1,226 @@
+phases:
+- id: session_contract
+  goal: Sync the local session-api copy and its lock entry to the frozen revision
+    that adds 409 routine_archived to POST /sessions/draft
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - contracts/session-api.md
+  - contracts.lock
+  tests:
+  - tests/test_auth_contract.py
+  - tests/test_rtn_lifecycle.py
+  - tests/test_ses_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_contract_copies_match_the_lock
+  artifacts:
+  - repo: fitos-docs
+    path: contracts/session-api.md
+    commit: 9835081ab548561fa87078dcec6f3a7a4dd115ea
+verification_parts:
+- case: RTN-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_routines_are_ordered_by_last_performed_then_name
+- case: RTN-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_duplicating_copies_the_routine
+- case: RTN-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_archiving_hides_a_routine_and_restoring_brings_it_back
+- case: RTN-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_an_archived_routine_is_read_only
+- case: RTN-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_deleting_a_routine_keeps_the_finished_sessions
+- case: RTN-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_a_draft_outlives_its_routine
+- case: RTN-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_another_member_s_routine_cannot_be_changed
+regression:
+- RTN-008
+- RTN-011
+- RTN-012
+- RTN-013
+- RTN-014
+- RTN-015
+- RTN-016
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: 05-routine-lifecycle
+revision: e3043a4e47c89e8e24239bf2e9b94101317f740a
+base: b5dc7e2c696459f80c40e77e6df431a5d348351f
+agreement: 5f04aa7f876c8f99c7f05cea722df27e670e39745665b4ed5cab8153ba8da7be
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: Pin session-api for the archived-routine draft rejection
+  depends_on:
+  - T01
+  addresses:
+  - T01
+  cases:
+  - RTN-008
+  - RTN-011
+  - RTN-012
+  - RTN-013
+  - RTN-014
+  - RTN-015
+  - RTN-016
+review:
+  reason: T02 addresses T01 must cover every T01 case so T01 stays an applicable dependency
+    after RTN-013 gained the session point
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected: []
+  decisions:
+  - finding: fitos-backend-T01-F2ff3e2409e2242b7adf84f56fd717d20
+    decision: adapt
+state: implemented
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: 31827a8a90212440344fdc089ee793954e4ae7b2
+    tested: 15076af825069dfc58bd7ee39eb3cc5c7eda639b
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md in full
+  - request.json inputs, pinned dependencies, decisions and finding F2ff3e24
+  - proposal propose.yaml at e3043a4 (T02 task, contracts, RTN-013 points contract
+    and session)
+  - 'fitos-backend at b5dc7e2: contracts.lock, contracts/session-api.md, app/workouts/service.py,
+    app/workouts/router.py, tests/test_rtn_lifecycle.py, tests/test_rtn.py, tests/test_auth_contract.py,
+    tests/test_ses_openapi.py'
+  - fitos-docs contracts/session-api.md and routines-api.md at 9835081 and session-api
+    at b8d757e
+  evidence:
+  - All paths and all seven assigned test names (RTN-008, 011-016) plus test_contract_copies_match_the_lock
+    exist at b5dc7e2 with matching classnames.
+  - The proposal RTN-013 point session lists test_an_archived_routine_is_read_only;
+    the plan part and plan.md describe it identically; the test asserts 409 routine_archived
+    on POST /sessions/draft and no draft created.
+  - app/workouts/service.py:43-45 raises ApiError(409,'routine_archived') before draft_exists;
+    router.py documents 409; test_ses_openapi.py covers the route.
+  - sha256 of session-api.md at fitos-docs 9835081 is 2d395362478965cacdd460994574f1def121b78cafb93834e49b3b0bee93cbde,
+    equal to the proposal; routines-api already equals its lock entry; only the POST
+    /sessions/draft row differs between b8d757e and 9835081.
+  - 'changes_data false and review_depends_on [] are justified: markdown contract
+    and lock entry only, single phase.'
+  conclusion: 'The plan covers the reviewed scope. Limits: tests were not run, the
+    harness synchronization was not executed, and lock equality to 9835081 relies
+    on that synchronization.'
+  data_changes: []
+phase_reviews:
+  session_contract:
+    fingerprint: 9646f44558e2df2c1d4b4032eed4af6a71141d2963561cb0441dc1de9426b2e0
+    review: *id001
+markdown_sha256: 6e0c032ed52eb98e08a7881cab1ed2a64eac94e4c951c10f9140bc9f2cb4eb4f
+completed_phases:
+- session_contract
+plan_check:
+  tested: 64d7bf1866081a78742db4c5aa0ac7f0662c32fe
+  markdown_sha256: 6e0c032ed52eb98e08a7881cab1ed2a64eac94e4c951c10f9140bc9f2cb4eb4f
+  review:
+    examined:
+    - reviewed plan.md (sha 6e0c032e) and request inputs
+    - git diff b5dc7e2..64d7bf1 (stat and contracts.lock)
+    - JUnit report junit-0.xml of suite attempt c5e41d1500c94724
+    evidence:
+    - Changed paths are only contracts.lock, contracts/session-api.md and the T02
+      plan files; the lock entry for session-api.md moved from b8d757e/bea6e634 to
+      9835081/2d395362478965cacdd460994574f1def121b78cafb93834e49b3b0bee93cbde, matching
+      the pinned contract.
+    - The JUnit report has 305 tests, 0 failures, 0 errors, 0 skipped; the seven linked
+      case tests (RTN-008, 011-016) and test_contract_copies_match_the_lock are present
+      and passed.
+    - The phase session_contract declares no data change and the diff touches no models,
+      migrations or app code, consistent with the plan.
+    conclusion: 'The tested changes implement the single phase session_contract and
+      every verification part has a passing automated test. Limit: I did not re-run
+      the suite or read the bodies of the tests beyond their pass status.'
+    data_changes: []
+tested: 64d7bf1866081a78742db4c5aa0ac7f0662c32fe
+configuration_specs_sha: e3043a4e47c89e8e24239bf2e9b94101317f740a
+local_attempts:
+- attempt: c5e41d1500c94724
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 64d7bf1866081a78742db4c5aa0ac7f0662c32fe
+    contracts:
+      contracts:
+        routines-api:
+          path: routines-api.md
+          revision: 9835081ab548561fa87078dcec6f3a7a4dd115ea
+          sha256: a85c1340d6694a7626ae08b19b527c3d950cd5f3534b6f3c33e8f0bbcaddc973
+        session-api:
+          path: session-api.md
+          revision: 9835081ab548561fa87078dcec6f3a7a4dd115ea
+          sha256: 2d395362478965cacdd460994574f1def121b78cafb93834e49b3b0bee93cbde
+      points:
+        RTN-008/task-part: 6f66fb2cf8ace209311a99b0c086782f07507f20b44e49cba273906a6bfd23eb
+        RTN-011/task-part: 538c20adfd9bbe70415a31e9b3f4616022ea27f810b9639df69687d06e42c39c
+        RTN-012/task-part: 47188a0dcf83178178d334e927687c58a729db380e06926c2a1fd72f8485beaa
+        RTN-013/task-part: d4395b4907f766d18c1e62bf283eb1fe1a69aa14ff57878c17ff145f696cd28f
+        RTN-014/task-part: 4fae4d5419c5dbde11e22281067c715f2e132ca9b5e8771229b980c33b4a1799
+        RTN-015/task-part: ef408f32fd44c92efbb33de95514731069f759f6691f9833edb27e465410ad50
+        RTN-016/task-part: a6a876390d5e08663e812a572ba5b78d84fb8fe0a3928f6adc5ca1744185a70c
+        TASK/phase-session_contract: 7dbd59fd0a4c7f9b4d4162a5abde94ad4bd2a9347b4d9f2fbed34ea14d20aa89
+    environment: {}
+  reports:
+    junit-0.xml: 08844087cfc5b8442b6e54010ad247ddea916d7d8c75e3e2cb85fc912b0de04d
+  log: e7c914e7cb5fe6084b90c6d2a3636b7785cc174da2058da3d9534361318092d7
+  specs_sha: e3043a4e47c89e8e24239bf2e9b94101317f740a
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-05-routine-lifecycle-T02-fitos-backend/e3eef95765c6d6fd3283dce96dd7a791e3b3fe933fe044b57b1293deea6bb771/c5e41d1500c94724

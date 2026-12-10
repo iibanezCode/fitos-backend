@@ -5,7 +5,7 @@ Authenticated routes under `/api`. Loads are kg, decimals allowed. A member has 
 | Route | Request | Success | Failure |
 | --- | --- | --- | --- |
 | `GET /sessions/draft` | none | `200 {draft}` or `204` | `401` |
-| `POST /sessions/draft` | `{routine_id}` | `201 {draft}` with the routine's exercises and target sets as pending sets | `409 draft_exists {draft}`; `404` |
+| `POST /sessions/draft` | `{routine_id}` | `201 {draft}` with the routine's exercises and target sets as pending sets | `409 draft_exists {draft}`; `409 routine_archived`; `404` (also for a deleted routine) |
 | `PUT /sessions/draft` | `{base_version, exercises: [{exercise_id, notes?, sets: [{weight_kg, reps, completed}]}], started_at unchanged}` | `200 {draft}` with `version = base_version + 1` | `409 version_conflict {draft}`, the saved draft is kept |
 | `DELETE /sessions/draft` | none | `204` | none |
 | `POST /sessions/draft/finish` | `{base_version}` | `201 {session, summary: {duration_s, sets, volume_kg}}`; draft deleted; pending sets dropped | `409 version_conflict {draft}`; `422 no_completed_set`; `422 invalid_set {exercise_index, set_index, reason: "reps" \| "load"}` |
