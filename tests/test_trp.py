@@ -71,13 +71,13 @@ def test_a_new_target_applies_from_the_next_monday(member_client, fake_clock):
     assert put(member_client, 5).json() == {'sessions_per_week': 5, 'next': None}
 
 
-@pytest.mark.parametrize('value', [0, 15, 2.5, 4.0, True, '4', None, -1])
-def test_an_invalid_target_is_rejected(member_client, value):
-    result = put(member_client, value)
-    assert result.status_code == 422
-    assert result.json() == {'error': {'code': 'invalid_target'}}
+def test_an_invalid_target_is_rejected(member_client):
+    error = {'error': {'code': 'invalid_target'}}
+    for value in (0, 15, 2.5, 4.0, True, '4', None, -1):
+        result = put(member_client, value)
+        assert (result.status_code, result.json()) == (422, error), value
     missing = member_client.put(TARGET, json={}, headers=headers(member_client))
-    assert missing.status_code == 422 and missing.json() == {'error': {'code': 'invalid_target'}}
+    assert (missing.status_code, missing.json()) == (422, error)
     assert member_client.get(TARGET).json() == {'sessions_per_week': 3, 'next': None}
 
 
