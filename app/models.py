@@ -263,3 +263,16 @@ class BodyMeasurement(Base):
     updated_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False,
                                                default=clock.now, onupdate=clock.now)
     __table_args__ = (Index('uq_body_measurements_member_date', 'member_id', 'date', unique=True),)
+
+
+class WeeklySessionTarget(Base):
+    __tablename__ = 'weekly_session_targets'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
+    effective_from: Mapped[object] = mapped_column(Date, nullable=False)
+    sessions_per_week: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    updated_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False,
+                                               default=clock.now, onupdate=clock.now)
+    __table_args__ = (Index('uq_weekly_session_targets_member_week', 'member_id', 'effective_from',
+                            unique=True),)

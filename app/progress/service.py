@@ -51,3 +51,13 @@ def todays_sessions(db, member):
         *visible()).order_by(WorkoutSession.started_at.asc(), WorkoutSession.id.asc())).all()
     return [dict(id=row.id, started_at=clock.aware(row.started_at), routine_name=row.routine_name,
                  duration_s=duration(row)) for row in rows]
+
+
+def training_progress(db, member):
+    from app.progress import streak, target
+    week = week_progress(db, member)
+    days = streak.local_days(db, member)
+    current, best = streak.streak(db, member, days)
+    summary = target.read(db, member)
+    return dict(week, active_days=streak.active_days(days, week['week_start']),
+                target=summary, streak={'current_weeks': current, 'best_weeks': best})

@@ -18,7 +18,7 @@ from app import clock
 from app.models import (
     AiAction, AiConversation, AiMessage, BodyMeasurement, EmailToken, Member, NutritionEntry, NutritionFood,
     NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget, Routine,
-    RoutineExercise, Session, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet,
+    RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet,
 )
 from app.catalog.seed import NAMESPACE
 from app.models import Exercise
@@ -257,6 +257,7 @@ def reset(db):
         delete(AiMessage).where(AiMessage.conversation_id.in_(conversations)),
         delete(AiConversation).where(AiConversation.member_id.in_(ids)),
         delete(BodyMeasurement).where(BodyMeasurement.member_id.in_(ids)),
+        delete(WeeklySessionTarget).where(WeeklySessionTarget.member_id.in_(ids)),
         delete(NutritionEntry).where(NutritionEntry.member_id.in_(ids)),
         delete(NutritionMeal).where(NutritionMeal.member_id.in_(ids)),
         delete(NutritionTarget).where(NutritionTarget.member_id.in_(ids)),
