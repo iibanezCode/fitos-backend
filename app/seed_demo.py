@@ -8,6 +8,9 @@ run day, so a later day needs ``--reset``).
 import argparse
 import os
 import sys
+from datetime import datetime, time, timedelta, timezone
+from decimal import Decimal
+from uuid import uuid5
 
 from sqlalchemy import delete, select
 
@@ -17,7 +20,15 @@ from app.models import (
     NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget, Routine,
     RoutineExercise, Session, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet,
 )
+from app.catalog.seed import NAMESPACE
+from app.models import Exercise
+from app.nutrition.calc import MACROS, compute, recipe_values
+from app.nutrition.meals import DEFAULTS as MEAL_NAMES
+from app.nutrition.recipes import recipe_items
+from app.progress.service import local_zone
+from app.routines.snapshot import start_from_routine
 from app.security.passwords import hash_password
+from app.workouts.service import ordered_exercises, ordered_sets
 
 ALLOW_ENV_VAR = 'FITOS_ALLOW_DEMO_SEED'
 DEMO_DOMAIN = 'demo.fitos.local'
@@ -38,24 +49,189 @@ def seed_member(db):
     return member
 
 
+# Routines: (name, notes, archived, [(slug, sets, reps, note, base_kg, kg_per_week)]). The first
+# exercise is the main lift. Weights of week k are base_kg + kg_per_week * k.
+ROUTINES = [
+    ('Empuje: pecho, hombro y tríceps', 'Día de empuje. Calienta con dos series ligeras antes del press.', False, [
+        ('bench-press', 4, 8, 'Controla la bajada y pausa un segundo en el pecho.', '60', '1.25'),
+        ('overhead-press', 3, 10, 'Glúteos apretados, sin arquear la espalda.', '35', '0.5'),
+        ('incline-dumbbell-press', 3, 10, 'Banco a 30 grados.', '20', '0.5'),
+        ('lateral-raise', 3, 15, 'Peso ligero y sin balanceo.', '8', '0.25'),
+        ('triceps-pushdown', 3, 12, 'Codos pegados al cuerpo.', '25', '0.5'),
+    ]),
+    ('Tirón: espalda y bíceps', 'Día de tirón. Prioriza la técnica en el peso muerto.', False, [
+        ('deadlift', 3, 5, 'Espalda neutra y barra pegada a las piernas.', '100', '2.5'),
+        ('barbell-row', 4, 8, 'Torso a 45 grados y tirón hacia el ombligo.', '55', '1.25'),
+        ('lat-pulldown', 3, 10, 'Baja la barra hasta la clavícula.', '50', '1'),
+        ('face-pull', 3, 15, 'Abre bien los codos al final del gesto.', '20', '0.5'),
+        ('dumbbell-curl', 3, 12, 'Sin impulso con la espalda.', '12', '0.25'),
+    ]),
+    ('Pierna y glúteo', 'Día de pierna. Descansa dos minutos entre series pesadas.', False, [
+        ('back-squat', 4, 6, 'Rodillas alineadas con las puntas de los pies.', '80', '2.5'),
+        ('romanian-deadlift', 3, 8, 'Cadera atrás y barra cerca de las piernas.', '70', '1.25'),
+        ('leg-press', 3, 12, 'No bloquees las rodillas arriba.', '140', '2.5'),
+        ('leg-curl', 3, 12, 'Bajada lenta de tres segundos.', '40', '1'),
+        ('standing-calf-raise', 4, 15, 'Pausa arriba y rango completo.', '60', '1'),
+    ]),
+    ('Cuerpo completo (iniciación)', 'Rutina de iniciación que ya no uso; archivada.', True, [
+        ('goblet-squat', 3, 12, 'Sujeta la mancuerna junto al pecho.', None, None),
+        ('dumbbell-bench-press', 3, 10, 'Recorrido completo.', None, None),
+        ('dumbbell-row', 3, 10, 'Apoya la mano libre en el banco.', None, None),
+        ('dumbbell-shoulder-press', 3, 10, 'Sentado con la espalda apoyada.', None, None),
+        ('cable-crunch', 3, 15, 'Redondea la espalda al contraer.', None, None),
+    ]),
+]
+HISTORY_WEEKS = 12
+SESSION_DAYS = (1, 3, 5)  # days into each 7-day block, one per active routine
+NUTRITION_DAYS = 28
+
+
+def local_at(zone, day, hour, minute=0):
+    return datetime.combine(day, time(hour, minute), tzinfo=zone).astimezone(timezone.utc)
+
+
 def seed_routines(db, member, today):
-    """Routines (active and archived) from the catalog. Filled in by T02."""
+    """Three active routines and one archived, from the reviewed catalog."""
+    zone = local_zone(member)
+    for index, (name, notes, archived, exercises) in enumerate(ROUTINES):
+        routine = Routine(member_id=member.id, name=name, notes=notes,
+                          created_at=local_at(zone, today - timedelta(days=90), 9, index),
+                          archived_at=local_at(zone, today - timedelta(days=85), 9) if archived else None)
+        db.add(routine)
+        db.flush()
+        for position, (slug, sets, reps, note, _, _) in enumerate(exercises):
+            exercise_id = uuid5(NAMESPACE, slug)
+            if db.get(Exercise, exercise_id) is None:
+                raise RuntimeError(f'Exercise catalog not loaded: missing {slug}')
+            db.add(RoutineExercise(routine_id=routine.id, position=position, exercise_id=exercise_id,
+                                   target_sets=sets, target_reps=reps, notes=note))
+        db.flush()
 
 
 def seed_history(db, member, today):
-    """Twelve weeks of finished sessions. Filled in by T02."""
+    """36 finished sessions: three per 7-day block over the 12 weeks before today."""
+    zone = local_zone(member)
+    active = [spec for spec in ROUTINES if not spec[2]]
+    for week in range(HISTORY_WEEKS):
+        for slot, (name, _, _, exercises) in enumerate(active):
+            day = today - timedelta(days=HISTORY_WEEKS * 7) + timedelta(days=7 * week + SESSION_DAYS[slot])
+            started = local_at(zone, day, 18, 30 + (week * 5 + slot * 7) % 20)
+            routine = db.scalar(select(Routine).where(Routine.member_id == member.id, Routine.name == name))
+            session = start_from_routine(db, member, routine, started)
+            for row in ordered_exercises(db, session):
+                _, _, reps, _, base, step = exercises[row.position]
+                sets = ordered_sets(db, row)
+                weight = (Decimal(base) + Decimal(step) * week).quantize(Decimal('0.01'))
+                for position, item in enumerate(sets):
+                    short = position == len(sets) - 1 and (week + slot) % 3 == 0
+                    item.weight_kg, item.reps, item.completed = weight, reps - 1 if short else reps, True
+            session.finished_at = started + timedelta(minutes=50 + (week * 7 + slot * 3) % 25)
+            session.version = 2
+    db.flush()
+
+
+# Foods: (name, basis, kcal, protein, carbs, fat, fiber, serving_size) per 100 g or ml.
+FOODS = [
+    ('Pechuga de pollo', 'g', '165', '31', '0', '3.6', '0', None),
+    ('Arroz blanco cocido', 'g', '130', '2.7', '28', '0.3', '0.4', None),
+    ('Copos de avena', 'g', '372', '13.5', '60', '7', '10', None),
+    ('Huevo', 'g', '143', '12.6', '0.7', '9.5', '0', '60'),
+    ('Plátano', 'g', '89', '1.1', '23', '0.3', '2.6', '120'),
+    ('Leche semidesnatada', 'ml', '46', '3.4', '4.8', '1.6', '0', None),
+    ('Yogur griego natural', 'g', '97', '9', '4', '5', '0', '125'),
+    ('Aceite de oliva virgen extra', 'ml', '884', '0', '0', '100', '0', None),
+    ('Pan integral', 'g', '247', '13', '41', '3.4', '7', '30'),
+    ('Salmón', 'g', '208', '20', '0', '13', '0', None),
+    ('Brócoli cocido', 'g', '35', '2.4', '7', '0.4', '3.3', None),
+    ('Patata cocida', 'g', '87', '1.9', '20', '0.1', '1.8', None),
+    ('Lentejas cocidas', 'g', '116', '9', '20', '0.4', '7.9', None),
+    ('Almendras', 'g', '579', '21', '22', '50', '12.5', '30'),
+    ('Manzana', 'g', '52', '0.3', '14', '0.2', '2.4', '180'),
+]
+# Recipes: (name, servings, [(food, quantity, unit)]).
+RECIPES = [
+    ('Bowl de pollo con arroz y brócoli', 2, [('Pechuga de pollo', 300, 'g'), ('Arroz blanco cocido', 300, 'g'),
+                                             ('Brócoli cocido', 200, 'g'), ('Aceite de oliva virgen extra', 15, 'ml')]),
+    ('Avena con plátano y leche', 1, [('Copos de avena', 60, 'g'), ('Leche semidesnatada', 250, 'ml'),
+                                      ('Plátano', 1, 'serving'), ('Almendras', 15, 'g')]),
+]
+TARGET = dict(kcal=Decimal('2300'), protein=Decimal('150'), carbs=Decimal('250'), fat=Decimal('75'), fiber=Decimal('30'))
+# Day templates by meal (Desayuno, Comida, Cena, Snacks); each is a list of variants rotated by day index.
+# An item is (food, quantity, unit) or (recipe, servings).
+MEAL_PLANS = [
+    [[('Avena con plátano y leche', 1)],
+     [('Pan integral', 3, 'serving'), ('Huevo', 2, 'serving'), ('Plátano', 1, 'serving')]],
+    [[('Bowl de pollo con arroz y brócoli', 1), ('Pan integral', 1, 'serving')],
+     [('Salmón', 180, 'g'), ('Patata cocida', 250, 'g'), ('Brócoli cocido', 150, 'g'), ('Aceite de oliva virgen extra', 10, 'ml')],
+     [('Lentejas cocidas', 350, 'g'), ('Arroz blanco cocido', 150, 'g'), ('Pechuga de pollo', 150, 'g'),
+      ('Aceite de oliva virgen extra', 10, 'ml')]],
+    [[('Pechuga de pollo', 200, 'g'), ('Patata cocida', 200, 'g'), ('Brócoli cocido', 150, 'g'), ('Aceite de oliva virgen extra', 10, 'ml')],
+     [('Huevo', 3, 'serving'), ('Pan integral', 2, 'serving'), ('Patata cocida', 150, 'g'), ('Aceite de oliva virgen extra', 10, 'ml')]],
+    [[('Yogur griego natural', 1, 'serving'), ('Almendras', 1, 'serving'), ('Manzana', 1, 'serving')],
+     [('Plátano', 1, 'serving'), ('Yogur griego natural', 1, 'serving')]],
+]
+MEAL_HOURS = ((8, 30), (14, 0), (21, 0), (17, 30))
 
 
 def seed_nutrition(db, member, today):
-    """Foods, recipes, target and logged days. Filled in by T02."""
+    """Own foods and recipes, a daily target and 28 logged days computed by the app's own calc."""
+    zone = local_zone(member)
+    now = clock.now()
+    foods = {}
+    for name, basis, kcal, protein, carbs, fat, fiber, serving in FOODS:
+        foods[name] = NutritionFood(member_id=member.id, name=name, basis=basis, kcal=Decimal(kcal),
+                                    protein=Decimal(protein), carbs=Decimal(carbs), fat=Decimal(fat),
+                                    fiber=Decimal(fiber), serving_size=Decimal(serving) if serving else None,
+                                    source='manual')
+        db.add(foods[name])
+    db.flush()
+    recipes = {}
+    for name, servings, ingredients in RECIPES:
+        recipes[name] = NutritionRecipe(member_id=member.id, name=name, servings=Decimal(servings))
+        db.add(recipes[name])
+        db.flush()
+        for position, (food, quantity, unit) in enumerate(ingredients):
+            db.add(NutritionRecipeIngredient(recipe_id=recipes[name].id, food_id=foods[food].id,
+                                             position=position, quantity=Decimal(quantity), unit=unit))
+        db.flush()
+    per_serving = {name: recipe_values(recipe_items(db, recipe), recipe.servings)[2] for name, recipe in recipes.items()}
+    meals = [NutritionMeal(member_id=member.id, name=name, position=position) for position, name in enumerate(MEAL_NAMES)]
+    db.add_all(meals)
+    first = today - timedelta(days=NUTRITION_DAYS - 1)
+    db.add(NutritionTarget(member_id=member.id, source='self', effective_from=first, **TARGET))
+    db.flush()
+    for index in range(NUTRITION_DAYS):
+        day = first + timedelta(days=index)
+        entries = []
+        for meal, variants, (hour, minute) in zip(meals, MEAL_PLANS, MEAL_HOURS):
+            for item in variants[index % len(variants)]:
+                if item[0] in recipes:
+                    recipe = recipes[item[0]]
+                    entry = NutritionEntry(member_id=member.id, meal_id=meal.id, recipe_id=recipe.id, date=day,
+                                           source='manual', name=recipe.name, unit='serving', quantity=Decimal(item[1]),
+                                           serving_size=Decimal(100),
+                                           **{'base_' + key: per_serving[item[0]][key] for key in MACROS})
+                else:
+                    food = foods[item[0]]
+                    entry = NutritionEntry(member_id=member.id, meal_id=meal.id, food_id=food.id, date=day,
+                                           source='manual', name=food.name, unit=item[2], quantity=Decimal(item[1]),
+                                           basis=food.basis, serving_size=food.serving_size,
+                                           **{'base_' + key: getattr(food, key) for key in MACROS})
+                compute(entry)
+                entries.append((entry, local_at(zone, day, hour, minute)))
+        for position, (entry, planned) in enumerate(entries):
+            entry.created_at = min(planned + timedelta(seconds=position), now - timedelta(seconds=len(entries) - position))
+            db.add(entry)
+    db.flush()
 
 
 def seed(db, today=None):
     """Create the demo member and its data unless it already exists. Returns True if created."""
     if db.scalar(select(Member).where(Member.email == DEMO_EMAIL)):
         return False
-    today = today or clock.now().date()
     member = seed_member(db)
+    # "Today" is the member's local date (Europe/Madrid by default), like the app's nutrition day.
+    today = today or clock.now().astimezone(local_zone(member)).date()
     seed_routines(db, member, today)
     seed_history(db, member, today)
     seed_nutrition(db, member, today)
