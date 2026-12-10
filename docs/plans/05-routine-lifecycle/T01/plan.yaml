@@ -1,0 +1,292 @@
+phases:
+- id: schema
+  goal: Add archived_at and deleted_at to routines without touching existing rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0010_targets; routines (id, member_id, name, notes, created_at) may hold
+    rows, with routine_exercises and workout_sessions (routine_id NOT NULL FK, routine_name)
+    pointing at them; no lifecycle columns exist.
+  transformation: Upgrade to 0011_routine_lifecycle adds two nullable timestamp columns
+    archived_at and deleted_at to routines and rewrites no row, so every existing
+    routine is active (both NULL). Downgrade drops both columns, which makes archived
+    and soft-deleted routines active again; it is for development only.
+  paths:
+  - alembic/versions/0011_routine_lifecycle.py
+  - app/models.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_routine_lifecycle_migration_keeps_existing_routines
+- id: routines_api
+  goal: Lifecycle service functions, the four new routes, the archived flag, the list
+    filter and the owned and edit guards
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/routines/service.py
+  - app/routines/schemas.py
+  - app/routines/router.py
+  - tests/test_rtn.py
+  tests:
+  - tests/test_rtn.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_routines_are_ordered_by_last_performed_then_name
+- id: session_guard
+  goal: Reject POST /sessions/draft for an archived routine and 404 for a deleted
+    one
+  review_depends_on:
+  - schema
+  - routines_api
+  changes_data: false
+  paths:
+  - app/workouts/service.py
+  - app/workouts/router.py
+  tests:
+  - tests/test_ses.py
+- id: contract
+  goal: Pin the frozen contracts, describe the new routes in OpenAPI and replace the
+    obsolete no-lifecycle assertion
+  review_depends_on:
+  - routines_api
+  - session_guard
+  changes_data: false
+  paths:
+  - contracts/routines-api.md
+  - contracts/session-api.md
+  - contracts.lock
+  - tests/test_rtn_openapi.py
+  artifacts:
+  - repo: fitos-docs
+    path: contracts/routines-api.md
+    commit: 9835081ab548561fa87078dcec6f3a7a4dd115ea
+  - repo: fitos-docs
+    path: contracts/session-api.md
+    commit: 9835081ab548561fa87078dcec6f3a7a4dd115ea
+  tests:
+  - tests/test_rtn_openapi.py
+  - tests/test_auth_contract.py
+- id: lifecycle_tests
+  goal: The seven case tests of the lifecycle, run against the real routes
+  review_depends_on:
+  - routines_api
+  - session_guard
+  changes_data: false
+  paths:
+  - tests/test_rtn_lifecycle.py
+  tests:
+  - tests/test_rtn_lifecycle.py
+verification_parts:
+- case: RTN-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_routines_are_ordered_by_last_performed_then_name
+- case: RTN-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_duplicating_copies_the_routine
+- case: RTN-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_archiving_hides_a_routine_and_restoring_brings_it_back
+- case: RTN-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_an_archived_routine_is_read_only
+- case: RTN-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_deleting_a_routine_keeps_the_finished_sessions
+- case: RTN-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_a_draft_outlives_its_routine
+- case: RTN-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn_lifecycle
+    name: test_another_member_s_routine_cannot_be_changed
+regression:
+- RTN-008
+- RTN-011
+- RTN-012
+- RTN-013
+- RTN-014
+- RTN-015
+- RTN-016
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: 05-routine-lifecycle
+revision: 58d57a5fdea20feeed01cc1b65e01b4d7a5cb3b2
+base: 42ccc7c889feb60cb0bea369f731f02d8ba3489b
+agreement: b9aabf7e579daa9ba8ab2a6eef5c1327572ad171467d1c7c362a4d592c25170e
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: 'Routine lifecycle: model, migration, API and contract'
+  cases:
+  - RTN-008
+  - RTN-011
+  - RTN-012
+  - RTN-013
+  - RTN-014
+  - RTN-015
+  - RTN-016
+review: {}
+state: implemented
+dependencies: {}
+independent_review: &id001
+  examined:
+  - request.json, plan.yaml y plan.md (5 fases, 7 verification_parts, regression)
+  - propose.yaml (puntos RTN-008 y RTN-011..RTN-016 de fitos-backend) y spec-deltas
+  - contracts routines-api y session-api en 9835081
+  - 'Código en 42ccc7c: models, routines, workouts, history, progress, ai, alembic,
+    contracts.lock y tests existentes'
+  evidence:
+  - Los 7 pares classname/name de verification_parts coinciden literalmente con los
+    puntos de la propose y los nombres existentes existen en la base.
+  - owned solo lo llaman el router de rutinas y workouts.service.start; history, progress
+    y ai usan solo routine_name sin join con Routine.
+  - El único test existente que el cambio rompe es la aserción de test_rtn_openapi.py,
+    sustituida en la fase contract.
+  - La fase schema declara estado previo, transformación y un test con datos existentes
+    ejecutable; review_depends_on es acíclico y coherente.
+  - Las decisiones acordadas se respetan; las suposiciones 1 a 6 del plan están declaradas
+    y no las contradicen.
+  conclusion: El plan cubre el alcance revisado de T01 y es aprobable tal cual.
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: f1cd16d2cbffc311f532296b50243113578e92dfbd298caf448f61e8f0dd07b8
+    review: *id001
+  routines_api:
+    fingerprint: d23d3561e3f2b272f15fb8f337fab7d80a7ef4c3b9e40bff5860844b99503a88
+    review: *id001
+  session_guard:
+    fingerprint: 2296fb38e758f8c3a5a80fa77aae9c6b0a2641fc295a9a1833c94b59566e6ff9
+    review: *id001
+  contract:
+    fingerprint: 343c30f464b6ba505a83a8c84bef31f415d27a59bf6bab73e876594f5fcc42e8
+    review: *id001
+  lifecycle_tests:
+    fingerprint: daff467ae6340828fa1220dd3b90f5db2f7759935b3eac5cd1b337036aae4b00
+    review: *id001
+markdown_sha256: 62bb04e00ba544e855937876b4c119754857b9aec7f7a1fc3e751246c1f7a3e6
+completed_phases:
+- schema
+- routines_api
+- session_guard
+- contract
+- lifecycle_tests
+plan_check:
+  tested: 15076af825069dfc58bd7ee39eb3cc5c7eda639b
+  markdown_sha256: 62bb04e00ba544e855937876b4c119754857b9aec7f7a1fc3e751246c1f7a3e6
+  review:
+    examined:
+    - plan.md revisado y plan.yaml (5 fases, 7 verification_parts)
+    - diff 42ccc7c..15076af (13 ficheros de código y tests, más docs/plans del harness)
+    - intento de suite 033a8dddc03846ca y su junit-0.xml (305 casos, 0 fallos)
+    - finding no bloqueante F2ff3e24 sobre session-api
+    evidence:
+    - 'schema: existen 0011_routine_lifecycle (add/drop de archived_at y deleted_at)
+      y las dos columnas en Routine; test_routine_lifecycle_migration_keeps_existing_routines
+      pasa en el JUnit.'
+    - 'routines_api: owned filtra deleted_at; editable da 409 routine_archived; duplicate,
+      archive, restore y delete_routine; list_routines con archived; campo archived
+      y 4 rutas nuevas; test_routines_are_ordered_by_last_performed_then_name ampliado
+      y OK.'
+    - 'session_guard: workouts.service.start lanza 409 routine_archived antes de escribir
+      y se documenta en el router; lo cubren RTN-013 y RTN-015 y tests/test_ses.py
+      sigue en verde.'
+    - 'contract: test_rtn_openapi.py sustituye la aserción de no-lifecycle por las
+      rutas, el parámetro archived y los códigos 201/200/204/409; routines-api.md
+      y contracts.lock sincronizados por el harness a 9835081 y test_auth_contract
+      en verde.'
+    - 'lifecycle_tests: los 6 tests de tests.test_rtn_lifecycle aparecen en el JUnit
+      con el classname y name exactos de verification_parts y todos OK; RTN-008 también.'
+    - 'Desviación declarada: la fase contract pedía fijar session-api en 9835081,
+      pero el harness no sincroniza ese contrato ni permite editar contracts.lock
+      a mano; contracts/session-api.md y su entrada del lock quedan en b8d757e y se
+      registró el finding F2ff3e24 (no bloqueante) para corregir la propose.'
+    conclusion: 'El código y las pruebas cubren las 5 fases y los 7 puntos de verificación,
+      con la suite completa en verde. Única carencia: el pin de session-api de la
+      fase contract, ya registrado como finding no bloqueante para revisar en la propose.
+      No se ejecutaron pruebas manuales ni se comprobó semántica más allá de lo que
+      cubren los tests.'
+tested: 15076af825069dfc58bd7ee39eb3cc5c7eda639b
+configuration_specs_sha: 46621ede1cfbbac4c0d3668916a3e662a2a10513
+local_attempts:
+- attempt: 033a8dddc03846ca
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 15076af825069dfc58bd7ee39eb3cc5c7eda639b
+    contracts:
+      contracts:
+        routines-api:
+          path: routines-api.md
+          revision: 9835081ab548561fa87078dcec6f3a7a4dd115ea
+          sha256: a85c1340d6694a7626ae08b19b527c3d950cd5f3534b6f3c33e8f0bbcaddc973
+      points:
+        RTN-008/task-part: c989e8cbfa70f6594f343bee1a36bdafa1c08cff412ed46a792f2486ec522de6
+        RTN-011/task-part: 2590f1a72e43239a8a52ce837eeb970299a10094a3238632a631bca09566e346
+        RTN-012/task-part: a8fd52925652a52cb797f863e972c2222d3f790c75a3ebe3af620ff1bd222683
+        RTN-013/task-part: 47cdb7d750fb33c001e6411427f36d5b972da60e6465c12f58b7f2943f5af6fa
+        RTN-014/task-part: 9983727c20fd53c3a1bd5eff421f3d0e9b208132db28eee7cc892e0900a145f8
+        RTN-015/task-part: 1b408f65747de46281b6deae4d4219f306a2ce578fc0e7ed9010a1fcc98f05e3
+        RTN-016/task-part: 28d223d5c809d25b116ead0d4bf07044b92f08f195fb7c698e022f4689815426
+        TASK/phase-schema: 4c0d6a2194e8f9039dfb5f7c450a0037336c2a6e3361ad09134241bc8f48c1ec
+        TASK/phase-routines_api: 43e07086a3ba3f0bdbf8485b65388202cd992d7e95d437ac35618be0f3e86bd7
+    environment: {}
+  reports:
+    junit-0.xml: b1da21c703482a3604ff815d81677de66193ba271930acfcc420bf8afb35416a
+  log: 78d673b7da95494a670a721513ac3cb351f0eae45c04c6813a5428555636f26e
+  specs_sha: 46621ede1cfbbac4c0d3668916a3e662a2a10513
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-05-routine-lifecycle-T01-fitos-backend/36eadf15c4e092e5423cfa555373e8dfec28a7fbd95b5db5ca4ec84d47e12c0d/033a8dddc03846ca

@@ -58,7 +58,9 @@ def test_the_seed_has_unique_slugs_and_hides_muscle_and_equipment(member_client)
 def test_requests_without_a_session_are_unauthenticated(client):
     for method, path in [('get', '/api/exercises'), ('get', '/api/routines'),
                          ('post', '/api/routines'), ('get', f'/api/routines/{uuid4()}'),
-                         ('put', f'/api/routines/{uuid4()}')]:
+                         ('put', f'/api/routines/{uuid4()}'), ('delete', f'/api/routines/{uuid4()}'),
+                         ('post', f'/api/routines/{uuid4()}/duplicate'), ('post', f'/api/routines/{uuid4()}/archive'),
+                         ('post', f'/api/routines/{uuid4()}/restore')]:
         assert getattr(client, method)(path).status_code == 401
 
 
@@ -174,6 +176,12 @@ def test_routines_are_ordered_by_last_performed_then_name(member_client, engine,
             session = snapshot(db, routines[name]['id'], fake_clock.now())
             session.finished_at = fake_clock.now() + timedelta(days=days)
         db.commit()
+    hidden = {name: create(member_client, name) for name in ('Archivada', 'Eliminada')}
+    with Session(engine) as db:
+        snapshot(db, hidden['Archivada']['id'], fake_clock.now()).finished_at = fake_clock.now() + timedelta(days=9)
+        db.commit()
+    assert member_client.post(f"/api/routines/{hidden['Archivada']['id']}/archive", headers=headers(member_client)).status_code == 200
+    assert member_client.delete(f"/api/routines/{hidden['Eliminada']['id']}", headers=headers(member_client)).status_code == 204
     rows = member_client.get('/api/routines').json()
     assert [r['name'] for r in rows] == ['A reciente', 'Z reciente', 'Vieja', 'A nunca', 'Z nunca']
     assert all(r['exercise_count'] == 3 for r in rows)

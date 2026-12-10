@@ -446,3 +446,36 @@ def test_deleting_a_conversation_cascades_messages_and_actions(tmp_path, monkeyp
         assert conn.execute(text('select count(*) from ai_actions')).scalar_one() == 0
         assert conn.execute(text('select count(*) from nutrition_entries')).scalar_one() == 1
     fresh.dispose()
+
+
+def test_routine_lifecycle_migration_keeps_existing_routines(tmp_path, monkeypatch):
+    config, engine, _ = catalog_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0010_targets')
+    with engine.begin() as conn:
+        exercise = conn.execute(text('select id from exercises limit 1')).scalar_one()
+        conn.execute(text("insert into routines (id, member_id, name, notes, created_at) values (:id, :member, 'Old routine', 'Routine note', '2026-01-01')"), {'id': '3'*32, 'member': '1'*32})
+        conn.execute(text("insert into routine_exercises (id, routine_id, position, exercise_id, target_sets, target_reps, notes) values (:id, :routine, 0, :exercise, 3, 8, 'Old note')"), {'id': '2'*32, 'routine': '3'*32, 'exercise': exercise})
+        conn.execute(text("insert into workout_sessions (id, member_id, routine_id, routine_name, started_at, finished_at, deleted_at) values (:id, :member, :routine, 'Old routine', '2026-01-01', '2026-01-02', null)"), {'id': '4'*32, 'member': '1'*32, 'routine': '3'*32})
+        conn.execute(text("insert into workout_sessions (id, member_id, routine_id, routine_name, started_at, draft_of) values (:id, :member, :routine, 'Old routine', '2026-01-03', :member)"), {'id': '5'*32, 'member': '1'*32, 'routine': '3'*32})
+    tables = ('routines', 'routine_exercises', 'workout_sessions')
+
+    def rows(conn, columns=None):
+        return {table: [{k: v for k, v in row.items() if columns is None or k in columns.get(table, row)}
+                        for row in conn.execute(text(f'select * from {table} order by id')).mappings()] for table in tables}
+    with engine.connect() as conn:
+        before = rows(conn)
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        after = rows(conn)
+        assert conn.execute(text('select archived_at, deleted_at from routines')).one() == (None, None)
+    for table, expected in before.items():
+        assert [{k: row[k] for k in expected[0]} for row in after[table]] == expected
+    command.downgrade(config, '0010_targets')
+    assert not {'archived_at', 'deleted_at'} & {c['name'] for c in inspect(engine).get_columns('routines')}
+    with engine.connect() as conn:
+        assert rows(conn) == before
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        assert conn.execute(text('select archived_at, deleted_at from routines')).one() == (None, None)
+        assert conn.execute(text('select count(*) from workout_sessions where routine_id = :r'), {'r': '3'*32}).scalar_one() == 2
+    engine.dispose()

@@ -7,8 +7,8 @@ entries:
     revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
     sha256: b112f58e95bf9f4966859e9f5c800baf1b3dc45eacdcf8841e5f8425f66ba8cc
   routines-api.md:
-    revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
-    sha256: 991362a0a495aa2442ff1d2ff284a3cdf041256654646100344ab0aefa5d12e5
+    revision: 9835081ab548561fa87078dcec6f3a7a4dd115ea
+    sha256: a85c1340d6694a7626ae08b19b527c3d950cd5f3534b6f3c33e8f0bbcaddc973
   session-api.md:
     revision: b8d757e6a65bae59cfc8de8db0ac151b9b1e4b3a
     sha256: bea6e634fcb1bf71cc475505b32e6e68a198dde447d93764159ac8c574562c7d

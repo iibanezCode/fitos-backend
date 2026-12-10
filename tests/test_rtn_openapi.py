@@ -5,10 +5,16 @@ def test_openapi_describes_every_catalog_and_routine_route():
     paths = app.openapi()['paths']
     assert set(paths['/api/exercises']) == {'get'}
     assert set(paths['/api/routines']) == {'get', 'post'}
-    assert set(paths['/api/routines/{routine_id}']) == {'get', 'put'}
+    assert set(paths['/api/routines/{routine_id}']) == {'get', 'put', 'delete'}
     assert paths['/api/routines']['post']['responses']['201']
     assert paths['/api/routines/{routine_id}']['put']['requestBody']['required']
     schemas = app.openapi()['components']['schemas']
     assert set(schemas['ExerciseResponse']['properties']) == {'id', 'slug', 'name'}
     assert schemas['RoutineInput']['properties']['exercises']['minItems'] == 1
-    assert not any('/routines' in path and any(s in path for s in ('delete', 'archive', 'duplicate')) for path in paths)
+    for action, status in (('duplicate', '201'), ('archive', '200'), ('restore', '200')):
+        assert set(paths[f'/api/routines/{{routine_id}}/{action}']) == {'post'}
+        assert paths[f'/api/routines/{{routine_id}}/{action}']['post']['responses'][status]
+    assert paths['/api/routines/{routine_id}']['delete']['responses']['204']
+    assert paths['/api/routines/{routine_id}']['put']['responses']['409']
+    assert [p['name'] for p in paths['/api/routines']['get']['parameters']] == ['archived']
+    assert schemas['RoutineResponse']['properties']['archived']['type'] == 'boolean'
