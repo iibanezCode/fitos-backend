@@ -163,7 +163,7 @@ task_definition:
   - TRP-008
   - TRP-009
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -251,4 +251,86 @@ phase_reviews:
     fingerprint: 0c71ca86845c2ecacc8f343842344b7f5721b04cbaeec37448d18a9660269275
     review: *id001
 markdown_sha256: 81747b88de8d1281fe03f83bbb48fb6eba7b4f9543b14c48068293a73e0a84e9
-completed_phases: []
+completed_phases:
+- schema
+- target_api
+- training_progress
+- trp_tests
+plan_check:
+  tested: 5f577c0d4ae1e0483b648addb49559176b11cf25
+  markdown_sha256: 81747b88de8d1281fe03f83bbb48fb6eba7b4f9543b14c48068293a73e0a84e9
+  review:
+    examined:
+    - plan.md reviewed (4 phases, 9 verification_parts)
+    - diff a2fb304..5f577c0 (11 paths)
+    - junit-0.xml of the latest attempt (341 tests, 0 failures)
+    evidence:
+    - 'schema: 0013_weekly_session_target (down_revision 0012_body_measurements),
+      WeeklySessionTarget model with unique (member_id, effective_from), reset in
+      app/seed_demo.py deletes WeeklySessionTarget; test_weekly_session_target_migration_keeps_existing_data
+      passes (existing rows intact, single head, downgrade/upgrade roundtrip); the
+      T01 head assertion was updated to the new head'
+    - 'target_api: app/progress/target.py with GET/PUT /training/target, raw_body
+      validation giving 422 invalid_target, pending change replaced by a second PUT,
+      PUT equal to the current target clears next'
+    - 'training_progress: app/progress/streak.py recomputes streak at read from visible
+      sessions in the member zone per Monday week with the target in effect for that
+      week; GET /progress/training composes week_progress, active_days, target and
+      streak; GET /progress/week untouched'
+    - 'trp_tests: nine TRP tests appear in the junit with classname tests.test_trp
+      and exact names (TRP-003 is a single non-parametrized test after a fix); openapi
+      test added'
+    - 'Deviation: tests/test_progress.py was listed in training_progress paths but
+      not changed; no behavior missing'
+    conclusion: All four phases and nine verification parts are implemented and the
+      full suite passes; no missing work found.
+    data_changes: []
+tested: 5f577c0d4ae1e0483b648addb49559176b11cf25
+configuration_specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+local_attempts:
+- attempt: ef02589e2cb04aa7
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 5f577c0d4ae1e0483b648addb49559176b11cf25
+    contracts:
+      contracts:
+        progress-api:
+          path: progress-api.md
+          revision: e9a82058be9ffd982cc8f31cb0157705c31c3c7d
+          sha256: 5d5754f942a654d72a2dd17ad2a0794b44c291ddd0c0615063526ef141a1d4af
+      points:
+        TRP-001/task-part: 6a114a22a294d48c792b99d8ee998cd1081fd98a3a6259ea3f0a48094964da47
+        TRP-002/task-part: c5bdaa7cf70bb176b8f891c1b922e925245c549bd09cb26ef4d4dea3228b8126
+        TRP-003/task-part: 1fa5426a2f743c27746553660208cea2d3ae91fb9b57b382b69634d0f645287d
+        TRP-004/task-part: a343f97eaa06301d51c447d7585f2889a80e09cdbdc43dbc81cf7f9370e0e338
+        TRP-005/task-part: 4a0099c8551bc9225777f0aaf71aeeff349a3466ae176025f8786ae2e03b50d4
+        TRP-006/task-part: a9c0ce3083350a7c13bb33326ec5d581f9ece43814a17f1173b7f365984b3526
+        TRP-007/task-part: e0701d11e02f0ce6fa3defb66f17158f40cfbd6fdd7fa843157b0836ec66c34a
+        TRP-008/task-part: 77acff058aa2257573b4671ca77f38d12a44fde52511ec1779f1fdb847523db2
+        TRP-009/task-part: 387349a00a8f66bac892bbf7e3633b4b2812a5062ba18abdfbf34f8c9840675e
+        TASK/phase-schema: de87b0a89bc1930fdc0e05351c3acce642e02b93b4100e4f73d193d6ea4710b5
+    environment: {}
+  reports:
+    junit-0.xml: 10aa8b80db1a93f80eba096804036b504e3c0ce7ee88146ede737f03e8ec9048
+  log: e124ba6fecce8748a5fd9ca08ee69ca9809a09b0eaa1041440b185e98564587d
+  specs_sha: 8ecbeba49ebb2bdb59789fe3ff55143bd6e33802
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-08ab-progress-measures-records-T02-fitos-backend/38203ad0bb60b469d59fe0801e1bb437731b779ff5b15c166f62e1f5f1f51674/ef02589e2cb04aa7
