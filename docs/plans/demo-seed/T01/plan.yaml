@@ -98,7 +98,7 @@ task_definition:
   - DEM-007
   - DEM-008
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -159,4 +159,71 @@ phase_reviews:
     fingerprint: 348ca787d9cd8119459e2557a81722944f36e58142ba71fa0f282a7bd31f53e2
     review: *id001
 markdown_sha256: d2258dc991997ec1bfa099be6d3dfc494d2f1e504779360681a19f964fa721f6
-completed_phases: []
+completed_phases:
+- seed_module
+- reset
+plan_check:
+  tested: dfc518d1accfa2a3bf3fef60614850fb57d57cde
+  markdown_sha256: d2258dc991997ec1bfa099be6d3dfc494d2f1e504779360681a19f964fa721f6
+  review:
+    examined:
+    - reviewed plan.md and plan.yaml
+    - git diff e4e99d5..dfc518d (app/seed_demo.py, tests/test_dem.py, plan files)
+    - local suite attempt (full pytest)
+    evidence:
+    - 'seed_module: constants, guard (exact ''true'', stderr names variable, exit
+      2 before opening the DB), verified member hashed with passwords.hash_password,
+      extensible seed_routines/seed_history/seed_nutrition stubs, same-day idempotent'
+    - 'reset: explicit child-to-parent deletes for every member_id table by demo member
+      ids; exercises untouched; test_reset_covers_every_table_with_a_member_id guards
+      future tables'
+    - The five linked tests exist with classname tests.test_dem and exact D12 names;
+      DEM-002 uses alembic upgrade head; DEM-001 includes a real subprocess without
+      the variable
+    - No migration or schema change
+    conclusion: 'The plan is fully implemented; limits: ai_expiry_audit is not attributable
+      to a member and is intentionally untouched; PostgreSQL not exercised (SQLite
+      only).'
+    data_changes: []
+tested: dfc518d1accfa2a3bf3fef60614850fb57d57cde
+configuration_specs_sha: a6deab18749cb14656469c855bc543bfcd086965
+local_attempts:
+- attempt: 696d8190a909454d
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: dfc518d1accfa2a3bf3fef60614850fb57d57cde
+    contracts:
+      contracts: {}
+      points:
+        DEM-001/task-part: 49527cb92355fe7847cfca981f6c4750b27627735b7dc24e289ea94a69ff8784
+        DEM-002/task-part: a693bccbdedaccba3e4c91f420ccc4dda2ab324bd2442e250c87a4a7e3478884
+        DEM-003/task-part: 45a2628b5fdd28f168981b14d48b850b32569ce4ee64fb41d1d7f83dbbe66c52
+        DEM-007/task-part: 9c1516bd224905dbe29dad077661ce155ac42cf72989088dfcd837055405bb7c
+        DEM-008/task-part: bc952231529478689218ebf6c735af7232c54eade5f78fcd33ab817dd7ca308e
+        TASK/phase-seed_module: 831dcd2bd209b6efc63170e3ed1f98ac61bf7368d6e45362af0b1c19c1fce0dd
+        TASK/phase-reset: 9a42549a629f84632cde7dab85901322a27ea7881f13f78bec1243c5d439b5cb
+    environment: {}
+  reports:
+    junit-0.xml: 2473951993e2ec39ff8ccda2d74b29c0cd8158b2b83874d9d363b031a6cb8071
+  log: b550856637fecd60ab4751178bd74458e4584447cdae8abf50d0e9c1116784d1
+  specs_sha: a6deab18749cb14656469c855bc543bfcd086965
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-demo-seed-T01-fitos-backend/7c7eec9a183fd0a42f3642041b646187db7a504a0ea9bae113d9008fc041774b/696d8190a909454d
