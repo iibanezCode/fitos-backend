@@ -321,6 +321,7 @@ class CommunityAuditEvent(Base):
     event: Mapped[str] = mapped_column(String(32), nullable=False)
     at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
     actor: Mapped[str] = mapped_column(String(32), nullable=False)
+    target: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
 
 class FriendRequest(Base):
@@ -348,6 +349,25 @@ class Friendship(Base):
     __table_args__ = (
         Index('uq_friendships_pair', 'member_low_id', 'member_high_id', unique=True),
         Index('ix_friendships_high', 'member_high_id'),
+    )
+
+
+class CommunityReport(Base):
+    __tablename__ = 'community_reports'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    reporter_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('members.id'), nullable=True)
+    reported_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('members.id'), nullable=True)
+    reported_handle: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    reason: Mapped[str] = mapped_column(String(24), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    snapshot: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    state: Mapped[str] = mapped_column(String(10), nullable=False, default='open', server_default='open')
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    operator_emailed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    __table_args__ = (
+        Index('ix_community_reports_reporter_created', 'reporter_id', 'created_at'),
+        Index('ix_community_reports_pair_state', 'reporter_id', 'reported_id', 'state'),
+        Index('ix_community_reports_created', 'created_at'),
     )
 
 

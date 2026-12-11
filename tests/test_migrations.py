@@ -500,7 +500,7 @@ def test_body_measurements_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert 'body_measurements' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     heads = ScriptDirectory.from_config(config).get_heads()
-    assert heads == ['0019_blocks_notifications']
+    assert heads == ['0020_reports']
     assert ScriptDirectory.from_config(config).get_revision('0018_food_brand_barcode').down_revision == '0017_off_product_cache'
     assert 'body_measurements' in inspect(engine).get_table_names()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('body_measurements')}
@@ -527,7 +527,7 @@ def test_weekly_session_target_migration_keeps_existing_data(tmp_path, monkeypat
         existing = {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables}
     assert 'weekly_session_targets' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
-    assert ScriptDirectory.from_config(config).get_heads() == ['0019_blocks_notifications']
+    assert ScriptDirectory.from_config(config).get_heads() == ['0020_reports']
     engine.dispose()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('weekly_session_targets')}
     assert indexes['uq_weekly_session_targets_member_week']['unique']
@@ -555,7 +555,7 @@ def test_community_profile_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0019_blocks_notifications']
+    assert script.get_heads() == ['0020_reports']
     assert script.get_revision('0014_community_profile').down_revision == '0013_weekly_session_target'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -587,7 +587,7 @@ def test_friend_requests_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0019_blocks_notifications']
+    assert script.get_heads() == ['0020_reports']
     assert script.get_revision('0016_friend_requests').down_revision == '0015_custom_exercises'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -623,7 +623,7 @@ def test_blocks_and_notifications_migration_keeps_existing_data(tmp_path, monkey
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0019_blocks_notifications']
+    assert script.get_heads() == ['0020_reports']
     assert script.get_revision('0019_blocks_notifications').down_revision == '0018_food_brand_barcode'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -652,6 +652,43 @@ def test_blocks_and_notifications_migration_keeps_existing_data(tmp_path, monkey
     engine.dispose()
 
 
+def test_reports_migration_keeps_existing_data(tmp_path, monkeypatch):
+    from alembic.script import ScriptDirectory
+    config, engine, before = catalog_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0019_blocks_notifications')
+    with engine.begin() as conn:
+        conn.execute(text("insert into members (id, email, password_hash, display_name, created_at) values (:id, 'b@example.com', 'hash', 'B', '2026-01-01')"), {'id': '7' * 32})
+        conn.execute(text("insert into community_profiles (id, member_id, pseudonym, handle, created_at, updated_at) values (:id, :member, :ps, :handle, '2026-01-01', '2026-01-01')"), {'id': '4' * 32, 'member': '1' * 32, 'ps': 'p' * 32, 'handle': 'ana'})
+        conn.execute(text("insert into community_blocks (id, blocker_id, blocked_id, created_at) values (:id, :a, :b, '2026-01-02')"), {'id': '8' * 32, 'a': '1' * 32, 'b': '7' * 32})
+        conn.execute(text("insert into community_audit_events (id, event, at, actor) values (:id, 'visibility_changed', '2026-01-02', :ps)"), {'id': '9' * 32, 'ps': 'p' * 32})
+    tables = ('members', 'sessions', 'community_profiles', 'community_blocks', 'community_audit_events')
+    with engine.connect() as conn:
+        existing = {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables}
+    assert 'community_reports' not in inspect(engine).get_table_names()
+    command.upgrade(config, 'head')
+    script = ScriptDirectory.from_config(config)
+    assert script.get_heads() == ['0020_reports']
+    assert script.get_revision('0020_reports').down_revision == '0019_blocks_notifications'
+    engine.dispose()
+    assert 'community_reports' in inspect(engine).get_table_names()
+    with engine.connect() as conn:
+        assert conn.execute(text('select count(*) from community_reports')).scalar_one() == 0
+        for table in tables[:-1]:
+            assert conn.execute(text(f'select * from {table} order by id')).all() == existing[table]
+        old = conn.execute(text('select * from community_audit_events')).all()
+        assert [row[:4] for row in old] == [row for row in existing['community_audit_events']] and old[0].target is None
+    with engine.begin() as conn:
+        conn.execute(text("insert into community_reports (id, reporter_id, reported_id, reported_handle, reason, created_at) values (:id, :a, :b, 'bea', 'spam', '2026-01-03')"), {'id': 'a' * 32, 'a': '1' * 32, 'b': '7' * 32})
+        assert conn.execute(text('select state, operator_emailed from community_reports')).one() in (('open', 0), ('open', False))
+    command.downgrade(config, '0019_blocks_notifications')
+    assert 'community_reports' not in inspect(engine).get_table_names()
+    assert 'target' not in {c['name'] for c in inspect(engine).get_columns('community_audit_events')}
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        assert {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables[:-1]} == {t: existing[t] for t in tables[:-1]}
+    engine.dispose()
+
+
 def test_the_off_product_cache_migration_keeps_existing_data(tmp_path, monkeypatch):
     from alembic.script import ScriptDirectory
     config, engine, before = catalog_database(tmp_path, monkeypatch)
@@ -664,7 +701,7 @@ def test_the_off_product_cache_migration_keeps_existing_data(tmp_path, monkeypat
     assert 'off_product_cache' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0019_blocks_notifications']
+    assert script.get_heads() == ['0020_reports']
     assert script.get_revision('0017_off_product_cache').down_revision == '0016_friend_requests'
     engine.dispose()
     assert 'off_product_cache' in inspect(engine).get_table_names()
@@ -698,7 +735,7 @@ def test_the_food_brand_barcode_migration_keeps_existing_data(tmp_path, monkeypa
     assert 'barcode' not in {c['name'] for c in inspect(engine).get_columns('nutrition_foods')}
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0019_blocks_notifications']
+    assert script.get_heads() == ['0020_reports']
     assert script.get_revision('0018_food_brand_barcode').down_revision == '0017_off_product_cache'
     engine.dispose()
     with engine.connect() as conn:

@@ -2,6 +2,7 @@ from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app import clock
+from app.community import service
 from app.community.service import iso
 from app.errors import ApiError
 from app.models import CommunityBlock, FriendRequest, Friendship, Notification
@@ -28,6 +29,7 @@ def create(db, member, handle):
         return
     now = clock.now()
     db.add(CommunityBlock(blocker_id=member.id, blocked_id=target, created_at=now))
+    service.audit(db, 'block_created', service.ensure(db, member).pseudonym, service.pseudonym_of(db, target))
     low, high = friends.pair(member.id, target)
     db.execute(delete(Friendship).where(Friendship.member_low_id == low, Friendship.member_high_id == high))
     # Cancelled (not deleted) so they keep counting toward the request limits.
@@ -54,6 +56,7 @@ def remove(db, member, handle):
     if row is None:
         raise ApiError(404, 'not_found')
     db.delete(row)
+    service.audit(db, 'block_removed', service.ensure(db, member).pseudonym, service.pseudonym_of(db, target))
     db.commit()
 
 

@@ -108,3 +108,7 @@ class NotificationPage(BaseModel):
 
 class UnreadCount(BaseModel):
     unread_count: int
+
+
+class Created(BaseModel):
+    id: str
