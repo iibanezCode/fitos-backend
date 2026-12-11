@@ -7,6 +7,7 @@ Authenticated routes under `/api`. Loads are kg, decimals allowed. A member has 
 `{id, routine_id, routine_name, free, started_at, version, exercises: [{exercise_id, slug, name, custom, archived, notes, sets: [{weight_kg, reps, target_reps, completed}]}]}`
 
 - `routine_id` is `null` and `free` is `true` for a free draft; `routine_name` is the display name of the draft: the routine's name at the moment the draft started, or the name of the free session.
+- The `session` of the finish response is the finished session and always includes `id` (the id the draft had while it lasted), together with `routine_id`, `routine_name`, `finished_at` and its `exercises`; the full shape of a finished session is that of `GET /sessions/{id}` in `history-api`.
 - `slug` is `null` for a custom exercise; `name` is the current name of the exercise; `custom` and `archived` describe the exercise.
 
 ## Routes
@@ -17,7 +18,7 @@ Authenticated routes under `/api`. Loads are kg, decimals allowed. A member has 
 | `POST /sessions/draft` | `{routine_id}` to start from a routine, or `{name?}` (also `{routine_id: null, name?}` or `{}`) to start a free session | `201 {draft}`; from a routine with the routine's exercises and target sets as pending sets; free with no exercises, `free: true`, `routine_id: null` and the name described below | `409 draft_exists {draft}`; `409 routine_archived`; `404` (also for a deleted routine); `422 invalid_start` when both `routine_id` and `name` are sent; `422 invalid_name` |
 | `PUT /sessions/draft` | `{base_version, name?, exercises: [{exercise_id, notes?, sets: [{weight_kg, reps, completed}]}], started_at unchanged}` | `200 {draft}` with `version = base_version + 1` | `409 version_conflict {draft}`, the saved draft is kept; `422 unknown_exercise`; `422 exercise_archived {exercise_ids}`; `422 invalid_name`; `422 name_not_editable` |
 | `DELETE /sessions/draft` | none | `204` | none |
-| `POST /sessions/draft/finish` | `{base_version}` | `201 {session, summary: {duration_s, sets, volume_kg, new_records}}`; draft deleted; pending sets dropped | `409 version_conflict {draft}`; `422 no_completed_set`; `422 invalid_set {exercise_index, set_index, reason: "reps" \| "load"}` |
+| `POST /sessions/draft/finish` | `{base_version}` | `201 {session, summary: {duration_s, sets, volume_kg, new_records}}` with `session.id` always present; draft deleted; pending sets dropped | `409 version_conflict {draft}`; `422 no_completed_set`; `422 invalid_set {exercise_index, set_index, reason: "reps" \| "load"}` |
 | `GET /exercises/{id}/last-time` | none | `200 {sets: [{weight_kg, reps}], performed_at}` from the latest non-deleted finished session, free or from a routine, or `204` | `404` for an unknown exercise or another member's custom exercise |
 
 ## Free sessions
