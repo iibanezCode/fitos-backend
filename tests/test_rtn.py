@@ -51,7 +51,7 @@ def test_search_does_not_ignore_accents(member_client):
 def test_the_seed_has_unique_slugs_and_hides_muscle_and_equipment(member_client):
     rows = member_client.get('/api/exercises').json()
     assert len(rows) == len({r['slug'] for r in rows}) == len({r['id'] for r in rows}) == 60
-    assert all(set(r) == {'id', 'slug', 'name', 'custom'} and r['custom'] is False for r in rows)
+    assert all(set(r) == {'id', 'slug', 'name', 'kind', 'custom'} and r['custom'] is False for r in rows)
     assert rows == member_client.get('/api/exercises', params={'q': '  '}).json()
 
 

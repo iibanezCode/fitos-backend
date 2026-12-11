@@ -9,16 +9,17 @@ from app.catalog.schemas import ExerciseDeleteResponse, ExerciseDetail, Exercise
 router = APIRouter(prefix='/api', tags=['catalog'], dependencies=[Depends(csrf_dependency)])
 
 
-@router.get('/exercises', response_model=list[ExerciseResponse])
-def exercises(q: str = '', member=Depends(current_member), db: Session = Depends(get_db)):
-    return service.picker(db, member, q)
+@router.get('/exercises', response_model=list[ExerciseResponse],
+            responses={422: {'description': 'Invalid kind'}})
+def exercises(q: str = '', kind: str = 'strength', member=Depends(current_member), db: Session = Depends(get_db)):
+    return service.picker(db, member, q, kind)
 
 
 @router.get('/exercises/library', response_model=LibraryResponse,
-            responses={422: {'description': 'Invalid source or archived value'}})
-def library(q: str = '', source: str = 'all', archived: str | None = None,
+            responses={422: {'description': 'Invalid source, archived or kind value'}})
+def library(q: str = '', source: str = 'all', archived: str | None = None, kind: str = 'all',
             member=Depends(current_member), db: Session = Depends(get_db)):
-    return service.library(db, member, q, source, archived)
+    return service.library(db, member, q, source, archived, kind)
 
 
 @router.post('/exercises', response_model=ExerciseFull, status_code=201,

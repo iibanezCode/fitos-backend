@@ -5,13 +5,15 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from app import clock
 from app.errors import ApiError
-from app.models import Exercise, Routine, RoutineExercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
+from app.models import (Exercise, Routine, RoutineExercise, WorkoutCardioEntry, WorkoutSession, WorkoutSessionExercise,
+                        WorkoutSessionSet)
 from app.name_key import name_key
 
 MUSCLE_GROUPS = {'back', 'biceps', 'calves', 'chest', 'core', 'glutes', 'hamstrings', 'quads',
                  'shoulders', 'traps', 'triceps', 'other'}
 EQUIPMENT = {'barbell', 'bodyweight', 'cable', 'dumbbell', 'machine', 'other'}
 KIND = 'strength'
+KINDS = ('strength', 'cardio')
 MAX_NAME = 80
 
 
@@ -41,9 +43,20 @@ def last_performed(db, member, ids=None):
              .where(WorkoutSession.member_id == member.id, WorkoutSession.finished_at.is_not(None),
                     WorkoutSession.deleted_at.is_(None), WorkoutSessionSet.completed.is_(True))
              .group_by(WorkoutSessionExercise.exercise_id))
+    cardio = (select(WorkoutCardioEntry.exercise_id, func.max(WorkoutSession.finished_at))
+              .join(WorkoutSession, WorkoutSession.id == WorkoutCardioEntry.session_id)
+              .where(WorkoutSession.member_id == member.id, WorkoutSession.finished_at.is_not(None),
+                     WorkoutSession.deleted_at.is_(None))
+              .group_by(WorkoutCardioEntry.exercise_id))
     if ids is not None:
         query = query.where(WorkoutSessionExercise.exercise_id.in_(ids))
-    return {key: clock.aware(value) for key, value in db.execute(query)}
+        cardio = cardio.where(WorkoutCardioEntry.exercise_id.in_(ids))
+    result = {}
+    for key, value in list(db.execute(query)) + list(db.execute(cardio)):
+        value = clock.aware(value)
+        if key not in result or value > result[key]:
+            result[key] = value
+    return result
 
 
 def flags(exercise):
@@ -62,21 +75,25 @@ def order(rows):
     return sorted(rows, key=lambda row: (row.name.casefold(), str(row.id)))
 
 
-def picker(db, member, q=''):
+def picker(db, member, q='', kind=KIND):
+    if kind not in KINDS:
+        raise ApiError(422, 'invalid_request')
     query = q.strip().casefold()
-    rows = db.scalars(select(Exercise).where(scope(member), Exercise.archived_at.is_(None)))
-    return [dict(id=row.id, slug=row.slug, name=row.name, custom=row.member_id is not None)
+    rows = db.scalars(select(Exercise).where(scope(member), Exercise.archived_at.is_(None), Exercise.kind == kind))
+    return [dict(id=row.id, slug=row.slug, name=row.name, kind=row.kind, custom=row.member_id is not None)
             for row in order(rows) if query in row.name.casefold()]
 
 
-def library(db, member, q='', source='all', archived=None):
-    if source not in ('all', 'mine') or archived not in (None, 'true', 'false'):
+def library(db, member, q='', source='all', archived=None, kind='all'):
+    if source not in ('all', 'mine') or archived not in (None, 'true', 'false') or kind not in ('all', *KINDS):
         raise ApiError(422, 'invalid_request')
     if archived == 'true':
         clause = and_(Exercise.member_id == member.id, Exercise.archived_at.is_not(None))
     else:
         clause = and_(Exercise.member_id == member.id if source == 'mine' else scope(member),
                       Exercise.archived_at.is_(None))
+    if kind != 'all':
+        clause = and_(clause, Exercise.kind == kind)
     query = q.strip().casefold()
     rows = [row for row in order(db.scalars(select(Exercise).where(clause))) if query in row.name.casefold()]
     performed = last_performed(db, member, [row.id for row in rows]) if rows else {}
@@ -92,7 +109,30 @@ def used_by(db, member, exercise_id, row):
             or db.scalar(select(WorkoutSessionExercise.id).join(
                 WorkoutSession, WorkoutSession.id == WorkoutSessionExercise.session_id).where(
                 WorkoutSessionExercise.exercise_id == exercise_id,
+                WorkoutSession.member_id == member.id).limit(1)) is not None
+            or db.scalar(select(WorkoutCardioEntry.id).join(
+                WorkoutSession, WorkoutSession.id == WorkoutCardioEntry.session_id).where(
+                WorkoutCardioEntry.exercise_id == exercise_id,
                 WorkoutSession.member_id == member.id).limit(1)) is not None)
+
+
+def cardio_summary(db, member, exercise_id):
+    """{sessions, duration_s, distance_km, last} over finished, non-deleted cardio sessions; missing figures are null."""
+    rows = db.execute(
+        select(WorkoutSession, WorkoutCardioEntry)
+        .join(WorkoutCardioEntry, WorkoutCardioEntry.session_id == WorkoutSession.id)
+        .where(WorkoutSession.member_id == member.id, WorkoutSession.finished_at.is_not(None),
+               WorkoutSession.deleted_at.is_(None), WorkoutCardioEntry.exercise_id == exercise_id)).all()
+    if not rows:
+        return dict(sessions=0, duration_s=None, distance_km=None, last=None)
+    durations = [entry.duration_s for _, entry in rows if entry.duration_s is not None]
+    distances = [Decimal(entry.distance_km) for _, entry in rows if entry.distance_km is not None]
+    session, entry = max(rows, key=lambda row: (clock.aware(row[0].finished_at), str(row[0].id), row[1].position))
+    return dict(sessions=len({s.id for s, _ in rows}),
+                duration_s=sum(durations) if durations else None,
+                distance_km=float(sum(distances)) if distances else None,
+                last=dict(performed_at=clock.aware(session.finished_at), duration_s=entry.duration_s,
+                          distance_km=None if entry.distance_km is None else float(entry.distance_km)))
 
 
 def history_summary(db, member, exercise_id):
@@ -134,10 +174,11 @@ def read(db, member, exercise_id):
         RoutineExercise.exercise_id == row.id, Routine.member_id == member.id, Routine.deleted_at.is_(None)))
     return dict(serialize(row, last_performed(db, member, [row.id]).get(row.id)),
                 used=used_by(db, member, row.id, row), routines=routines or 0,
-                summary=history_summary(db, member, row.id))
+                summary=(cardio_summary if row.kind == 'cardio' else history_summary)(db, member, row.id))
 
 
-def validate(data, stored_kind=KIND):
+def validate(data, stored_kind=None):
+    """stored_kind is None on create (an absent kind means strength) and the stored kind on edit."""
     fields = []
     name = data.get('name')
     stored = None
@@ -149,16 +190,26 @@ def validate(data, stored_kind=KIND):
             fields.append(dict(field='name', code='required'))
         elif len(stored) > MAX_NAME:
             fields.append(dict(field='name', code='too_long'))
+    kind = data.get('kind')
+    if stored_kind is None:
+        kind_ok = kind is None or (isinstance(kind, str) and kind in KINDS)
+        effective = kind if kind_ok and kind is not None else KIND
+    else:
+        kind_ok = kind is None or kind == stored_kind
+        effective = stored_kind
     for field, allowed in (('muscle_group', MUSCLE_GROUPS), ('equipment', EQUIPMENT)):
         value = data.get(field)
-        if value is not None and (not isinstance(value, str) or value not in allowed):
+        if value is None:
+            continue
+        if effective == 'cardio':
+            fields.append(dict(field=field, code='not_applicable'))
+        elif not isinstance(value, str) or value not in allowed:
             fields.append(dict(field=field, code='invalid_value'))
-    kind = data.get('kind')
-    if kind is not None and kind != stored_kind:
+    if not kind_ok:
         fields.append(dict(field='kind', code='invalid_value'))
     if fields:
         raise ApiError(422, 'invalid_exercise', fields=fields)
-    return stored
+    return stored, effective
 
 
 def find_duplicate(db, member, key, exclude=None):
@@ -175,13 +226,13 @@ def duplicate(existing):
 
 
 def create(db, member, data):
-    stored = validate(data)
+    stored, kind = validate(data)
     key = name_key(stored)
     existing = find_duplicate(db, member, key)
     if existing is not None:
         raise duplicate(existing)
     now = clock.now()
-    row = Exercise(member_id=member.id, name=stored, name_key=key, kind=KIND,
+    row = Exercise(member_id=member.id, name=stored, name_key=key, kind=kind,
                    muscle_group=data.get('muscle_group'), equipment=data.get('equipment'),
                    created_at=now, updated_at=now)
     db.add(row)
@@ -208,9 +259,9 @@ def update(db, member, exercise_id, data):
     row = own_or_guard(db, member, exercise_id)
     if row.archived_at is not None:
         raise ApiError(409, 'exercise_archived')
-    stored = validate(data, row.kind)
+    stored, _ = validate(data, row.kind)
     key = name_key(stored)
-    existing = find_duplicate(db, member, key, exclude=row.id)
+    existing = find_duplicate(db, member, key, exclude=row.id) if key != row.name_key else None
     if existing is not None:
         raise duplicate(existing)
     row.name, row.name_key = stored, key
@@ -231,7 +282,9 @@ def is_referenced(db, exercise_id):
     """True when any routine item or session exercise row (deleted routines, sessions and drafts included) points to it."""
     return (db.scalar(select(RoutineExercise.id).where(RoutineExercise.exercise_id == exercise_id).limit(1)) is not None
             or db.scalar(select(WorkoutSessionExercise.id).where(
-                WorkoutSessionExercise.exercise_id == exercise_id).limit(1)) is not None)
+                WorkoutSessionExercise.exercise_id == exercise_id).limit(1)) is not None
+            or db.scalar(select(WorkoutCardioEntry.id).where(
+                WorkoutCardioEntry.exercise_id == exercise_id).limit(1)) is not None)
 
 
 def archive(db, member, row):
