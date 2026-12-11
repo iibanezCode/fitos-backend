@@ -1,0 +1,108 @@
+phases:
+- id: write_limit
+  goal: PUT /community/handle and POST /community/friend-requests count against the
+    existing per-IP counter shared with profile lookups
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/community/router.py
+  tests:
+  - tests/test_com.py
+- id: com_tests
+  goal: The COM-078 test against the real routes
+  review_depends_on:
+  - write_limit
+  changes_data: false
+  paths:
+  - tests/test_com.py
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_handle_changes_and_friend_requests_are_rate_limited_per_ip
+verification_parts:
+- case: COM-078
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_handle_changes_and_friend_requests_are_rate_limited_per_ip
+schema: 1
+repo: fitos-backend
+task: T08
+proposal: 14-community
+revision: b764aa05442737da532b74483e800c556fd23414
+base: 788abe19a92d0d50819a4dc77ba9033369c44be1
+agreement: 54a09370024be90dcd67dc44ee8114fec74086d58ed729c7113e4813a82ed253
+task_definition:
+  id: T08
+  repo: fitos-backend
+  title: Per-IP limit on handle changes and friend requests
+  depends_on:
+  - T02
+  cases:
+  - COM-078
+review:
+  reason: Record the decisions of the three findings of 14-community
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected: []
+  decisions:
+  - finding: fitos-backend-T01-Fc55fc8d89ef144f087b63f61a35b508d
+    decision: adapt
+  - finding: fitos-backend-T02-Fd2762ec4a72c463099117c7097e1bf95
+    decision: adapt
+  - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
+    decision: adapt
+state: planned
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: d775f20773301998fbd2856a6b1fcca0f073762c
+    tested: cdb047a01d5b195c267a20f86dd95b35588f7979
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md of T08
+  - community-api contract b7232ea (line 55 per-IP limit; PUT /handle and POST /friend-requests
+    rows)
+  - COM-078 in delta_COM.md at b764aa0
+  - 'fitos-backend@788abe1: app/community/router.py, app/security/throttle.py, app/errors.py,
+    app/community/service.py (set_handle), app/community/friends.py (send_request),
+    tests/test_com.py, tests/conftest.py'
+  evidence:
+  - throttle.ip_hits is keyed by IP only, so a call to ip_wait from put_handle and
+    post_friend_request shares the counter with get_profile_of; no new code needed
+    in throttle.py.
+  - COM-078 Given/When/Then (60 calls with the same handle and unknown handle, 61st
+    429 retry_after_s>0 without changes, normal after the minute) matches the 30 PUT
+    + 30 POST test; set_handle with the same handle returns 200 without changes and
+    send_request to an unknown handle returns 404 before check_limits, so the pre-61
+    calls are normal and create nothing.
+  - The contract fixes 429 rate_limited {retry_after_s} for the IP limit without scope;
+    the plan implements it that way and the test does not depend on scope. ApiError
+    renders {error:{code,...extra}}.
+  - 'Regression: named() performs one PUT /community/handle; test_profile_lookups_are_rate_limited_per_ip
+    (COM-022) does named() plus 60 lookups, so the 60th lookup would be hit 61 and
+    fail. The plan declares and fixes it with throttle.reset() after named(), keeping
+    name and assertions.'
+  - Other tests in test_com.py make at most about 25-30 handle/request calls per test
+    (test_requests_are_limited_per_day_and_per_target is the largest; the fake_clock
+    jumps of days empty the window), below 60; conftest autouse reset_throttles resets
+    the counter per test; no other test file calls these routes.
+  - 'No persisted data: counter in memory, no migration, no seed_demo change; changes_data
+    false in both phases and data_review.candidates is empty.'
+  conclusion: The plan is consistent with COM-078, the contract and the pinned code;
+    test_links and verification_parts reference the same test; the only regression
+    (COM-022 test) is declared and handled; no undeclared data changes.
+phase_reviews:
+  write_limit:
+    fingerprint: 88f94c283638ae00cb6e1354a0178f97c186bc78beffa1ac34e302133b5b98b7
+    review: *id001
+  com_tests:
+    fingerprint: 155c1ed26fc9f261a93ff518cb5b86dcc8ba78b02fe3e650ac163f40dfcc324b
+    review: *id001
+markdown_sha256: 417f2c9ad014fb7e978b63a71d36bc49dc8680b0a92fa8558d45d171c34ba2bd
+completed_phases: []
