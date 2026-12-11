@@ -24,3 +24,6 @@ entries:
   ai-api.md:
     revision: 19c3d8847268b7c7b061ee58b07c51a39e4775cf
     sha256: d0273d4ab3602987db491aceca6b7e28519115541504aa2e97dfc9ee5d69a8f5
+  food-search-api.md:
+    revision: 4fa861d6146c2bf0a74ab11de914810007ccd8c4
+    sha256: e5b8257455788b3704e618acc75d0df34b5b41e0da615e5a2dc59e03cfae7e20

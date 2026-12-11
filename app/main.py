@@ -58,3 +58,6 @@ app.include_router(nutrition_recipes_router)
 from app.ai.router import router as ai_router, assistant as ai_assistant_router
 app.include_router(ai_router)
 app.include_router(ai_assistant_router)
+
+from app.off.router import router as off_router
+app.include_router(off_router)
