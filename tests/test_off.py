@@ -191,6 +191,63 @@ def test_a_liquid_product_is_per_100_ml(member_client, simulated_off):
     assert lookup(member_client, GALLETAS).json()['serving_size'] is None
 
 
+def test_only_a_number_followed_by_ml_cl_or_l_is_a_liquid(member_client, simulated_off):
+    liquids = {'8410000001101': '1 l', '8410000001102': '330 ml', '8410000001103': '33 cl', '8410000001104': '1,5L'}
+    solids = {'8410000001111': '500 g', '8410000001112': 'Pack de papel', '8410000001113': 'l', '8410000001114': None}
+    for code, quantity in {**liquids, **solids}.items():
+        raw = {'code': code, 'product_name': 'Producto', 'nutriments': {'energy-kcal_100g': 46}}
+        if quantity is not None:
+            raw['quantity'] = quantity
+        PRODUCTS[code] = raw
+    PRODUCTS['8410000001115'] = {**PRODUCTS[BEBIDA], 'code': '8410000001115', 'quantity': '1 l', 'serving_quantity': 0}
+    try:
+        serve_all(simulated_off)
+        for code in liquids:
+            assert lookup(member_client, code).json()['basis'] == 'ml', code
+        for code in solids:
+            assert lookup(member_client, code).json()['basis'] == 'g', code
+        assert lookup(member_client, '8410000001115').json()['serving_size'] is None
+    finally:
+        for code in [*liquids, *solids, '8410000001115']:
+            del PRODUCTS[code]
+
+
+def test_a_product_with_no_name_is_not_found_and_cannot_be_saved(member_client, simulated_off, engine, fake_clock):
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+    absent, blank, cached = '8410000001099', '8410000001098', '8410000001097'
+    macros = {'energy-kcal_100g': 100, 'proteins_100g': 1, 'carbohydrates_100g': 20, 'fat_100g': 1}
+    PRODUCTS[absent] = {'code': absent, 'nutriments': macros}
+    PRODUCTS[blank] = {'code': blank, 'product_name': '   ', 'nutriments': macros}
+    try:
+        off = serve_all(simulated_off)
+        for code in (absent, blank):
+            for _ in range(2):
+                response = lookup(member_client, code)
+                assert response.status_code == 404
+                assert response.json() == {'error': {'code': 'product_not_found'}}
+        assert off.count == 4
+        with Session(engine) as db:
+            assert db.scalars(select(OffProductCache)).all() == []
+            db.add(OffProductCache(code=cached, product={'code': cached, 'nutriments': macros},
+                                   fetched_at=fake_clock.now()))
+            db.commit()
+        calls = off.count
+        assert lookup(member_client, cached).status_code == 404
+        assert save(member_client, cached, name='Mi producto').status_code == 404
+        assert off.count == calls
+        refused = save(member_client, absent, name='Mi producto')
+        assert refused.status_code == 404
+        assert refused.json() == {'error': {'code': 'product_not_found'}}
+        assert save(member_client, blank, name='Mi producto').status_code == 404
+        assert member_client.get('/api/nutrition/foods').json() == []
+        nameless_search = [PRODUCTS[absent], PRODUCTS[blank], PRODUCTS[AVENA]]
+        simulated_off(lambda request: search_answer(nameless_search))
+        assert [item['code'] for item in find(member_client).json()['items']] == [AVENA]
+    finally:
+        del PRODUCTS[absent], PRODUCTS[blank]
+
+
 def test_an_unknown_code_is_not_found_and_not_cached(member_client, simulated_off):
     off = simulated_off(lambda request: httpx.Response(404, json={'status': 0, 'status_verbose': 'product not found'}))
     for _ in range(2):
@@ -608,19 +665,6 @@ def test_a_looked_up_product_shows_the_member_s_copy(member_client, client_facto
     other = other_member(client_factory, outbox)
     assert lookup(other).json()['saved_food_id'] is None
     assert lookup(member_client, BEBIDA).json()['saved_food_id'] is None
-
-
-def test_a_product_without_a_name_is_saved_only_with_a_name(member_client, simulated_off):
-    PRODUCTS['8410000001099'] = {'code': '8410000001099', 'nutriments': {
-        'energy-kcal_100g': 100, 'proteins_100g': 1, 'carbohydrates_100g': 20, 'fat_100g': 1}}
-    try:
-        serve_all(simulated_off)
-        refused = save(member_client, '8410000001099')
-        assert refused.status_code == 422
-        assert refused.json() == {'error': {'code': 'invalid_food', 'fields': ['name']}}
-        assert save(member_client, '8410000001099', name='  Mi producto ').json()['name'] == 'Mi producto'
-    finally:
-        del PRODUCTS['8410000001099']
 
 
 def test_saving_rejects_a_bad_code_or_overrides_without_calling_the_service(member_client, simulated_off):

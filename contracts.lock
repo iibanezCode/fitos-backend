@@ -25,8 +25,8 @@ entries:
     revision: 19c3d8847268b7c7b061ee58b07c51a39e4775cf
     sha256: d0273d4ab3602987db491aceca6b7e28519115541504aa2e97dfc9ee5d69a8f5
   food-search-api.md:
-    revision: 99667fe7d3fbfd96edda34ead32a620b61773b9a
-    sha256: 7125d79eab36711c4f55e0dac325090b5c6ac8939ffe2f5cf70bf9023a68ed5b
+    revision: 8700a035e728798d45ed4ab4748b0bfc76e6d2e4
+    sha256: 201ebf8554a816d9bd5c91e8baa511595e8f6bad6f71fdf0ab05614e1ec4beec
   community-api.md:
     revision: b7232ea4ce8cbaa01fe524c0de6c1bfadca58f94
     sha256: f5af0f9429e409bc318c94137a99de3ec066818693aa276ed223e81909df5765

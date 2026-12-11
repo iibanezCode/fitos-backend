@@ -9,7 +9,7 @@ from app.db import get_db
 from app.errors import ApiError
 from app.nutrition.schemas import FoodOut
 from app.off import cache, client, saved, search
-from app.off.product import FIELDS, to_product
+from app.off.product import FIELDS, has_name, to_product
 from app.security.csrf import csrf_dependency
 
 router = APIRouter(prefix='/api/nutrition', tags=['nutrition'], dependencies=[Depends(csrf_dependency)])
@@ -25,10 +25,14 @@ def load_raw(db, code):
     """The raw product from the fresh cache or from the service, with whether the cache served it."""
     fresh = cache.get_fresh(db, code)
     if fresh is not None:
+        if not has_name(fresh):
+            raise ApiError(404, 'product_not_found')
         return fresh, True
     data = client.fetch_json(f'/api/v2/product/{code}.json', {'fields': FIELDS})
     raw = data.get('product')
     if data.get('status') != 1 or not isinstance(raw, dict):
+        raise ApiError(404, 'product_not_found')
+    if not has_name(raw):
         raise ApiError(404, 'product_not_found')
     cache.store(db, code, raw)
     return raw, False
