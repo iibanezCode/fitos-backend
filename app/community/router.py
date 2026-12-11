@@ -1,9 +1,9 @@
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Response
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from app.auth.deps import current_member
-from app.community import service
-from app.community.schemas import OwnProfile
+from app.community import friends, service
+from app.community.schemas import Accepted, Friends, OwnProfile, Requests, SentRequest
 from app.db import get_db
 from app.security.csrf import csrf_dependency
 
@@ -30,3 +30,50 @@ def put_profile(raw=Body(...), member=Depends(current_member), db: Session = Dep
                        429: {'description': 'handle_change_too_soon'}})
 def put_handle(body: HandleBody, member=Depends(current_member), db: Session = Depends(get_db)):
     return service.set_handle(db, member, body.handle)
+
+
+class RequestBody(BaseModel):
+    handle: str
+
+
+@router.post('/friend-requests', status_code=201, response_model=SentRequest,
+             responses={404: {'description': 'not_found'}, 409: {'description': 'handle_required, request_exists, request_incoming, already_friends or friend_limit'},
+                        422: {'description': 'self_request'}, 429: {'description': 'rate_limited'}})
+def post_friend_request(body: RequestBody, member=Depends(current_member), db: Session = Depends(get_db)):
+    return friends.send_request(db, member, body.handle)
+
+
+@router.get('/friend-requests', response_model=Requests)
+def get_friend_requests(member=Depends(current_member), db: Session = Depends(get_db)):
+    return friends.list_requests(db, member)
+
+
+@router.post('/friend-requests/{request_id}/accept', response_model=Accepted,
+             responses={404: {'description': 'not_found'}, 409: {'description': 'not_pending or friend_limit'}})
+def accept_friend_request(request_id: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    return friends.accept(db, member, request_id)
+
+
+@router.post('/friend-requests/{request_id}/decline', status_code=204, response_class=Response,
+             responses={404: {'description': 'not_found'}, 409: {'description': 'not_pending'}})
+def decline_friend_request(request_id: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    friends.resolve(db, member, request_id, 'recipient_id', 'declined')
+    return Response(status_code=204)
+
+
+@router.delete('/friend-requests/{request_id}', status_code=204, response_class=Response,
+               responses={404: {'description': 'not_found'}, 409: {'description': 'not_pending'}})
+def cancel_friend_request(request_id: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    friends.resolve(db, member, request_id, 'sender_id', 'cancelled')
+    return Response(status_code=204)
+
+
+@router.get('/friends', response_model=Friends)
+def get_friends(member=Depends(current_member), db: Session = Depends(get_db)):
+    return friends.list_friends(db, member)
+
+
+@router.delete('/friends/{handle}', status_code=204, response_class=Response, responses={404: {'description': 'not_found'}})
+def delete_friend(handle: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    friends.remove_friend(db, member, handle)
+    return Response(status_code=204)

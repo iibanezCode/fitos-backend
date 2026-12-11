@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Visibility(BaseModel):
@@ -17,3 +17,48 @@ class OwnProfile(BaseModel):
     handle_changed_at: str | None
     handle_available_from: str | None
     public_profile_enabled: bool
+
+
+class Counterpart(BaseModel):
+    handle: str | None
+
+
+class SentRequest(BaseModel):
+    id: str
+    status: str
+    to: Counterpart
+    created_at: str
+
+
+class IncomingRequest(BaseModel):
+    id: str
+    created_at: str
+    from_: Counterpart = Field(alias='from')
+
+    model_config = {'populate_by_name': True}
+
+
+class OutgoingRequest(BaseModel):
+    id: str
+    to: Counterpart
+    created_at: str
+
+
+class Requests(BaseModel):
+    incoming: list[IncomingRequest]
+    outgoing: list[OutgoingRequest]
+
+
+class Accepted(BaseModel):
+    handle: str | None
+    since: str
+
+
+class Friend(BaseModel):
+    handle: str | None
+    since: str
+    profile: dict
+
+
+class Friends(BaseModel):
+    items: list[Friend]
