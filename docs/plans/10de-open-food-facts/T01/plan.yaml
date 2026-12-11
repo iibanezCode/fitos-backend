@@ -1,0 +1,261 @@
+phases:
+- id: client
+  goal: OFF settings read at call time and an HTTP client with user agent, timeout,
+    one retry and the shared backoff gate
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/off/__init__.py
+  - app/off/config.py
+  - app/off/client.py
+  - app/errors.py
+  tests:
+  - tests/test_off.py
+- id: product
+  goal: Pure mapping of an OFF product answer to the contract product shape with quality
+    labels
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/off/product.py
+  tests:
+  - tests/test_off.py
+- id: route
+  goal: Authenticated GET /api/nutrition/off/products/{code} with barcode validation
+    and the 503 off_unavailable answer
+  review_depends_on:
+  - client
+  - product
+  changes_data: false
+  paths:
+  - app/off/router.py
+  - app/main.py
+  tests:
+  - tests/test_off.py
+- id: contract
+  goal: Pin food-search-api at 4fa861d and keep the lock coherent
+  review_depends_on:
+  - route
+  changes_data: false
+  paths:
+  - contracts/food-search-api.md
+  - contracts.lock
+  artifacts:
+  - repo: fitos-docs
+    path: contracts/food-search-api.md
+    commit: 4fa861d6146c2bf0a74ab11de914810007ccd8c4
+  tests:
+  - tests/test_auth_contract.py
+- id: off_tests
+  goal: The twelve OFF case tests with a simulated transport and the fake clock
+  review_depends_on:
+  - route
+  changes_data: false
+  paths:
+  - tests/test_off.py
+  tests:
+  - tests/test_off.py
+verification_parts:
+- case: OFF-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_every_request_to_the_service_carries_the_explicit_user_agent
+- case: OFF-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_the_service_url_comes_from_fitos_off_base_url
+- case: OFF-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_timeout_is_retried_once_and_then_reported_as_unavailable
+- case: OFF-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_429_is_honored_for_its_retry_after_seconds
+- case: OFF-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_repeated_failures_back_off_at_5_10_and_20_seconds
+- case: OFF-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_the_open_food_facts_routes_require_a_session
+- case: OFF-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_is_found_by_its_barcode
+- case: OFF-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_liquid_product_is_per_100_ml
+- case: OFF-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_an_unknown_code_is_not_found_and_not_cached
+- case: OFF-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_malformed_barcode_is_rejected_without_calling_the_service
+- case: OFF-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_an_incomplete_product_is_labeled_and_keeps_its_gaps
+- case: OFF-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_values_that_do_not_add_up_are_flagged
+regression:
+- OFF-001
+- OFF-002
+- OFF-003
+- OFF-004
+- OFF-005
+- OFF-009
+- OFF-010
+- OFF-011
+- OFF-012
+- OFF-013
+- OFF-022
+- OFF-023
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: 10de-open-food-facts
+revision: 5701ae96337c6111fb7ff60770868fd07790a5bd
+base: dab6fc2be91f7a705df45c50c917e527cf5f8c76
+agreement: b4ef02b5fcc7458b93d377462e8cd903a32435d7a9d8cbca7769a0d7195b6086
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: Open Food Facts client with backoff and the product lookup by barcode
+  priority: 9
+  cases:
+  - OFF-001
+  - OFF-002
+  - OFF-003
+  - OFF-004
+  - OFF-005
+  - OFF-009
+  - OFF-010
+  - OFF-011
+  - OFF-012
+  - OFF-013
+  - OFF-022
+  - OFF-023
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.md (auditoria, decisiones 1-10, fases client/product/route/contract/off_tests)
+    y plan.yaml (phases, review_depends_on, changes_data, verification_parts, regression)
+  - casos OFF-001..005, 009..013, 022, 023 en propose/10de-open-food-facts/spec-deltas/delta_OFF.md
+    y propose.yaml (revision 5701ae9)
+  - contracts/food-search-api.md en 4fa861d (acceso OFF, resiliencia, forma de producto,
+    rutas, 503)
+  - 'codigo pinchado dab6fc2: app/errors.py, app/security/csrf.py, app/nutrition/foods.py,
+    tests/conftest.py, tests/test_rtn.py, tests/test_nut_access.py, tests/test_auth_contract.py,
+    contracts.lock'
+  - 'harness DSDD: src/dsdd/contracts.py y tasks.py (alcance de contratos por task,
+    validacion de fases y verification_parts)'
+  evidence:
+  - 'Cobertura: los 12 casos asignados aparecen una vez en verification_parts (classname
+    tests.test_off) y los nombres coinciden literalmente con los titulos de los casos
+    en snake_case (p. ej. test_a_429_is_honored_for_its_retry_after_seconds); regression
+    lista los mismos 12.'
+  - 'OFF-003/004/005: la aritmetica del plan es coherente con el contrato: bloqueo
+    desde el fallo del segundo intento (tras 1 s de sleep), retry_after_s 5/10/20
+    = min(5*2^(n-1),60), 429 sin tocar n con 20 -> 10 restantes a +10 s y llamada
+    a +21 s; la comparacion now >= blocked_until permite la llamada exactamente al
+    cumplir la espera, como pide OFF-005. La hora sale de clock.now(), que fake_clock
+    sustituye en conftest.'
+  - 'OFF-009: csrf_dependency solo exige cookie csrf si hay sesion, y con Origin permitido
+    (el cliente de conftest lo envia) pasa; despues current_member da 401. Las rutas
+    marcador de busqueda y guardado (501 tras sesion) cumplen ademas tests/test_nut_access.py,
+    que sustituye solo {id} y por tanto pide /off/products/{code} literal: current_member
+    responde 401 antes de validar el codigo (decision 10).'
+  - 'OFF-010/011/022/023: el mapeo de la decision 8 reproduce el contrato (basis ml
+    con ml/cl/l, serving_size solo >0, missing en orden kcal/protein/carbs/fat, coherence
+    20 %); comprobado 4*13.5+4*58.7+9*7=351.8 (5.4 % de 372, false) y 125 frente a
+    900 (true). Extensiones (cadenas numericas, name vacio si falta, 4xx distinto
+    de 404/429 como fallo) estan declaradas en el plan.'
+  - 'OFF-012/013: 404 y 200 con status 0 -> product_not_found sin cache y reinicio
+    de n; 422 antes de llamar con regex completa 8|12|14|13 digitos; los 4 invalidos
+    y los 4 validos del caso quedan cubiertos, incluida la ruta sin codigo.'
+  - 'Contrato: solo food-search-api esta en el alcance de T01 (en propose.yaml solo
+    OFF-010/015/024 llevan contract y ninguno es nutrition-api), por lo que no sincronizar
+    nutrition-api no bloquea contracts.verify; contracts.lock de dab6fc2 tiene nutrition-api
+    en 337f60c y la fase contract usa el mecanismo del harness (contracts.synchronize)
+    y mantiene test_auth_contract (sha256 de copias frente al lock).'
+  - 'Datos: no hay migracion ni modelos; la puerta es estado en memoria. Ninguna fase
+    necesita changes_data; no se detectan candidatos de datos persistidos.'
+  - 'review_depends_on: client y product independientes; route depende de ambos; contract
+    y off_tests dependen de route; coherente con las rutas por fase (tests/test_off.py
+    solo en paths de off_tests, aunque otras fases lo citan en tests, lo que el harness
+    solo valida como lista).'
+  - 'Desviaciones declaradas y por tanto no defecto: sobre {error:{code,...}} frente
+    al plano del contrato, con Retry-After via ApiError.headers; marcadores 501 en
+    busqueda y guardado.'
+  conclusion: 'El plan cubre los 12 casos de T01 con los nombres de test exactos,
+    sin cambios de datos no declarados y sin contradicciones con food-search-api mas
+    alla de las desviaciones declaradas. Observaciones no bloqueantes: (a) ningun
+    test listado afirma explicitamente que la cabecera Retry-After coincide con retry_after_s
+    (el contrato lo exige); convendria asertarlo en OFF-003/004; (b) el texto de off_tests
+    solo describe en detalle OFF-001..005, 009, 012, 013 y 023; OFF-010 y OFF-011
+    deberian comprobar la forma completa de producto, incluidos source_url, attribution,
+    saved_food_id null y cached false. Sin findings que bloqueen.'
+  data_changes: []
+phase_reviews:
+  client:
+    fingerprint: 03e6424b8254eb033a1684e75bbbfbb852e9c16fd5aadb4524ca057014576a19
+    review: *id001
+  product:
+    fingerprint: c9455afb130d1d678083d268987a80e2ed25d6d42cb554c6c66ddde7ecfee4e8
+    review: *id001
+  route:
+    fingerprint: cb5ae5503468bdcf4ee1170269509bec8e2e26a89273f3700a8194645ca8070c
+    review: *id001
+  contract:
+    fingerprint: 527db629dc109b22b38fb98b7bf3afb7e06a701ea775cf5b80fea938d0c9ce62
+    review: *id001
+  off_tests:
+    fingerprint: d55b43bd99ccff9e61fe21d089c4987706302e4b11f6b9db9c923879868b332b
+    review: *id001
+markdown_sha256: e852ad552566bde5467ef19f88768fe0eac18c389fe1fb54a3e2ba7bc19a99db
+completed_phases: []
