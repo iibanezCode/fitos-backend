@@ -246,7 +246,7 @@ review:
     reason: task added in review
     source: declared
   decisions: []
-state: planned
+state: implementing
 dependencies:
   T01:
     repo: fitos-backend
