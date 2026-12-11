@@ -190,7 +190,7 @@ task_definition:
   - COM-010
   - COM-011
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -277,4 +277,87 @@ phase_reviews:
     fingerprint: d00cf52dfcd1daf2b237cd4c34df0eaba6e21719f77f126f5ee5e19400a09677
     review: *id001
 markdown_sha256: 11104cb246f68e7e0676bd306f89fc653c9f2e77607ade0ea284177ede3dbda7
-completed_phases: []
+completed_phases:
+- schema
+- seed_reset
+- community_api
+- contract
+- com_tests
+plan_check:
+  tested: ce7aff529f6478a4ca37e881e4da1525c56c860e
+  markdown_sha256: 11104cb246f68e7e0676bd306f89fc653c9f2e77607ade0ea284177ede3dbda7
+  review:
+    examined:
+    - plan.md reviewed (5 phases, 11 verification_parts)
+    - diff 14e0323..ce7aff5 (migration 0014, models, community package, config, main,
+      seed_demo, tests, contracts)
+    - suite attempt junit (379 tests)
+    evidence:
+    - 'schema: 0014_community_profile chains on 0013; migration test with existing
+      data, one head, downgrade/upgrade; head assertions moved to 0014'
+    - 'seed_reset: reset deletes CommunityProfile; populate() in test_dem creates
+      a profile row'
+    - 'community_api: handle rules, 30-day change, profile validation, public flag,
+      initials, one audit event per changing request; invalid_handle uses reason (finding
+      recorded)'
+    - 'contract: community-api.md at 28c6796 and lock entry kept next to food-search-api.md;
+      main.py keeps both off and community routers'
+    - 'com_tests: 11 tests tests.test_com with exact names in junit; 379 tests, 0
+      failures'
+    conclusion: 'All five phases implemented and tested as planned on the refreshed
+      base; COM-001..COM-011 map to passing tests. Limits: SQLite only; rate_limited
+      deferred to T03.'
+    data_changes: []
+tested: ce7aff529f6478a4ca37e881e4da1525c56c860e
+configuration_specs_sha: c3ef291fd7eb42302ca5dd6d8c5c2ff001c42ec2
+local_attempts:
+- attempt: 0d7c1f1bbacc45b5
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: ce7aff529f6478a4ca37e881e4da1525c56c860e
+    contracts:
+      contracts:
+        community-api:
+          path: community-api.md
+          revision: 28c6796ee135c001aa48accce7aa4f9d0f0a5f2a
+          sha256: bb8153f43643424313b72f8183c371684d568ab0875ef1530efa5a1894d719f0
+      points:
+        COM-001/task-part: 2f302046267e4e13d76438dd699dd16e372cba80f4a0f4306e256b6485873100
+        COM-002/task-part: 47daa748b6b7585663108e1939bdaa5265949156e83d62eca2a43a0ee0326b53
+        COM-003/task-part: 993740d647c66145a1bb4838ec83fb6827397bbd15c4e79cfa2446fdbeaefda2
+        COM-004/task-part: e64ce5580891a44a048e2611db068eaf049d581359cbaa7bd13c1959f60fd273
+        COM-005/task-part: 0bb88a1cb02ebe9379c3c2fae5da5a5d973fcabf0aa63dd3baec39117f2f0c4b
+        COM-006/task-part: 5461de6a997e3804bc541ce72de6708715472db13fbf616640008f3c9eca78dc
+        COM-007/task-part: 3be12887ba15df648d0b4035d4371eddfc9b05761178d831e5a0aae816a54aa9
+        COM-008/task-part: 222c67690dd47bde839e8b50ea45c14613eeea40c1a84beaa42a1793d6dcab74
+        COM-009/task-part: fd749355c35d9e80533b98195ccd5b6155222e9bfe56daa5c46dc35d1b58413a
+        COM-010/task-part: 93fcede67a76039e764cdbc8461b378c69d4c65c9fd39276b84766e507d09c39
+        COM-011/task-part: 243eee297cb09177afc42e08b37f49b7310bff661039892a8a0d956934b83f20
+        TASK/phase-schema: 8844de6f1097507b017676cd96063353dff16ed78c7ce49b9437fccd64b33256
+        TASK/phase-seed_reset: 9393e1af85d1821d29f8b5d7aa8a981a99d190178ffdbe4b1e48a75f801b1f59
+        TASK/phase-com_tests: 987a2c03c3bccab3e0142292c0b2562adda81ff6114f13c3360138171275aeb3
+    environment: {}
+  reports:
+    junit-0.xml: ff199c99c4ffcc192501c23ed3dece7a36d8a37ae7abb700600630b857566158
+  log: fb6228bc26b326a0b8fd9bc1be27ffcb396d69862c9894598937bc98c010c5a9
+  specs_sha: c3ef291fd7eb42302ca5dd6d8c5c2ff001c42ec2
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T01-fitos-backend/c759d58abc17b949f23e2fb792dfd524b45ff2eb6ca4ca03bfb826621a03562d/0d7c1f1bbacc45b5
