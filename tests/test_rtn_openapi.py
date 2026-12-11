@@ -18,3 +18,8 @@ def test_openapi_describes_every_catalog_and_routine_route():
     assert paths['/api/routines/{routine_id}']['put']['responses']['409']
     assert [p['name'] for p in paths['/api/routines']['get']['parameters']] == ['archived']
     assert schemas['RoutineResponse']['properties']['archived']['type'] == 'boolean'
+
+
+def test_openapi_describes_the_routine_from_a_session_route():
+    operation = app.openapi()['paths']['/api/sessions/{session_id}/routine']['post']
+    assert operation['responses']['201'] and operation['responses']['404'] and operation['responses']['422']

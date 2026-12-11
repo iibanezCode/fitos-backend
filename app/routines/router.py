@@ -5,7 +5,7 @@ from app.auth.deps import current_member
 from app.db import get_db
 from app.security.csrf import csrf_dependency
 from app.routines import service
-from app.routines.schemas import RoutineInput, RoutineResponse, RoutineListItem
+from app.routines.schemas import RoutineInput, RoutineResponse, RoutineListItem, RoutineFromSessionInput
 
 router = APIRouter(prefix='/api', tags=['routines'], dependencies=[Depends(csrf_dependency)])
 
@@ -54,3 +54,10 @@ def restore(routine_id: UUID, member=Depends(current_member), db: Session = Depe
 def delete(routine_id: UUID, member=Depends(current_member), db: Session = Depends(get_db)):
     service.delete_routine(db, service.owned(db, member, routine_id))
     return Response(status_code=204)
+
+
+@router.post('/sessions/{session_id}/routine', response_model=RoutineResponse, status_code=201,
+             responses={404: {'description': 'Session not found'}, 422: {'description': 'Invalid name'}})
+def from_session(session_id: UUID, data: RoutineFromSessionInput | None = None,
+                 member=Depends(current_member), db: Session = Depends(get_db)):
+    return service.from_session(db, member, session_id, data.name if data else None)

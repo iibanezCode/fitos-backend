@@ -24,6 +24,10 @@ class RoutineInput(BaseModel):
         return value
 
 
+class RoutineFromSessionInput(BaseModel):
+    name: str | None = None
+
+
 class RoutineExerciseResponse(RoutineExerciseInput):
     slug: str | None
     name: str
