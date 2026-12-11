@@ -1,0 +1,20 @@
+findings:
+- id: fitos-backend-T04-Fea1737765ee0460ba2bf9f8a03d5d850
+  summary: 'The backend copy of contracts/nutrition-api.md and its contracts.lock
+    entry (pinned at 10bc revision 337f60c) cannot be synced to the 10de revision
+    4fa861d from this task: contracts.lock is owned by the implement helper (only
+    food-search-api is synchronized because no T04 point references nutrition-api)
+    and editing it blocks the resume. Behavior follows the frozen 10de contract; only
+    the stale local copy and its lock test remain. Needs a later contract-sync step.'
+  evidence: 'workflow.py resume: ''Synchronized contract has local changes; preserve
+    them before continuing: .../contracts.lock''; src/dsdd/tasks.py owned-path check;
+    tests/test_nut_openapi.py::test_the_lock_pins_the_nutrition_contract pins 337f60c'
+  repo: fitos-backend
+  task: T04
+  source: 991f1c7d891fde894b940a6b9d1367e00f9806dd
+  affected:
+  - - T04
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez
+  phase: contracts

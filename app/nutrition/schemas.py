@@ -15,6 +15,8 @@ class FoodOut(BaseModel):
     fiber: float | None
     serving_size: float | None
     source: str
+    brand: str | None = None
+    barcode: str | None = None
 
 
 class MealOut(BaseModel):
