@@ -171,7 +171,7 @@ repo: fitos-backend
 task: T01
 proposal: 14-community
 revision: 39f99acd66da0c690c1a9c511103d0258babec98
-base: dab6fc2be91f7a705df45c50c917e527cf5f8c76
+base: 14e03231233bdf2df82b346eab73a0620be35f57
 agreement: ee9dff188d8bd6cf3ab1d8f55f9f4bb2443867ea5a538521f254382433571477
 task_definition:
   id: T01
@@ -190,81 +190,91 @@ task_definition:
   - COM-010
   - COM-011
 review: {}
-state: implementing
+state: planned
 dependencies: {}
 independent_review: &id001
   examined:
-  - plan.yaml and plan.md (sha256 7d561377... and 11104cb2...) for phases schema,
-    seed_reset, community_api, contract, com_tests
-  - delta_COM.md COM-001..COM-011 (COM-R01, COM-R02) at fitos-docs 39f99ac
-  - contracts/community-api.md at 28c6796 (Handles, Own profile and visibility sections)
-  - decisions.md D02, D06, D12, D13, D17, D19, D20, D29 and the propose.yaml task
-    split T01..T04
-  - 'fitos-backend at dab6fc2: alembic 0013, app/models.py, app/errors.py, app/config.py,
-    app/main.py, app/seed_demo.py reset, tests/test_dem.py, tests/test_migrations.py,
-    tests/test_auth_contract.py, contracts.lock, csrf_dependency usage'
+  - plan.yaml and plan.md (sha256 dd8f9739... and 11104cb2...), phases schema, seed_reset,
+    community_api, contract, com_tests
+  - 'propose 14-community: spec-deltas/delta_COM.md (COM-001..COM-011, COM-R01, COM-R02),
+    decisions.md, contract community-api.md at 28c6796'
+  - 'fitos-backend base 14e0323 (archive extracted): app/main.py, app/config.py, app/errors.py,
+    app/seed_demo.py, contracts.lock, tests/test_dem.py, tests/test_migrations.py,
+    alembic/versions, app/off/*'
+  - 'diff of the 10de T01 integration (11f9129): app/errors.py, app/main.py, app/off/*,
+    contracts.lock, contracts/food-search-api.md, tests/test_off.py'
   evidence:
-  - 'Cases: verification_parts lists COM-001..COM-011 with names test_<title snake
-    case> in classname tests.test_com, as D13 requires; the com_tests phase describes
-    the assertions per case and they match each Given/When/Then (COM-004 dates 01-01,
-    01-05, 01-20, 02-04 and 429 available_from 2026-02-04; COM-007 161-char bio and
-    ''everyone''; COM-009 flag off/on; COM-010 exactly one visibility_changed with
-    at and actor; COM-011 MJ/A/Z/A-acute and no photo route).'
-  - 'Contract: PUT /community/handle, GET/PUT /community/profile, error codes (invalid_handle
-    length/format/reserved, handle_taken 409, handle_change_too_soon 429, invalid_profile
-    too_long/invalid_value, public_profile_disabled 422), first set not counted as
-    a change, same handle is 200 no-op, bio trimmed and empty stored as null, row
-    created on first write and never on read, own-profile shape and the initials rule
-    are all reflected in plan decisions 1-9. 429 rate_limited, preview, GET /community/profiles/{handle},
-    friend requests and blocks are explicitly out of scope and belong to T02..T04
-    (COM-022 rate limit and COM-020 preview are T03 cases), consistent with propose.yaml.'
-  - Decision 8 (own GET returns the stored value, a stored public acts as friends
-    only in the viewer projection) is compatible with the contract sentence 'a stored
-    public behaves as friends' since projection is T03. Decision 3 (field name visibility.<key>)
-    fills a gap the contract leaves open and is declared locally.
-  - 'Data changes: schema phase has changes_data true with previous_states (head 0013,
-    tables absent), transformation (two new empty tables, no existing row read or
-    rewritten, members start with no profile, downgrade drops both tables for development),
-    paths alembic/versions/0014_community_profile.py and tests/test_migrations.py,
-    and a linked test test_community_profile_migration_keeps_existing_data that checks
-    existing rows, single head, unique handle index and downgrade/upgrade round trip.
-    This follows the repo''s existing pattern in tests/test_migrations.py (0013 test).
-    The other phases only add code and tests; seed_reset changes only the reset delete,
-    not seed data.'
-  - 'Pinned code: test_reset_covers_every_table_with_a_member_id greps seed_demo.py
-    for delete(<Model>) for every table with member_id, so community_profiles needs
-    the delete, which the plan adds before the Member delete; community_audit_events
-    has no member_id so it needs none (and is intentionally untraceable, D29). Existing
-    head assertions in test_migrations.py (two places with 0013) are listed to be
-    updated to 0014. contracts.lock has the entries/sha256 format the contract phase
-    extends, and test_contract_copies_match_the_lock checks the copy; the auth POST-path
-    test only looks at /api/auth and the new routes are PUT/GET, so it is unaffected.
-    csrf_dependency and current_member exist and are the pattern used by other routers.'
-  conclusion: 'The plan covers COM-001..COM-011, community-api (handle and own-profile
-    part) and the cited decisions, and declares its single persisted-data change (new
-    tables community_profiles and community_audit_events, migration 0014) with previous
-    state, transformation and tests. No blocking findings. Non-blocking notes: the
-    relative precedence between invalid_profile and public_profile_disabled when a
-    request has both is not stated (the contract does not fix it), and ''public''
-    stored while the flag is later turned off is only handled in T03. Limits: I reviewed
-    the plan text against pinned sources; no implementation exists yet, and I did
-    not run anything.'
+  - 'Coverage: each of COM-001..COM-011 has a verification_part with an exact test
+    name tests.test_com::test_<title in snake case> (D13), and com_tests describes
+    the Given/When/Then of each case. COM-004 (01-05 change, 01-20 gives 429 with
+    available_from 2026-02-04, 02-04 gives 200) matches the 30-days-from-last-change
+    rule of the contract.'
+  - 'Contract and decisions: handle rules (length, format, reserved, case-insensitive
+    uniqueness, first set is not a change, 429 handle_change_too_soon), own-profile
+    shape, bio trimmed to 160 with empty stored as null, invalid_profile fields too_long/invalid_value,
+    422 public_profile_disabled with the flag off by default (D19), the profile row
+    created on first write, the visibility_changed event with a pseudonym and no handle/email/note
+    (D29), and initials without a photo (D17) are all addressed in the local decisions
+    and phases. Out-of-scope routes (preview, profiles/{handle}, friends, rate_limited
+    60/min, purge) are explicitly excluded and belong to later tasks.'
+  - 'Base change: base app/main.py now ends with ''from app.off.router import router
+    as off_router / app.include_router(off_router)''; the plan adds a single router
+    registration at the end, so no logical conflict with the 10de lines. contracts.lock
+    now has food-search-api.md as the last entry; the plan only appends a community-api.md
+    entry (sha256 bb8153f4... and revision 28c6796 as in request.json), and tests/test_auth_contract.py::test_contract_copies_match_the_lock
+    reads the lock generically, so it stays valid.'
+  - 'Alembic: 10de T01 added no migration, so the head on the base is still 0013_weekly_session_target
+    (alembic/versions ends at 0013; tests/test_migrations.py lines 496 and 523 assert
+    that head). The plan''s 0014_community_profile with down_revision 0013_weekly_session_target
+    and the update of both head assertions to 0014 remain correct.'
+  - app/config.py on the base has no flag nor any collision (the OFF configuration
+    lives in app/off/config.py); settings.public_profile_enabled and flag_from_env
+    are free to add. app/errors.py (changed by 10de) keeps ApiError(status, code,
+    **extra) with the body {error:{code, ...extra}}, which supports 409/422/429 with
+    available_from/fields as planned. No CommunityProfile or community symbol exists
+    on the base.
+  - 'Seed reset: base app/seed_demo.py reset deletes tables by member_id in order
+    and ends with delete(Member); the plan inserts delete(CommunityProfile) before
+    it. test_reset_covers_every_table_with_a_member_id looks for the text delete(<Model>)
+    for each table with member_id, so it is satisfied; community_audit_events has
+    no member_id, so it is not required and is deliberately unlinked. The plan extends
+    populate() in tests/test_dem.py so the real delete runs against the FK.'
+  - 'Data: schema phase has changes_data true, previous_states (head 0013, no tables),
+    transformation (creates two empty tables, no existing row read or rewritten, downgrade
+    drops them, development only) and the test tests.test_migrations::test_community_profile_migration_keeps_existing_data
+    (upgrade to 0013, insert rows, upgrade, check identical rows, new tables empty,
+    unique handle index, downgrade/upgrade round trip). No other persisted change
+    found: community_api, contract and com_tests are code and tests only; the audit-event
+    rows and profile rows are new data written at runtime by new routes.'
+  - 'Registered finding fitos-backend-T01-Fc55fc8d (invalid_handle {code} collides
+    with error.code, backend uses reason): it is non-blocking and recorded against
+    T03/web; plan.md does not state the reason key explicitly, so the implementer
+    must follow the finding when writing COM-002 (assert error.code == invalid_handle
+    and error.reason).'
+  conclusion: 'The refreshed plan remains consistent with the new base 14e0323: it
+    covers COM-001..COM-011, the community-api contract at 28c6796 (limited to handle
+    and own profile) and decisions D02, D06, D12, D13, D17, D19, D20 and D29; the
+    phases that touch app/main.py and contracts.lock stay compatible with the integration
+    of 10de T01, and the only data change (migration 0014 with its previous states,
+    transformation and migration test) is declared. I found no blocking gaps. Limits:
+    I did not run the code or the suite; the check of the plan against the base is
+    by reading files at the pinned commit.'
   data_changes: []
 phase_reviews:
   schema:
-    fingerprint: 3451a9d58b3b25eb6ccbccdd0e73ef19b34ca43c1def6db58cd13180abb88148
+    fingerprint: 4522b564fd2553d981a17865bb969406d1a21efdafa8714fa4c781b552d85547
     review: *id001
   seed_reset:
-    fingerprint: 98cd6b277014602c57deb51f5bbec08395429df3b132a1caf76ff1d911bc3488
+    fingerprint: 26b88fb7c6155cc541f35ecf1315e55df42f93d047eab9f65733e710997f0618
     review: *id001
   community_api:
-    fingerprint: 42e86845eaff3527fef8c6e40704277db428979d526299e339c5c09aefafac60
+    fingerprint: 2030f1af74edddea458da63cef6aa7c674c20fca05025dc6214c13881dd9d754
     review: *id001
   contract:
-    fingerprint: be5e0ca32e7176977b0d32fa7ac782cc48841ba40c90465d190103777a02e608
+    fingerprint: a66105aecbf170233dda45ed0942ec70edc946b8abbd84d37dcd4b8eab99ad64
     review: *id001
   com_tests:
-    fingerprint: 79d69070c2f3fc8f93bf980fbb3c42580b111adb646cddada9b464766c8b9c91
+    fingerprint: d00cf52dfcd1daf2b237cd4c34df0eaba6e21719f77f126f5ee5e19400a09677
     review: *id001
 markdown_sha256: 11104cb246f68e7e0676bd306f89fc653c9f2e77607ade0ea284177ede3dbda7
 completed_phases: []
