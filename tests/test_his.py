@@ -1,8 +1,9 @@
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app import clock
-from app.models import WorkoutSession
+from app.models import Exercise, Member, WorkoutCardioEntry, WorkoutSession
 from tests.test_rtn import member_client, headers, create
 from tests.test_ses import start, payload, save, finish_request, other_member
 
@@ -28,8 +29,8 @@ def finished(client, fake_clock, routine=None, weight=10, reps=5, seconds=60):
     session = response.json()['session']
     return dict(session=session, started_at=started_at, item={
         'id': session['id'], 'started_at': session['started_at'],
-        'routine_name': session['routine_name'], 'free': False, 'duration_s': seconds,
-        'sets': 1, 'volume_kg': float(weight * reps)})
+        'routine_name': session['routine_name'], 'free': False, 'kind': 'strength', 'duration_s': seconds,
+        'sets': 1, 'volume_kg': float(weight * reps), 'distance_km': None, 'pace_s_per_km': None})
 
 
 def test_finished_sessions_are_listed_newest_first(member_client, fake_clock):
@@ -119,7 +120,9 @@ def test_the_detail_shows_exercises_and_sets(member_client, fake_clock):
     assert result.status_code == 200
     session = result.json()['session']
     assert set(session) == {'id', 'routine_id', 'routine_name', 'free', 'started_at', 'finished_at',
-                            'duration_s', 'sets', 'volume_kg', 'exercises'}
+                            'kind', 'duration_s', 'sets', 'volume_kg', 'distance_km', 'pace_s_per_km',
+                            'exercises', 'entries'}
+    assert session['kind'] == 'strength' and session['entries'] == []
     assert session['id'] == draft['id']
     assert session['routine_id'] == routine['id'] and session['routine_name'] == 'Pierna'
     assert session['duration_s'] == 125 and session['sets'] == 3 and session['volume_kg'] == 582.0
@@ -223,3 +226,104 @@ def test_deleting_twice_or_another_member_s_session_is_404_and_changes_nothing(
         assert db.get(WorkoutSession, UUID(identity)).deleted_at == stamp
         assert db.get(WorkoutSession, UUID(theirs['session']['id'])).deleted_at is None
         assert db.get(WorkoutSession, UUID(draft['id'])).deleted_at is None
+
+
+def add_cardio(engine, email, entries, started, name='Cardio 11 dic', draft=False):
+    """Insert a cardio session by model; entries are (slug, duration_s, distance_km, avg_hr, notes)."""
+    with Session(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == email))
+        total = sum(entry[1] for entry in entries)
+        session = WorkoutSession(member_id=member.id, kind='cardio', routine_name=name, started_at=started,
+                                 finished_at=None if draft else started + timedelta(seconds=total),
+                                 draft_of=member.id if draft else None)
+        db.add(session)
+        db.flush()
+        for position, (slug, duration, distance, heart, notes) in enumerate(entries):
+            exercise = db.scalar(select(Exercise.id).where(Exercise.slug == slug))
+            db.add(WorkoutCardioEntry(session_id=session.id, position=position, exercise_id=exercise,
+                                      duration_s=duration, distance_km=distance, avg_hr=heart, notes=notes))
+        db.commit()
+        return str(session.id)
+
+
+def email_of(engine):
+    with Session(engine) as db:
+        return db.scalar(select(Member.email))
+
+
+def test_history_lists_cardio_and_strength_sessions_together(member_client, fake_clock, engine):
+    fake_clock.value = datetime(2026, 1, 9, 9, 30, tzinfo=timezone.utc)
+    routine = create(member_client, 'Torso A')
+    strength = finished(member_client, fake_clock, routine, 100, 12, 3600)
+    cardio = add_cardio(engine, email_of(engine), [('running', 1800, 5, None, None)],
+                        datetime(2026, 1, 9, 10, 0, tzinfo=timezone.utc))
+    items = member_client.get(LIST).json()['items']
+    assert [item['id'] for item in items] == [cardio, strength['session']['id']]
+    run, lift = items
+    assert (run['kind'], run['duration_s'], run['sets'], run['volume_kg'], run['distance_km'],
+            run['pace_s_per_km'], run['free']) == ('cardio', 1800, None, None, 5.0, 360, True)
+    assert (lift['kind'], lift['distance_km'], lift['pace_s_per_km']) == ('strength', None, None)
+    assert lift['sets'] == 1 and lift['volume_kg'] == 1200.0
+
+
+def test_the_detail_of_a_cardio_session_lists_its_entries(member_client, engine):
+    started = datetime(2026, 1, 8, 8, 0, tzinfo=timezone.utc)
+    identity = add_cardio(engine, email_of(engine), [('running', 1500, 5, 150, None), ('walking', 600, None, None, 'Cuesta')],
+                          started)
+    result = member_client.get(LIST + '/' + identity)
+    assert result.status_code == 200
+    session = result.json()['session']
+    assert session['kind'] == 'cardio' and session['exercises'] == []
+    assert session['sets'] is None and session['volume_kg'] is None
+    assert session['duration_s'] == 2100 and session['distance_km'] == 5.0 and session['pace_s_per_km'] == 300
+    first, second = session['entries']
+    assert (first['slug'], first['duration_s'], first['distance_km'], first['avg_hr'], first['notes'],
+            first['pace_s_per_km']) == ('running', 1500, 5.0, 150, None, 300)
+    assert (second['slug'], second['duration_s'], second['distance_km'], second['avg_hr'], second['notes'],
+            second['pace_s_per_km']) == ('walking', 600, None, None, 'Cuesta', None)
+    assert second['custom'] is False and second['archived'] is False and second['name']
+
+
+def test_a_mixed_week_counts_both_kinds_of_session(member_client, fake_clock, engine):
+    fake_clock.value = datetime(2026, 1, 9, 11, 0, tzinfo=timezone.utc)
+    routine = create(member_client, 'Mixta')
+    finished(member_client, fake_clock, routine, 100, 10, 60)
+    finished(member_client, fake_clock, routine, 80, 10, 60)
+    add_cardio(engine, email_of(engine), [('cycling', 1800, 12, None, None)],
+               datetime(2026, 1, 7, 17, 0, tzinfo=timezone.utc))
+    body = member_client.get('/api/progress/week').json()
+    assert body['sessions'] == 3 and body['volume_kg'] == 1800.0
+
+
+def test_today_lists_a_cardio_session_like_any_other(member_client, fake_clock, engine):
+    fake_clock.value = datetime(2026, 1, 9, 11, 0, tzinfo=timezone.utc)
+    email = email_of(engine)
+    lift = add_cardio(engine, email, [('rowing', 600, None, None, None)], datetime(2026, 1, 9, 7, 0, tzinfo=timezone.utc))
+    run = add_cardio(engine, email, [('running', 1800, 5, None, None)], datetime(2026, 1, 9, 17, 0, tzinfo=timezone.utc))
+    add_cardio(engine, email, [('running', 1800, 5, None, None)], datetime(2026, 1, 8, 17, 0, tzinfo=timezone.utc))
+    routine = create(member_client, 'Fuerza')
+    strength = finished(member_client, fake_clock, routine, 10, 5, 60)
+    with Session(engine) as db:
+        row = db.get(WorkoutSession, UUID(strength['session']['id']))
+        row.started_at = datetime(2026, 1, 9, 6, 0, tzinfo=timezone.utc)
+        row.finished_at = datetime(2026, 1, 9, 6, 1, tzinfo=timezone.utc)
+        db.commit()
+    items = member_client.get('/api/sessions/today').json()
+    assert [item['id'] for item in items] == [strength['session']['id'], lift, run]
+    assert [(i['kind'], i['duration_s'], i['distance_km']) for i in items] == [
+        ('strength', 60, None), ('cardio', 600, None), ('cardio', 1800, 5.0)]
+
+
+def test_deleting_a_cardio_session_removes_its_figures(member_client, fake_clock, engine):
+    fake_clock.value = datetime(2026, 1, 9, 11, 0, tzinfo=timezone.utc)
+    routine = create(member_client, 'Fuerza')
+    strength = finished(member_client, fake_clock, routine, 10, 5, 60)
+    cardio = add_cardio(engine, email_of(engine), [('running', 1800, 5, None, None)],
+                        datetime(2026, 1, 9, 9, 0, tzinfo=timezone.utc))
+    assert member_client.get('/api/progress/week').json()['sessions'] == 2
+    deleted = member_client.delete(LIST + '/' + cardio, headers=headers(member_client))
+    assert deleted.status_code == 204
+    assert member_client.get(LIST + '/' + cardio).status_code == 404
+    assert [item['id'] for item in member_client.get(LIST).json()['items']] == [strength['session']['id']]
+    assert member_client.get('/api/progress/week').json()['sessions'] == 1
+    assert [item['id'] for item in member_client.get('/api/sessions/today').json()] == [strength['session']['id']]

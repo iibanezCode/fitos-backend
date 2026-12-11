@@ -50,10 +50,10 @@ def clean_name(value):
     return name
 
 
-def default_name(member, now):
+def default_name(member, now, prefix='Entreno'):
     from app.progress.service import local_zone
     local = clock.aware(now).astimezone(local_zone(member))
-    return f'Entreno {local.day} {MONTHS[local.month - 1]}'
+    return f'{prefix} {local.day} {MONTHS[local.month - 1]}'
 
 
 def start(db, member, data):
@@ -241,3 +241,16 @@ def last_time(db, member, exercise_id):
     return dict(sets=[dict(weight_kg=float(item.weight_kg), reps=item.reps)
                       for item in ordered_sets(db, row)],
                 performed_at=clock.aware(session.finished_at))
+
+
+def log_cardio(db, member, body):
+    from app.history.service import session_payload
+    from app.progress.measurements import INVALID
+    from app.workouts import cardio
+    if body is INVALID:
+        raise ApiError(422, 'invalid_request')
+    session = cardio.log_by_hand(db, member, body)
+    payload = session_payload(db, session)
+    return dict(session=payload, summary=dict(kind='cardio', duration_s=payload['duration_s'],
+                distance_km=payload['distance_km'], entries=len(payload['entries']),
+                pace_s_per_km=payload['pace_s_per_km']))

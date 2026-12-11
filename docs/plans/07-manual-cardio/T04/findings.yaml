@@ -1,0 +1,16 @@
+findings:
+- id: fitos-backend-T04-F9a80454b12ad4769ba6fd16b335e506d
+  summary: Las herramientas de lectura de IA cuentan el cardio como entrenamiento
+    con 0 series y 0 volumen (no bloqueante; D11 deja la IA fuera)
+  evidence: 'app/ai/read_tools.py workout_summary (~63-81) usa history.service.figures,
+    que solo cuenta series: una sesion de cardio no da 500 pero suma a Entrenamientos
+    con sets 0 y volume_kg 0 en lugar de nulo/sin registro, y su duracion no se expone.
+    Comprobado leyendo el codigo tras T04; sin cambios por D11.'
+  repo: fitos-backend
+  task: T04
+  source: 688967351d9ea5e1222ce8f42a6e5164abf4e947
+  affected:
+  - - T04
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez

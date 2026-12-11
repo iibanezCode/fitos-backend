@@ -1,0 +1,516 @@
+phases:
+- id: history_figures
+  goal: Cardio figures helper and History list and detail of cardio sessions
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/workouts/cardio.py
+  - app/history/schemas.py
+  - app/history/service.py
+  - tests/test_his.py
+  - tests/test_car.py
+  - tests/test_his_openapi.py
+  - contracts/history-api.md
+  - contracts.lock
+  tests:
+  - tests/test_his.py
+  - tests/test_car.py
+  - tests/test_his_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_average_pace_is_calculated_and_not_stored
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_another_member_cannot_reach_a_cardio_session_or_draft
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_history_lists_cardio_and_strength_sessions_together
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_the_detail_of_a_cardio_session_lists_its_entries
+- id: week_today
+  goal: Weekly figures and Hoy count and list cardio sessions
+  review_depends_on:
+  - history_figures
+  changes_data: false
+  paths:
+  - app/progress/service.py
+  - app/progress/schemas.py
+  - tests/test_his.py
+  - tests/test_car.py
+  - tests/test_progress.py
+  - tests/test_trp.py
+  tests:
+  - tests/test_his.py
+  - tests/test_car.py
+  - tests/test_progress.py
+  - tests/test_trp.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_distance_is_in_kilometers_whatever_the_weight_unit
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_a_mixed_week_counts_both_kinds_of_session
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_today_lists_a_cardio_session_like_any_other
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_deleting_a_cardio_session_removes_its_figures
+- id: manual_logging
+  goal: 'POST /sessions/cardio: validation, defaults and creation without a draft'
+  review_depends_on:
+  - history_figures
+  changes_data: false
+  paths:
+  - app/workouts/cardio.py
+  - app/workouts/schemas.py
+  - app/workouts/router.py
+  - app/workouts/service.py
+  - tests/test_car.py
+  - tests/test_ses_openapi.py
+  - contracts/session-api.md
+  - contracts.lock
+  tests:
+  - tests/test_car.py
+  - tests/test_ses_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_member_logs_a_5_km_run_by_hand
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_entry_can_omit_the_distance
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_session_holds_several_ordered_entries
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_heart_rate_out_of_range_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_duration_out_of_range_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_distance_out_of_range_or_with_too_many_decimals_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_notes_are_limited_to_500_characters
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_start_of_a_session_logged_by_hand_is_limited
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_name_defaults_to_cardio_and_a_given_name_is_limited
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_session_accepts_only_cardio_exercises
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_logging_by_hand_does_not_touch_the_draft
+verification_parts:
+- case: CAR-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_member_logs_a_5_km_run_by_hand
+- case: CAR-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_entry_can_omit_the_distance
+- case: CAR-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_session_holds_several_ordered_entries
+- case: CAR-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_heart_rate_out_of_range_is_rejected
+- case: CAR-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_duration_out_of_range_is_rejected
+- case: CAR-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_distance_out_of_range_or_with_too_many_decimals_is_rejected
+- case: CAR-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_notes_are_limited_to_500_characters
+- case: CAR-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_start_of_a_session_logged_by_hand_is_limited
+- case: CAR-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_name_defaults_to_cardio_and_a_given_name_is_limited
+- case: CAR-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_session_accepts_only_cardio_exercises
+- case: CAR-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_logging_by_hand_does_not_touch_the_draft
+- case: CAR-029
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_average_pace_is_calculated_and_not_stored
+- case: CAR-030
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_distance_is_in_kilometers_whatever_the_weight_unit
+- case: CAR-031
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_another_member_cannot_reach_a_cardio_session_or_draft
+- case: HIS-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_history_lists_cardio_and_strength_sessions_together
+- case: HIS-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_the_detail_of_a_cardio_session_lists_its_entries
+- case: HIS-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_a_mixed_week_counts_both_kinds_of_session
+- case: HIS-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_today_lists_a_cardio_session_like_any_other
+- case: HIS-017
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_his
+    name: test_deleting_a_cardio_session_removes_its_figures
+regression:
+- CAR-003
+- CAR-004
+- CAR-005
+- CAR-006
+- CAR-007
+- CAR-008
+- CAR-009
+- CAR-010
+- CAR-011
+- CAR-012
+- CAR-013
+- CAR-029
+- CAR-030
+- CAR-031
+- HIS-013
+- HIS-014
+- HIS-015
+- HIS-016
+- HIS-017
+schema: 1
+repo: fitos-backend
+task: T04
+proposal: 07-manual-cardio
+revision: 3a3402c5fa7651fd828ba70b405a61a0ba70cd61
+base: 388379fc76b545cc2382ca550e5a461cd35cdeb4
+agreement: 0c95b603a6da33100fd093c5a5ee5143a340f51421a8f87923838d9f6b0b0343
+task_definition:
+  id: T04
+  repo: fitos-backend
+  title: Cardio session logged by hand, derived figures, History and the weekly figures
+  depends_on:
+  - T03
+  cases:
+  - CAR-003
+  - CAR-004
+  - CAR-005
+  - CAR-006
+  - CAR-007
+  - CAR-008
+  - CAR-009
+  - CAR-010
+  - CAR-011
+  - CAR-012
+  - CAR-013
+  - CAR-029
+  - CAR-030
+  - CAR-031
+  - HIS-013
+  - HIS-014
+  - HIS-015
+  - HIS-016
+  - HIS-017
+review: {}
+state: implemented
+dependencies:
+  T03:
+    repo: fitos-backend
+    commit: af9e6e834296658a5eea534d971475fecc956b1a
+    tested: a6545a6dcf96371ac5b01e4064933675989e0e63
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md (3 fases, test_links, verification_parts, regression)
+  - casos CAR-003..013, CAR-029..031, HIS-013..017 (show.py)
+  - contratos session-api, history-api y progress-api en sus commits fijados
+  - propose/07-manual-cardio/decisions.md (D06, D09, D12, D13, D15, D19, D21, D25
+    a D28)
+  - 'codigo fijado 388379f: app/history/{service,schemas,router}.py, app/progress/service.py,
+    app/workouts/{router,service}.py, app/models.py, app/progress/measurements.py
+    (raw_body)'
+  - 'tests fijados: test_his.py, test_progress.py, test_trp.py, test_progress_contract.py,
+    test_his_openapi.py, test_ses_openapi.py, test_car.py y las referencias a History/Hoy/semana
+    en el resto de tests'
+  evidence:
+  - 'Cobertura: las 19 filas de verification_parts son una por caso, con un unico
+    test cada una; test_links de las fases suman 4 + 4 + 11 = 19 y coinciden con verification_parts.
+    Los nombres son test_<titulo en snake case> (D26) y classname tests.test_car (CAR)
+    o tests.test_his (HIS); comprobados uno a uno contra los titulos de show.py. No
+    chocan con los tests existentes de tests/test_car.py (solo dos tests de migracion
+    de T01).'
+  - 'Reparto por fase coherente con lo que cada una necesita: history_figures aserta
+    solo History (CAR-029, CAR-031, HIS-013, HIS-014) y lleva el punto de contrato
+    history-api (contracts/history-api.md y contracts.lock); week_today lleva Hoy
+    y semana (CAR-030, HIS-015..017); manual_logging lleva el punto de contrato session-api
+    en CAR-003 (contracts/session-api.md y contracts.lock). D28 confirma esos puntos
+    de contrato para T04.'
+  - 'review_depends_on: week_today usa cardio_figures (definido en history_figures)
+    y manual_logging reutiliza el detalle y las cifras de History (CAR-003 comprueba
+    que es la mas nueva de History y CAR-010 que History la sita ese dia). history_figures
+    no necesita ninguna de las otras. No hay dependencia entre week_today y manual_logging
+    (las pruebas de week_today insertan por modelo, D27).'
+  - 'Tests existentes con aserciones exactas que el plan ya incluye: tests/test_his.py
+    (finished() construye el dict exacto del item en l.30 y lo compara en l.46; el
+    conjunto de claves del detalle en l.121) y tests/test_progress.py l.111 (claves
+    exactas de Hoy {id, started_at, routine_name, duration_s}). Buscados sin hallar
+    mas: test_ses.py (l.646, l.695), test_dem.py, test_exc.py, test_rtn_lifecycle.py
+    y test_progress_contract.py solo miran routine_name, id o free, y no se rompen
+    por kind, distance_km, pace_s_per_km o entries. test_trp.py l.150 (claves de la
+    semana) no cambia; incluirlo en paths es inocuo. test_his_openapi.py solo mira
+    que free siga en los esquemas.'
+  - 'Resumen de finish de fuerza: el contrato fijado anade kind al resumen de fuerza,
+    y test_ses.py l.272, l.309 y l.600 comparan ese dict exacto. No es de T04: lo
+    cubre SES-042 de T05 (propose.yaml, delta_SES), asi que no hace falta tocarlo
+    aqui.'
+  - 'Cifras comprobadas a mano: CAR-029 2500/8 = 312.5 que da 313 half up, 1000/3
+    = 333, 1500/5 = 300; CAR-005 1200/3.5 = 343; CAR-003 1800/5 = 360 y 10:30 menos
+    1800 s = 10:00 con nombre Cardio 11 dic (11 dic 2026 es viernes). Sigue D19 y
+    los contratos.'
+  - 'Validaciones del plan frente a contrato y D12: limites 60 a 86400, 0.01 a 1000
+    con dos decimales, FC 30 a 250, notas 500, nombre 1 a 80, codigos required, range,
+    decimals, not_integer y too_long; invalid_started_at con ventana de 30 dias y
+    fin no en el futuro (D15). El orden de errores del plan no contradice el contrato,
+    que no lo fija; exercise_archived va antes que wrong_kind, igual que en T02 y
+    T03. El modelo Numeric(6,2) de distance_km admite hasta 1000.00 y raw_body con
+    parse_float=Decimal permite detectar los decimales de 5.123 sin redondeo previo.'
+  - 'Contradicciones con decisiones: ninguna. D13, D21 y D25 (nulo, nunca cero), D20
+    (progress/volume y la ruta de cardio quedan en T06, el plan lo declara y no lo
+    toca), D11 (IA fuera de alcance; el plan lo trata como finding no bloqueante).
+    Los hallazgos de T03 (app/workouts/service.py ~117 y snapshot.start_from_routine)
+    corresponden a T05 y el plan los deja fuera.'
+  - 'Datos persistidos: sin migracion (0021_cardio de T01 ya crea kind, version, draft_of
+    y workout_cardio_entries). La tarea solo escribe filas nuevas en tablas existentes;
+    las lecturas de fuerza conservan sus valores (sets y volume_kg numericos, distance_km
+    y pace_s_per_km nulos). No hay transformacion de filas ya guardadas ni cambio
+    de significado de columnas, asi que changes_data false es correcto y data_review.candidates
+    esta vacio.'
+  - 'Observaciones menores sin bloqueo: (a) app/history/service.py importa app.workouts.service,
+    asi que reutilizar session_detail desde la ruta o servicio de workouts exige un
+    import local o ponerlo en cardio.py para evitar un ciclo; es un detalle de implementacion.
+    (b) contracts/progress-api.md vendorizado en el repo no se actualiza en T04 (el
+    punto de contrato es de T06), de modo que /sessions/today llevara kind y distance_km
+    antes de que el contrato vendorizado los recoja; el plan lo declara.'
+  conclusion: 'El plan cubre todo el alcance revisado: las tres fases enlazan cada
+    uno de los 19 casos a un test unico con classname y nombre correctos, las rutas
+    incluyen los tests existentes con aserciones exactas que deben actualizarse (test_his.py,
+    test_progress.py, test_his_openapi.py, test_ses_openapi.py), review_depends_on
+    es coherente, changes_data false es correcto al no haber cambios de datos persistidos,
+    y no hay contradicciones con los contratos fijados ni con decisions.md. Limite
+    de la revision: lectura estatica del codigo fijado y de los tests, sin ejecutar
+    la suite.'
+phase_reviews:
+  history_figures:
+    fingerprint: b503d9f9f2828c27c8b7876bee780b14c1b48866bc334d076b88d68b92e4fdbb
+    review: *id001
+  week_today:
+    fingerprint: 35091b7410e8e703369bca0bb0525ac388aa70488c49dcefd22e01b1eacb868a
+    review: *id001
+  manual_logging:
+    fingerprint: 85866c51538a5ac15279c0bc3f46e487ceaec4181934af8db70789a1eca2b626
+    review: *id001
+markdown_sha256: 943f2c6403ed0435a6c6b7acbf2d67259c6c454493675043828356061c6074d9
+completed_phases:
+- history_figures
+- week_today
+- manual_logging
+plan_check:
+  tested: ec4f09648f39627deb3875e7ef327f03898a3949
+  markdown_sha256: 943f2c6403ed0435a6c6b7acbf2d67259c6c454493675043828356061c6074d9
+  review:
+    examined:
+    - git show ec4f096 diff against base 388379f
+    - reviewed plan.md phases history_figures, week_today, manual_logging
+    - app/workouts/cardio.py, app/history/{schemas,service}.py, app/progress/{schemas,service}.py,
+      app/workouts/{router,schemas,service}.py
+    - tests/test_car.py, tests/test_his.py, tests/test_progress.py, tests/test_ses_openapi.py
+    - synced contracts session-api and history-api
+    evidence:
+    - Each of the 19 cases has one non-parameterized test with the names and classnames
+      of plan.yaml (tests.test_car for CAR-003..013, 029, 030, 031; tests.test_his
+      for HIS-013..017).
+    - 'history_figures: cardio_figures/entries_detail/pace (half up) in app/workouts/cardio.py;
+      HistoryItem and HistorySession gain kind, distance_km, pace_s_per_km, entries
+      with sets/volume_kg nullable for cardio; CAR-029 asserts 300/333/null, 313 s/km,
+      no column named pace.'
+    - 'week_today: TodaySession gains kind and distance_km, durations from entries;
+      HIS-015 week 3 sessions 1800 kg, HIS-016 and HIS-017 and CAR-030 cover Hoy,
+      delete and km with units lb; exact-key assertion of tests/test_progress.py updated.'
+    - 'manual_logging: POST /sessions/cardio with raw_body validation, error order
+      no_entries, invalid_entry, unknown_exercise, exercise_archived, wrong_kind,
+      invalid_name, invalid_started_at; default name from started_at; never reads
+      the draft (CAR-013 keeps version 3); OpenAPI test added.'
+    - 'Plan paths: all edited files are within the plan paths; tests/test_his_openapi.py
+      and tests/test_trp.py needed no change. No migration; changes_data false holds.
+      Out-of-scope AI consumer gap recorded as non-blocking finding F9a80454.'
+    conclusion: The tested changes cover every reviewed phase and its linked tests;
+      no missing work found.
+tested: ec4f09648f39627deb3875e7ef327f03898a3949
+configuration_specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+local_attempts:
+- attempt: 5835d818a0b64142
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: ec4f09648f39627deb3875e7ef327f03898a3949
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: dcfffa07b3365754cdd1ec7ed395f97c7be007fc
+          sha256: 5a2c0b23e8212a4979a9e586e217a45e6d922ca18439c34efc7e23b287ac5955
+        history-api:
+          path: history-api.md
+          revision: 2a1b0928c45809de9ffe3207060304ffecc4f0b5
+          sha256: bbb72c675b598753e9e7b79068345378d3a710e6008041964755a87295c2667b
+      points:
+        CAR-003/task-part: 9c8b7271ae54d456da5de2820428924f1810f6e9b35c85036bd2704565d2ad3a
+        CAR-004/task-part: e3c8711a58bddfeffdfc2749d8d845f64a8dc3782b5e72f470de21f3ecbdd0d7
+        CAR-005/task-part: a23ec49415c98c0edac9443479c0f5d915caf0dcfd4f623fb1aa76625132fc7b
+        CAR-006/task-part: dccf7b0cdd19636d779fc1227541e5944dbf75672bd9b928a7c6a300f39c6674
+        CAR-007/task-part: 28603996c04911f5be10918e06f72af1fa84f7e6fbcae859658ab6af4d453a37
+        CAR-008/task-part: 83d5fe8a4d5a625cfe222faf921b40283f77cf50aeb1808b3b24146c0bca4113
+        CAR-009/task-part: afa09d4d87c82cc21034cc8b407cc46c7c8bdaf0f7b22d93cf902d288f1e8b66
+        CAR-010/task-part: deb3c4984f845a3eee27b7dccd62d3250db9e24ee016a4076520085c7fb02c69
+        CAR-011/task-part: 81400f734add30a5f3bbe037a06cafd6880c5e0167524a01e58580b8fd11df9a
+        CAR-012/task-part: 0c6f37acae1691dbe69668807abc295e7d5497f2c3b2a23884786da9a61f61ef
+        CAR-013/task-part: 723d06c2c052d9d1d0741d40efe483d935a0c07a6d4afc9df3f2a9112f25498f
+        CAR-029/task-part: e72905d7b90a6764bf9f51a66933962cfecae09eaffaa4850c278db465739e8d
+        CAR-030/task-part: e7b75ce39979b22d64ceaed47a6a590061844f7152a87779232aa90546f7f9e4
+        CAR-031/task-part: f208df331aef035364573accd9e6956f3998e385345a37723bd0d63fbdb7024f
+        HIS-013/task-part: 87eb571459acbe347b66c44a0472f5785d349aa7f28580e11cc36368eaa3c4ee
+        HIS-014/task-part: 96b14ff19b3f675deab87c554f39c61e811733ad5b63d0a468d89cafa1f05947
+        HIS-015/task-part: 58a6cca9f300bf74cc7e5111d612d935a779a27e52d3532cdb0b48a315993217
+        HIS-016/task-part: c35c3b51840e81c75693a0ef11f903d23399fdf9a1264f301cac7039862075e9
+        HIS-017/task-part: df4e59f9de1886200ae920a5793605ad01901d1c03ef4de19363aa5607a88c31
+        TASK/phase-history_figures: 282a137442699ec9ec49f2fe03971defbba4ec6b43f68ee8551a078f0521ba8a
+        TASK/phase-week_today: 30bb0aa14467b54a6d87b6a7cf9261d562307a90abf300b655bd0889acdca73b
+        TASK/phase-manual_logging: 14374968b37d610a04b9651f5214f7f9df2f95313ae06816e207f8d8646fe888
+    environment: {}
+  reports:
+    junit-0.xml: acb290917011c6626f6b62f7fdf5a7fd881180815dc949a8f6b28dc9c7d39a5e
+  log: d8f9a5cf2a8964149870b2e22bb2baa6e29ccb8a83f02d26f6c05e0e71ef94a7
+  specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-07-manual-cardio-T04-fitos-backend/536b11ca8bc00babf385d0fc123b9b86927ebc307d15f5252f5944833a4b0aeb/5835d818a0b64142

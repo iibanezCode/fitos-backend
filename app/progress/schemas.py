@@ -14,7 +14,9 @@ class TodaySession(BaseModel):
     id: UUID
     started_at: datetime
     routine_name: str
+    kind: str
     duration_s: int
+    distance_km: float | None
 
 
 class Measurement(BaseModel):

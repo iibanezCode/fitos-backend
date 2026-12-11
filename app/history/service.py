@@ -10,6 +10,7 @@ from app import clock
 from app.errors import ApiError
 from app.catalog.service import flags
 from app.models import Exercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
+from app.workouts.cardio import cardio_figures, entries_detail
 from app.workouts.service import ordered_exercises, ordered_sets
 
 PAGE_SIZE = 20
@@ -55,6 +56,16 @@ def figures(db, ids):
     return {identity: (count, rounded(volume)) for identity, count, volume in rows}
 
 
+def item(row, totals, cardio):
+    base = dict(id=row.id, started_at=clock.aware(row.started_at), routine_name=row.routine_name,
+                free=row.routine_id is None, kind=row.kind)
+    if row.kind == 'cardio':
+        length, distance, rhythm = cardio.get(row.id, (0, None, None))
+        return dict(base, duration_s=length, sets=None, volume_kg=None, distance_km=distance, pace_s_per_km=rhythm)
+    return dict(base, duration_s=duration(row), sets=totals.get(row.id, (0, 0.0))[0],
+                volume_kg=totals.get(row.id, (0, 0.0))[1], distance_km=None, pace_s_per_km=None)
+
+
 def list_sessions(db, member, cursor):
     query = select(WorkoutSession).where(WorkoutSession.member_id == member.id, *visible())
     if cursor is not None:
@@ -67,11 +78,9 @@ def list_sessions(db, member, cursor):
         WorkoutSession.started_at.desc(), WorkoutSession.id.desc()).limit(PAGE_SIZE + 1)))
     page = rows[:PAGE_SIZE]
     next_cursor = encode_cursor(page[-1]) if len(rows) > PAGE_SIZE else None
-    totals = figures(db, [row.id for row in page])
-    items = [dict(id=row.id, started_at=clock.aware(row.started_at), routine_name=row.routine_name,
-                  free=row.routine_id is None,
-                  duration_s=duration(row), sets=totals.get(row.id, (0, 0.0))[0],
-                  volume_kg=totals.get(row.id, (0, 0.0))[1]) for row in page]
+    totals = figures(db, [row.id for row in page if row.kind != 'cardio'])
+    cardio = cardio_figures(db, [row.id for row in page if row.kind == 'cardio'])
+    items = [item(row, totals, cardio) for row in page]
     return dict(items=items, next_cursor=next_cursor)
 
 
@@ -84,7 +93,17 @@ def owned(db, member, session_id):
 
 
 def session_detail(db, member, session_id):
-    session = owned(db, member, session_id)
+    return dict(session=session_payload(db, owned(db, member, session_id)))
+
+
+def session_payload(db, session):
+    base = dict(id=session.id, kind=session.kind, routine_id=session.routine_id,
+                routine_name=session.routine_name, free=session.routine_id is None,
+                started_at=clock.aware(session.started_at), finished_at=clock.aware(session.finished_at))
+    if session.kind == 'cardio':
+        length, distance, rhythm = cardio_figures(db, [session.id]).get(session.id, (0, None, None))
+        return dict(base, duration_s=length, sets=None, volume_kg=None, distance_km=distance,
+                    pace_s_per_km=rhythm, exercises=[], entries=entries_detail(db, session))
     exercises = []
     count = 0
     volume = Decimal('0')
@@ -98,13 +117,8 @@ def session_detail(db, member, session_id):
                               notes=row.notes, volume_kg=rounded(load),
                               sets=[dict(weight_kg=float(item.weight_kg), reps=item.reps)
                                     for item in stored]))
-    return dict(session=dict(id=session.id, routine_id=session.routine_id,
-                             routine_name=session.routine_name,
-                             free=session.routine_id is None,
-                             started_at=clock.aware(session.started_at),
-                             finished_at=clock.aware(session.finished_at),
-                             duration_s=duration(session), sets=count, volume_kg=rounded(volume),
-                             exercises=exercises))
+    return dict(base, duration_s=duration(session), sets=count, volume_kg=rounded(volume),
+                distance_km=None, pace_s_per_km=None, exercises=exercises, entries=[])
 
 
 def delete_session(db, member, session_id):
