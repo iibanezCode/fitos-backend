@@ -5,7 +5,8 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class StartDraft(BaseModel):
-    routine_id: UUID
+    routine_id: UUID | None = None
+    name: str | None = None
 
 
 class SetInput(BaseModel):
@@ -27,6 +28,7 @@ class ExerciseInput(BaseModel):
 
 class SaveDraft(BaseModel):
     base_version: int = Field(strict=True, ge=1)
+    name: str | None = None
     exercises: list[ExerciseInput] = Field(max_length=40)
 
 
@@ -49,8 +51,9 @@ class DraftExerciseResponse(BaseModel):
 
 class DraftResponse(BaseModel):
     id: UUID
-    routine_id: UUID
+    routine_id: UUID | None
     routine_name: str
+    free: bool
     started_at: datetime
     version: int
     exercises: list[DraftExerciseResponse]
@@ -81,7 +84,7 @@ class FinishedExerciseResponse(BaseModel):
 
 class FinishedSessionResponse(BaseModel):
     id: UUID
-    routine_id: UUID
+    routine_id: UUID | None
     routine_name: str
     started_at: datetime
     finished_at: datetime

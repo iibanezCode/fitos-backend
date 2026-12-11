@@ -10,6 +10,9 @@ from app.routines.service import owned
 from app.routines.snapshot import start_from_routine
 from app.workouts.schemas import DraftResponse
 
+MONTHS = ('ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic')
+NAME_MAX = 80
+
 
 def current_draft(db, member):
     return db.scalar(select(WorkoutSession).where(WorkoutSession.draft_of == member.id))
@@ -33,22 +36,49 @@ def detail(db, draft):
                               notes=row.notes, sets=[dict(weight_kg=s.weight_kg, reps=s.reps,
                               target_reps=s.target_reps, completed=s.completed) for s in ordered_sets(db, row)]))
     return DraftResponse(id=draft.id, routine_id=draft.routine_id, routine_name=draft.routine_name,
-                         started_at=clock.aware(draft.started_at), version=draft.version, exercises=exercises)
+                         free=draft.routine_id is None, started_at=clock.aware(draft.started_at), version=draft.version, exercises=exercises)
 
 
 def conflict(db, draft, code):
     raise ApiError(409, code, draft=jsonable_encoder(detail(db, draft)))
 
 
-def start(db, member, routine_id):
-    routine = owned(db, member, routine_id)
-    if routine.archived_at is not None:
-        raise ApiError(409, 'routine_archived')
+def clean_name(value):
+    name = value.strip()
+    if not 1 <= len(name) <= NAME_MAX:
+        raise ApiError(422, 'invalid_name')
+    return name
+
+
+def default_name(member, now):
+    from app.progress.service import local_zone
+    local = clock.aware(now).astimezone(local_zone(member))
+    return f'Entreno {local.day} {MONTHS[local.month - 1]}'
+
+
+def start(db, member, data):
+    if data.routine_id is not None and data.name is not None:
+        raise ApiError(422, 'invalid_start')
+    routine = None
+    name = None
+    if data.routine_id is not None:
+        routine = owned(db, member, data.routine_id)
+        if routine.archived_at is not None:
+            raise ApiError(409, 'routine_archived')
+    elif data.name is not None and data.name.strip():
+        name = clean_name(data.name)
     draft = current_draft(db, member)
     if draft is not None:
         conflict(db, draft, 'draft_exists')
+    now = clock.now()
     try:
-        draft = start_from_routine(db, member, routine, clock.now())
+        if routine is not None:
+            draft = start_from_routine(db, member, routine, now)
+        else:
+            draft = WorkoutSession(member_id=member.id, routine_id=None, started_at=now,
+                                   routine_name=name or default_name(member, now))
+            db.add(draft)
+            db.flush()
         draft.draft_of = member.id
         db.commit()
     except IntegrityError:
@@ -78,6 +108,11 @@ def save(db, member, data):
     draft = current_draft(db, member)
     if draft is None:
         raise ApiError(404, 'not_found')
+    name = None
+    if data.name is not None:
+        if draft.routine_id is not None:
+            raise ApiError(422, 'name_not_editable')
+        name = clean_name(data.name)
     ids = {row.exercise_id for row in data.exercises}
     found = set(db.scalars(select(Exercise.id).where(Exercise.id.in_(ids), scope(member))))
     if found != ids:
@@ -88,7 +123,9 @@ def save(db, member, data):
         raise ApiError(422, 'exercise_archived', exercise_ids=[str(identity) for identity in added])
     result = db.execute(update(WorkoutSession).where(
         WorkoutSession.id == draft.id, WorkoutSession.draft_of == member.id,
-        WorkoutSession.version == data.base_version).values(version=WorkoutSession.version + 1)
+        WorkoutSession.version == data.base_version).values(
+            version=WorkoutSession.version + 1,
+            **({'routine_name': name} if name is not None else {}))
         .execution_options(synchronize_session=False))
     if result.rowcount != 1:
         db.rollback()

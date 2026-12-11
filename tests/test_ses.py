@@ -454,3 +454,285 @@ def test_last_time_ignores_deleted_drafts_other_members_and_other_exercises(memb
 
 def test_last_time_needs_a_session(client):
     assert client.get(f'/api/exercises/{uuid4()}/last-time').status_code == 401
+
+
+# ---- free sessions (04-03, SES-R05 and SES-R06) ----
+
+from datetime import timedelta, timezone
+from tests.test_trp import sessions as routine_sessions, week_monday, MADRID
+
+EXERCISES = '/api/exercises'
+
+
+def finished(*args, **kwargs):
+    from tests.test_his import finished as routine_finished
+    return routine_finished(*args, **kwargs)
+
+
+def catalog(client):
+    return {e['slug']: e['id'] for e in client.get(EXERCISES).json() if e['slug']}
+
+
+def own(client, name='Remo Pendlay'):
+    result = client.post(EXERCISES, json={'name': name, 'muscle_group': 'back'}, headers=headers(client))
+    assert result.status_code == 201, result.text
+    return result.json()['id']
+
+
+def free_start(client, body=None):
+    return client.post(PATH, json={} if body is None else body, headers=headers(client))
+
+
+def rows(*items):
+    return [{'weight_kg': w, 'reps': r, 'completed': c} for w, r, c in items]
+
+
+def free_save(client, draft, entries, **extra):
+    data = {'base_version': draft['version'], 'exercises': [
+        {'exercise_id': identity, 'notes': None, 'sets': rows(*items)} for identity, items in entries], **extra}
+    return save(client, data)
+
+
+def finish_free(client, fake_clock, entries, name=None, seconds=60):
+    started = free_start(client, None if name is None else {'name': name})
+    assert started.status_code == 201, started.text
+    saved = free_save(client, started.json()['draft'], entries)
+    assert saved.status_code == 200, saved.text
+    fake_clock.advance(timedelta(seconds=seconds))
+    result = finish_request(client, saved.json()['draft']['version'])
+    assert result.status_code == 201, result.text
+    return result.json()
+
+
+def pecho(client):
+    ids = catalog(client)
+    return [(ids['bench-press'], [(80, 5, True), (80, 5, True)]), (ids['barbell-row'], [(60, 8, True)]),
+            (own(client), [(50, 10, True), (50, 10, False)])]
+
+
+def test_a_member_starts_a_free_session(member_client, fake_clock):
+    fake_clock.value = datetime(2026, 12, 11, 10, 0, tzinfo=timezone.utc)
+    assert login(member_client).status_code == 200
+    result = free_start(member_client)
+    assert result.status_code == 201, result.text
+    draft = result.json()['draft']
+    assert draft['routine_id'] is None and draft['free'] is True
+    assert draft['routine_name'] == 'Entreno 11 dic' and draft['exercises'] == [] and draft['version'] == 1
+    assert read(member_client) == draft
+
+
+def test_a_free_session_takes_the_given_name(member_client):
+    first = free_start(member_client, {'name': ' Pierna en casa '})
+    assert first.status_code == 201 and first.json()['draft']['routine_name'] == 'Pierna en casa'
+    assert member_client.delete(PATH, headers=headers(member_client)).status_code == 204
+    blank = free_start(member_client, {'name': '   '})
+    assert blank.status_code == 201 and blank.json()['draft']['routine_name'] == 'Entreno 1 ene'
+    assert member_client.delete(PATH, headers=headers(member_client)).status_code == 204
+    long = free_start(member_client, {'name': 'x' * 81})
+    assert long.status_code == 422 and long.json() == {'error': {'code': 'invalid_name'}}
+    assert member_client.get(PATH).status_code == 204
+
+
+def test_starting_from_a_routine_and_with_a_name_is_rejected(member_client, engine):
+    routine = create(member_client)
+    result = free_start(member_client, {'routine_id': routine['id'], 'name': 'Pierna'})
+    assert result.status_code == 422 and result.json() == {'error': {'code': 'invalid_start'}}
+    assert member_client.get(PATH).status_code == 204
+    with Session(engine) as db:
+        assert db.query(WorkoutSession).count() == 0
+
+
+def test_starting_a_free_session_with_a_draft_conflicts(member_client, client_factory, outbox, engine):
+    routine_draft = start(member_client)
+    result = free_start(member_client)
+    assert result.status_code == 409
+    assert result.json() == {'error': {'code': 'draft_exists', 'draft': routine_draft}}
+    second = other_member(client_factory, outbox)
+    free = free_start(second).json()['draft']
+    again = free_start(second)
+    assert again.status_code == 409 and again.json() == {'error': {'code': 'draft_exists', 'draft': free}}
+    routine = create(second, 'Otra')
+    over = second.post(PATH, json={'routine_id': routine['id']}, headers=headers(second))
+    assert over.status_code == 409 and over.json() == {'error': {'code': 'draft_exists', 'draft': free}}
+    with Session(engine) as db:
+        assert db.query(WorkoutSession).filter(WorkoutSession.draft_of.is_not(None)).count() == 2
+
+
+def test_the_name_of_a_free_draft_can_be_edited(member_client):
+    draft = free_start(member_client).json()['draft']
+    renamed = free_save(member_client, draft, [], name='Pecho y espalda')
+    assert renamed.status_code == 200
+    assert renamed.json()['draft']['routine_name'] == 'Pecho y espalda' and renamed.json()['draft']['version'] == 2
+    kept = free_save(member_client, renamed.json()['draft'], [])
+    assert kept.json()['draft']['routine_name'] == 'Pecho y espalda' and kept.json()['draft']['version'] == 3
+    blank = free_save(member_client, kept.json()['draft'], [], name='  ')
+    assert blank.status_code == 422 and blank.json() == {'error': {'code': 'invalid_name'}}
+    assert read(member_client) == kept.json()['draft']
+    assert member_client.delete(PATH, headers=headers(member_client)).status_code == 204
+    routine_draft = start(member_client)
+    fixed = free_save(member_client, routine_draft, [], name='Otro')
+    assert fixed.status_code == 422 and fixed.json() == {'error': {'code': 'name_not_editable'}}
+
+
+def test_a_free_draft_takes_exercises_repeated_ones_included(member_client):
+    ids = catalog(member_client)
+    pendlay = own(member_client)
+    draft = free_start(member_client).json()['draft']
+    entries = [(ids['bench-press'], [(80, 5, True)]), (ids['barbell-row'], [(60, 8, False)]),
+               (ids['bench-press'], [(70, 6, True), (70, 6, False)]), (pendlay, [(50, 10, False)])]
+    result = free_save(member_client, draft, entries)
+    assert result.status_code == 200, result.text
+    saved = result.json()['draft']
+    assert [e['name'] for e in saved['exercises']] == ['Press banca', 'Remo con barra', 'Press banca', 'Remo Pendlay']
+    assert [len(e['sets']) for e in saved['exercises']] == [1, 1, 2, 1]
+    assert saved['exercises'][0]['sets'][0]['weight_kg'] == 80 and saved['exercises'][2]['sets'][0]['weight_kg'] == 70
+    assert saved['exercises'][3]['custom'] is True and read(member_client) == saved
+
+
+def test_a_free_session_finishes_with_its_summary(member_client, fake_clock, engine):
+    entries = pecho(member_client)
+    draft = free_start(member_client, {'name': 'Pecho y espalda'}).json()['draft']
+    saved = free_save(member_client, draft, entries).json()['draft']
+    fake_clock.advance(timedelta(minutes=50))
+    result = finish_request(member_client, saved['version'])
+    assert result.status_code == 201, result.text
+    answer = result.json()
+    assert answer['summary'] == {'duration_s': 3000, 'sets': 4, 'volume_kg': 1780.0, 'new_records': answer['summary']['new_records']}
+    assert answer['session']['routine_id'] is None and answer['session']['routine_name'] == 'Pecho y espalda'
+    assert [len(e['sets']) for e in answer['session']['exercises']] == [2, 1, 1]
+    assert member_client.get(PATH).status_code == 204
+    with Session(engine) as db:
+        assert db.query(WorkoutSession).filter(WorkoutSession.draft_of.is_not(None)).count() == 0
+
+
+def test_a_free_draft_without_completed_sets_cannot_finish(member_client):
+    empty = free_start(member_client).json()['draft']
+    result = finish_request(member_client, empty['version'])
+    assert result.status_code == 422 and result.json() == {'error': {'code': 'no_completed_set'}}
+    assert read(member_client) == empty
+    pending = free_save(member_client, empty, [(catalog(member_client)['bench-press'], [(80, 5, False)])]).json()['draft']
+    result = finish_request(member_client, pending['version'])
+    assert result.status_code == 422 and result.json() == {'error': {'code': 'no_completed_set'}}
+    assert read(member_client) == pending
+
+
+def test_a_stale_save_of_a_free_draft_conflicts(member_client, client_factory):
+    first = free_start(member_client).json()['draft']
+    device_a = free_save(member_client, first, []).json()['draft']
+    second = client_factory()
+    assert login(second).status_code == 200
+    bench = catalog(member_client)['bench-press']
+    device_b = free_save(second, device_a, [(bench, [(50, 8, True)])]).json()['draft']
+    assert device_b['version'] == 3
+    stale = free_save(member_client, device_a, [], name='Otro nombre')
+    assert stale.status_code == 409
+    assert stale.json() == {'error': {'code': 'version_conflict', 'draft': device_b}}
+    assert read(member_client) == device_b and device_b['routine_name'] == first['routine_name']
+
+
+def test_a_free_draft_can_be_discarded(member_client):
+    draft = free_start(member_client).json()['draft']
+    free_save(member_client, draft, pecho(member_client))
+    assert member_client.delete(PATH, headers=headers(member_client)).status_code == 204
+    assert member_client.get(PATH).status_code == 204
+
+
+def test_free_sessions_count_in_the_week_and_the_volume(member_client, fake_clock):
+    fake_clock.value = datetime(2026, 1, 14, 12, 0, tzinfo=timezone.utc)
+    finished(member_client, fake_clock, None, 100, 5)
+    finish_free(member_client, fake_clock, pecho(member_client), 'Pecho y espalda')
+    week = member_client.get('/api/progress/week').json()
+    assert week['sessions'] == 2 and week['volume_kg'] == 2280.0
+    today = member_client.get('/api/sessions/today').json()
+    assert [row['routine_name'] for row in today] == ['Rutina', 'Pecho y espalda']
+
+
+def test_free_sessions_count_towards_the_streak(member_client, fake_clock, engine):
+    from app.models import Member
+    from uuid import UUID as Uid
+    fake_clock.value = datetime(2026, 1, 14, 12, 0, tzinfo=timezone.utc)
+    routine_sessions(member_client, engine, 1, 1)
+    free_ids = []
+    with Session(engine) as db:
+        member = db.query(Member).one()
+        for offset in (1, 2):
+            started = datetime.combine(week_monday(1) + timedelta(days=offset), datetime.min.time().replace(hour=10),
+                                       tzinfo=MADRID).astimezone(timezone.utc)
+            row = WorkoutSession(member_id=member.id, routine_id=None, routine_name='Entreno libre',
+                                 started_at=started, finished_at=started + timedelta(minutes=30))
+            db.add(row)
+            db.flush()
+            free_ids.append(str(row.id))
+        db.commit()
+    assert member_client.get('/api/progress/training').json()['streak'] == {'current_weeks': 1, 'best_weeks': 1}
+    assert member_client.delete(f'/api/sessions/{free_ids[0]}', headers=headers(member_client)).status_code == 204
+    assert member_client.get('/api/progress/training').json()['streak'] == {'current_weeks': 0, 'best_weeks': 0}
+
+
+def test_free_sessions_take_part_in_records(member_client, fake_clock):
+    ids = catalog(member_client)
+    routine = create(member_client, 'Torso A')
+    draft = start(member_client, routine)
+    data = {'base_version': draft['version'], 'exercises': [
+        {'exercise_id': ids['bench-press'], 'notes': None, 'sets': rows((80, 5, True))}]}
+    assert save(member_client, data).status_code == 200
+    assert finish_request(member_client, 2).status_code == 201
+    fake_clock.advance(timedelta(days=1))
+    result = finish_free(member_client, fake_clock, [(ids['bench-press'], [(82.5, 3, True)]),
+                                                    (own(member_client), [(50, 10, True)])])
+    assert result['summary']['new_records'] == [
+        {'exercise_id': ids['bench-press'], 'name': 'Press banca', 'weight_kg': 82.5, 'reps': 3}]
+    records = member_client.get('/api/progress/records').json()['exercises']
+    bench = [r for r in records if r['exercise_id'] == ids['bench-press']]
+    assert [(r['weight_kg'], r['reps']) for r in bench] == [(82.5, 3)]
+
+
+def test_history_lists_a_free_session_with_its_name(member_client, fake_clock):
+    finished(member_client, fake_clock, create(member_client, 'Torso A'))
+    fake_clock.advance(timedelta(hours=1))
+    done = finish_free(member_client, fake_clock, pecho(member_client), 'Pecho y espalda')
+    items = member_client.get('/api/sessions').json()['items']
+    assert [(i['routine_name'], i['free']) for i in items] == [('Pecho y espalda', True), ('Torso A', False)]
+    detail = member_client.get(f"/api/sessions/{done['session']['id']}").json()['session']
+    assert detail['routine_id'] is None and detail['free'] is True and detail['routine_name'] == 'Pecho y espalda'
+    assert [e['name'] for e in detail['exercises']] == ['Press banca', 'Remo con barra', 'Remo Pendlay']
+
+
+def test_ltima_vez_uses_free_sessions(member_client, fake_clock):
+    bench = catalog(member_client)['bench-press']
+    done = finish_free(member_client, fake_clock, [(bench, [(80, 5, True), (80, 5, True)])])
+    result = member_client.get(f'/api/exercises/{bench}/last-time')
+    assert result.status_code == 200
+    assert result.json()['sets'] == [{'weight_kg': 80.0, 'reps': 5}] * 2
+    assert result.json()['performed_at'] == done['session']['finished_at']
+
+
+def test_deleting_a_free_session_removes_its_figures(member_client, fake_clock):
+    fake_clock.value = datetime(2026, 1, 14, 12, 0, tzinfo=timezone.utc)
+    ids = catalog(member_client)
+    done = finish_free(member_client, fake_clock, [(ids['bench-press'], [(80, 5, True), (80, 5, True)]),
+                                                  (ids['barbell-row'], [(60, 8, True)]),
+                                                  (own(member_client), [(50, 10, True)])])
+    assert member_client.get('/api/progress/week').json()['volume_kg'] == 1780.0
+    removed = member_client.delete(f"/api/sessions/{done['session']['id']}", headers=headers(member_client))
+    assert removed.status_code == 204
+    assert member_client.get('/api/progress/week').json()['sessions'] == 0
+    assert member_client.get('/api/progress/week').json()['volume_kg'] == 0
+    assert member_client.get('/api/sessions/today').json() == []
+    assert member_client.get('/api/progress/records').json()['exercises'] == []
+    assert member_client.get(f"/api/exercises/{ids['bench-press']}/last-time").status_code == 204
+
+
+def test_routine_lists_and_the_assistant_read_free_sessions(member_client, fake_clock, engine):
+    from datetime import date
+    from app.ai.read_tools import workout_summary
+    from app.models import Member
+    fake_clock.value = datetime(2026, 1, 14, 12, 0, tzinfo=timezone.utc)
+    routine = create(member_client, 'Torso A')
+    finish_free(member_client, fake_clock, pecho(member_client), 'Pecho y espalda')
+    listed = member_client.get('/api/routines')
+    assert listed.status_code == 200
+    assert [r['id'] for r in listed.json()] == [routine['id']] and listed.json()[0]['last_performed_at'] is None
+    with Session(engine) as db:
+        result = workout_summary(db, db.query(Member).one(), date(2026, 1, 14), date(2026, 1, 14))
+    assert result.data['count'] == 1 and result.data['sessions'][0]['routine_name'] == 'Pecho y espalda'

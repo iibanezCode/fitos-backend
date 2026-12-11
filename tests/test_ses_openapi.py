@@ -22,3 +22,12 @@ def test_openapi_describes_new_records_in_the_finish_summary():
     schemas = app.openapi()['components']['schemas']
     assert 'new_records' in schemas['SummaryResponse']['properties']
     assert set(schemas['NewRecord']['properties']) == {'exercise_id', 'name', 'weight_kg', 'reps'}
+
+
+def test_openapi_describes_the_free_session_shapes():
+    paths = app.openapi()['paths']
+    assert '422' in paths['/api/sessions/draft']['post']['responses']
+    assert '422' in paths['/api/sessions/draft']['put']['responses']
+    schemas = app.openapi()['components']['schemas']
+    assert {'routine_id', 'routine_name', 'free'} <= set(schemas['DraftResponse']['properties'])
+    assert {'name'} <= set(schemas['StartDraft']['properties']) and {'name'} <= set(schemas['SaveDraft']['properties'])
