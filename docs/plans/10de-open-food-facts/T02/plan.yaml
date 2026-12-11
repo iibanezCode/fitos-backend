@@ -160,7 +160,7 @@ task_definition:
   - OFF-020
   - OFF-021
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -238,4 +238,81 @@ phase_reviews:
     fingerprint: 1b4f929d1fff343d841c056155bd77fde02a348c08a52963b00a40da46a38d9e
     review: *id001
 markdown_sha256: 64b136ba96315847aa53e1cc12ce169124ef295c4010b5abee821d1913d7d07c
-completed_phases: []
+completed_phases:
+- schema
+- cache
+- search
+- off_tests
+plan_check:
+  tested: 01196ad801d6eb323cd01167f4988f6c20518fa4
+  markdown_sha256: 64b136ba96315847aa53e1cc12ce169124ef295c4010b5abee821d1913d7d07c
+  review:
+    examined:
+    - plan.md reviewed (decisions 1-10, phases schema, cache, search, off_tests)
+    - 'changed paths of tested commit 01196ad: migration 0017, app/models.py, app/off/cache.py,
+      client.py, search.py, router.py, tests'
+    - suite attempt of the default suite (410 passed locally)
+    evidence:
+    - 'schema: 0017_off_product_cache chained on 0016, one head, head assertions updated
+      in test_migrations/test_exc, test_the_off_product_cache_migration_keeps_existing_data
+      covers existing rows, downgrade and re-upgrade; also run on real PostgreSQL
+      17 (upgrade head, downgrade -1, upgrade head OK)'
+    - 'cache: get_fresh uses 0<=age<24h with clock.aware, store commits, sets fetched_at
+      from clock.now(), skips non-JSON-safe products; router serves cached true and
+      only caches found products; OFF-006/007 tests'
+    - 'search: validate runs before gate.reset so unreadable answers escalate 5,10;
+      invalid_query/invalid_page before any request; items filtered without touching
+      total; OFF-008, 015-021 tests plus auxiliary tests'
+    - T01 OFF-005 test adapted by advancing the clock 25h as planned
+    conclusion: All planned phases and the ten case tests are implemented; no missing
+      work found. seed_demo.reset unchanged because the cache has no member_id.
+tested: 01196ad801d6eb323cd01167f4988f6c20518fa4
+configuration_specs_sha: bb5e373ccc72a83d07dd41d35cc9b305cae173e8
+local_attempts:
+- attempt: d6439d2a5ef74642
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 01196ad801d6eb323cd01167f4988f6c20518fa4
+    contracts:
+      contracts:
+        food-search-api:
+          path: food-search-api.md
+          revision: 4fa861d6146c2bf0a74ab11de914810007ccd8c4
+          sha256: e5b8257455788b3704e618acc75d0df34b5b41e0da615e5a2dc59e03cfae7e20
+      points:
+        OFF-006/task-part: 58d91b13eb2aad5aa81f9607309e8ea9a178bdd425e5ba24d7619728b9deceb2
+        OFF-007/task-part: 3a33e41f5df18269b751b44af8afbdc433ef198c4faa63fa88dbfb2a06702647
+        OFF-008/task-part: 7893b10c79b89b1d7c66643ea332e7da20fd872e82eca90263f27cf71266019e
+        OFF-015/task-part: 7f812ba0b778c1098734b6a32bd70b353ddba6adef892db1a04dbc4e4c1b47b7
+        OFF-016/task-part: 7c2aba7c61064db3470c2f340881c07e99c86ee7b797510202a76a44f009d1bd
+        OFF-017/task-part: 72636d9f1d1ae1f15c0786722270e8552b44409300bd5dc8b227406e82d4d20d
+        OFF-018/task-part: e2d617cfb93c7648a1deafbef2f8824c358bb23295ec3777ebb80e8f747cdbb8
+        OFF-019/task-part: 5d16671fe3e0f5c70964635ad25b7c5b1fe75fb2705a207079587ba9e6531d31
+        OFF-020/task-part: 4a25fddc6073ad3eef3720a19618b4778ac404fd50989f07644c3a03b6ed43b3
+        OFF-021/task-part: bb88575e6f3a7e98f54abda13a594e6bf3040ecac03a9556efc7c3d9a9491904
+        TASK/phase-schema: d358d8bc7360769beeb97afb744b5cd0d3adb7671685a278bc3b71e51fc7ef55
+    environment: {}
+  reports:
+    junit-0.xml: 4e9524020254fd87535aa9e5d7a91dc3ab868b4f67fff034916bbc1035df96ef
+  log: ea406ae5096bcfe54dc19f76dc1e9e1b7a2d2b6c9b90225e9e901186cb68c3b0
+  specs_sha: bb5e373ccc72a83d07dd41d35cc9b305cae173e8
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10de-open-food-facts-T02-fitos-backend/092e1894e6dee179668902d448fb40453af7727c6b34cbf417f0625a760f7115/d6439d2a5ef74642
