@@ -112,7 +112,7 @@ review:
   decisions:
   - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T03:
     repo: fitos-backend
@@ -197,4 +197,68 @@ phase_reviews:
     fingerprint: d49248c9960e598c6ad9ff6cb16c31051df6f984b9b0140eccc79166fef4c7d4
     review: *id001
 markdown_sha256: c7fddbea26b226ec6b1fd0c2978f8b001542f553fd3bb9cbcddfbca49eb71884
-completed_phases: []
+completed_phases:
+- library
+- detail
+plan_check:
+  tested: f3d588b359d33a39e41e037e6578d60e00f96c1d
+  markdown_sha256: c7fddbea26b226ec6b1fd0c2978f8b001542f553fd3bb9cbcddfbca49eb71884
+  review:
+    examined:
+    - plan.md phases library and detail
+    - git diff a6f83e7..f3d588b (catalog service, schemas, router, tests/test_exc.py)
+    - suite attempt 1c989df507d64507 (complete)
+    evidence:
+    - 'library: test_the_library_lists_the_catalog_and_the_own_exercises added with
+      exact D15 name; the endpoint already met the contract so no code change was
+      needed'
+    - 'detail: service.read now returns used, routines and summary via ExerciseDetail;
+      summary counts only the member''s finished, non-deleted sessions and completed
+      sets; best uses records.heavier and local date; last keeps completed sets only'
+    - tests for EXC-024, EXC-025 and EXC-026 exist with exact names; the T02 test
+      that compared the detail with the creation response was adjusted to compare
+      only the base fields
+    - full suite 472 passed locally
+    conclusion: All planned phases and linked tests are implemented; no missing work
+      found.
+tested: f3d588b359d33a39e41e037e6578d60e00f96c1d
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: 1c989df507d64507
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: f3d588b359d33a39e41e037e6578d60e00f96c1d
+    contracts:
+      contracts: {}
+      points:
+        EXC-023/task-part: 538e362f49a80b1407b3e7b688eff47e0d806d47aaa51d4db1883150c26e2e72
+        EXC-024/task-part: e2a99ae25993efdee13305548a188dd9ab21c2cda68bd481513fb9e9f314124d
+        EXC-025/task-part: 8e9bda46be9e60b79963d206c2cdbaa63e5e5d112e41b28ff0a70ef0e091db05
+        EXC-026/task-part: b8392fd39ec7fdaead17d5bc3c0f5f6104be457e28ad7b8e61fcd8a19f53049f
+        TASK/phase-library: 015298c1c98f6563d313a8254c893382159fb73d9c827a5d1d22bbcc43a05a49
+        TASK/phase-detail: 5efde4f45199daaf726da4e4f96fd7d624bdba8f9b0d550535bf4d097fe32e9d
+    environment: {}
+  reports:
+    junit-0.xml: 44136d264cb8ceef7bf9912781544b577c981831b3398c6c8f4487ce612c5eb8
+  log: 2dbf9d5590ff5c946365392024510054bee9e861be5c19341192d2e851c55b89
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-04-03-exercises-free-session-T04-fitos-backend/55fe0a7f3f89cc45427041afd0dbd7f330a31df2001e28a7023efc915e160740/1c989df507d64507
