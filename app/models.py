@@ -136,7 +136,11 @@ class NutritionFood(Base):
     fiber: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
     serving_size: Mapped[Decimal | None] = mapped_column(Numeric(12, 4), nullable=True)
     source: Mapped[str] = mapped_column(String(16), nullable=False, default='manual')
+    brand: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    barcode: Mapped[str | None] = mapped_column(String(14), nullable=True)
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    __table_args__ = (Index('uq_nutrition_foods_member_barcode', 'member_id', 'barcode', unique=True,
+                            sqlite_where=text('barcode IS NOT NULL'), postgresql_where=text('barcode IS NOT NULL')),)
 
 
 class NutritionRecipe(Base):

@@ -45,7 +45,7 @@ def test_the_migration_keeps_existing_data_and_prepares_custom_exercises(tmp_pat
         before = rows(conn)
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0017_off_product_cache']
+    assert script.get_heads() == ['0018_food_brand_barcode']
     assert script.get_revision('0015_custom_exercises').down_revision == '0014_community_profile'
     with engine.connect() as conn:
         after = rows(conn)

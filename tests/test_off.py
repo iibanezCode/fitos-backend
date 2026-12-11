@@ -6,7 +6,8 @@ import pytest
 from app.off import client as off_client
 from app.off import config as off_config
 from app.models import OffProductCache
-from tests.test_rtn import member_client
+from tests.test_auth_session import login
+from tests.test_rtn import member_client, headers
 
 AVENA = '8410000001013'
 GALLETAS = '8410000001020'
@@ -445,3 +446,225 @@ def test_the_search_does_not_write_the_product_cache(member_client, simulated_of
     simulated_off(lambda request: search_answer([PRODUCTS[AVENA]]))
     assert find(member_client).status_code == 200
     assert cached_rows(engine) == []
+
+
+# ---- T04: local corrected copies (OFF-024 to OFF-031, OFF-014) ----
+
+SAVE = '/api/nutrition/foods/off'
+
+
+def save(client, code=AVENA, **overrides):
+    body = {'code': code}
+    if overrides:
+        body['overrides'] = overrides
+    return client.post(SAVE, json=body, headers=headers(client))
+
+
+def serve_all(simulated_off):
+    return simulated_off(lambda request: found(request.url.path.split('/')[-1][:-5]))
+
+
+def other_member(client_factory, outbox, email='other-off@example.com'):
+    other = client_factory()
+    other.post('/api/auth/register', json={'email': email, 'password': 'long password'})
+    other.post('/api/auth/verify', json={'token': outbox.messages[-1][2]})
+    assert login(other, email=email).status_code == 200
+    return other
+
+
+def test_a_product_is_saved_as_a_local_copy(member_client, simulated_off, engine):
+    serve_all(simulated_off)
+    assert lookup(member_client).status_code == 200
+    before = [(row.code, row.product, row.fetched_at) for row in cached_rows(engine)]
+    response = save(member_client)
+    assert response.status_code == 201, response.text
+    food = response.json()
+    assert {key: food[key] for key in ('name', 'brand', 'barcode', 'basis', 'kcal', 'protein', 'carbs', 'fat',
+                                       'fiber', 'serving_size', 'source')} == {
+        'name': 'Avena integral', 'brand': 'Marca Ejemplo', 'barcode': AVENA, 'basis': 'g', 'kcal': 372,
+        'protein': 13.5, 'carbs': 58.7, 'fat': 7, 'fiber': 10, 'serving_size': 40, 'source': 'off'}
+    assert member_client.get('/api/nutrition/foods').json() == [food]
+    assert [(row.code, row.product, row.fetched_at) for row in cached_rows(engine)] == before
+
+
+def test_a_copy_is_saved_with_corrected_values_and_stays_editable(member_client, simulated_off):
+    off = serve_all(simulated_off)
+    lookup(member_client)
+    created = save(member_client, kcal=380, serving_size=50)
+    assert created.status_code == 201
+    food = created.json()
+    assert (food['kcal'], food['serving_size'], food['protein'], food['carbs'], food['fat'], food['fiber']) == (
+        380, 50, 13.5, 58.7, 7, 10)
+    calls = off.count
+    edited = member_client.patch('/api/nutrition/foods/' + food['id'], headers=headers(member_client), json={
+        'kcal': 385, 'source': 'manual', 'brand': 'Otra', 'barcode': '8410000001020'})
+    assert edited.status_code == 200
+    assert edited.json()['kcal'] == 385
+    assert (edited.json()['source'], edited.json()['barcode'], edited.json()['brand']) == ('off', AVENA, 'Marca Ejemplo')
+    assert off.count == calls
+
+
+def test_a_product_with_missing_macros_is_saved_only_with_corrections(member_client, simulated_off):
+    serve_all(simulated_off)
+    refused = save(member_client, GALLETAS)
+    assert refused.status_code == 422
+    assert refused.json() == {'error': {'code': 'invalid_food', 'fields': ['carbs', 'fat']}}
+    assert member_client.get('/api/nutrition/foods').json() == []
+    created = save(member_client, GALLETAS, carbs=70, fat=20)
+    assert created.status_code == 201
+    assert (created.json()['kcal'], created.json()['protein'], created.json()['carbs'], created.json()['fat']) == (480, 6, 70, 20)
+
+
+def test_a_product_is_saved_once_per_member(member_client, client_factory, outbox, simulated_off):
+    off = serve_all(simulated_off)
+    first = save(member_client)
+    assert first.status_code == 201
+    calls = off.count
+    again = save(member_client)
+    assert again.status_code == 409
+    assert again.json() == {'error': {'code': 'food_exists', 'id': first.json()['id']}}
+    assert off.count == calls
+    other = other_member(client_factory, outbox)
+    theirs = save(other)
+    assert theirs.status_code == 201
+    assert theirs.json()['id'] != first.json()['id']
+    assert len(member_client.get('/api/nutrition/foods').json()) == 1
+
+
+def test_saving_needs_the_product_from_the_cache_or_the_service(member_client, simulated_off, engine, fake_clock):
+    from app.models import OffProductCache
+    from sqlalchemy.orm import Session
+    off = simulated_off(lambda request: httpx.Response(500))
+    with Session(engine) as db:
+        db.add(OffProductCache(code=BEBIDA, product=PRODUCTS[BEBIDA], fetched_at=fake_clock.now() - timedelta(hours=2)))
+        db.commit()
+    down = save(member_client, AVENA)
+    assert down.status_code == 503
+    assert down.json()['error']['code'] == 'off_unavailable'
+    assert member_client.get('/api/nutrition/foods').json() == []
+    calls = off.count
+    cached = save(member_client, BEBIDA)
+    assert cached.status_code == 201, cached.text
+    assert cached.json()['name'] == 'Bebida de avena' and cached.json()['basis'] == 'ml'
+    assert off.count == calls
+
+
+def test_a_saved_product_is_logged_with_a_computed_snapshot(member_client, simulated_off):
+    serve_all(simulated_off)
+    food = save(member_client).json()
+    meal = member_client.get('/api/nutrition/meals').json()[0]
+    logged = member_client.post('/api/nutrition/entries', headers=headers(member_client), json={
+        'date': '2026-01-01', 'meal_id': meal['id'], 'food_id': food['id'], 'quantity': 50, 'unit': 'g'})
+    assert logged.status_code == 201, logged.text
+    entry = logged.json()
+    assert (entry['kcal'], entry['protein'], entry['carbs'], entry['fat'], entry['fiber'], entry['source']) == (
+        186, 6.75, 29.35, 3.5, 5, 'manual')
+    assert member_client.patch('/api/nutrition/foods/' + food['id'], headers=headers(member_client),
+                               json={'kcal': 400}).status_code == 200
+    day = member_client.get('/api/nutrition/day', params={'date': '2026-01-01'}).json()
+    rows = [row for label in day['meals'] for row in label['entries']]
+    assert [(row['id'], row['kcal']) for row in rows] == [(entry['id'], 186)]
+
+
+def test_a_copy_belongs_to_its_member(member_client, client_factory, outbox, simulated_off):
+    serve_all(simulated_off)
+    food = save(member_client).json()
+    other = other_member(client_factory, outbox)
+    url = '/api/nutrition/foods/' + food['id']
+    assert other.patch(url, json={'name': 'X'}, headers=headers(other)).status_code == 404
+    assert other.delete(url, headers=headers(other)).status_code == 404
+    assert other.get('/api/nutrition/foods').json() == []
+    assert other.get('/api/nutrition/foods', params={'q': 'avena'}).json() == []
+    assert member_client.get('/api/nutrition/foods').json() == [food]
+
+
+def test_a_copy_cannot_be_a_recipe_ingredient(member_client, simulated_off):
+    serve_all(simulated_off)
+    copy = save(member_client).json()
+    manual = member_client.post('/api/nutrition/foods', headers=headers(member_client), json={
+        'name': 'Avena manual', 'basis': 'g', 'kcal': 372, 'protein': 13.5, 'carbs': 58.7, 'fat': 7}).json()
+    recipes = '/api/nutrition/recipes'
+
+    def recipe(food, name='Gachas'):
+        return {'name': name, 'servings': 2, 'ingredients': [{'food_id': food['id'], 'quantity': 100, 'unit': 'g'}]}
+
+    refused = member_client.post(recipes, json=recipe(copy), headers=headers(member_client))
+    assert refused.status_code == 422
+    assert refused.json()['error']['code'] == 'invalid_ingredients'
+    created = member_client.post(recipes, json=recipe(manual), headers=headers(member_client))
+    assert created.status_code == 201
+    edited = member_client.patch(f"{recipes}/{created.json()['id']}", json=recipe(copy), headers=headers(member_client))
+    assert edited.status_code == 422
+    assert edited.json()['error']['code'] == 'invalid_ingredients'
+
+
+def test_a_looked_up_product_shows_the_member_s_copy(member_client, client_factory, outbox, simulated_off):
+    serve_all(simulated_off)
+    assert lookup(member_client).json()['saved_food_id'] is None
+    food = save(member_client).json()
+    again = lookup(member_client).json()
+    assert again['cached'] is True
+    assert again['saved_food_id'] == food['id']
+    other = other_member(client_factory, outbox)
+    assert lookup(other).json()['saved_food_id'] is None
+    assert lookup(member_client, BEBIDA).json()['saved_food_id'] is None
+
+
+def test_a_product_without_a_name_is_saved_only_with_a_name(member_client, simulated_off):
+    PRODUCTS['8410000001099'] = {'code': '8410000001099', 'nutriments': {
+        'energy-kcal_100g': 100, 'proteins_100g': 1, 'carbohydrates_100g': 20, 'fat_100g': 1}}
+    try:
+        serve_all(simulated_off)
+        refused = save(member_client, '8410000001099')
+        assert refused.status_code == 422
+        assert refused.json() == {'error': {'code': 'invalid_food', 'fields': ['name']}}
+        assert save(member_client, '8410000001099', name='  Mi producto ').json()['name'] == 'Mi producto'
+    finally:
+        del PRODUCTS['8410000001099']
+
+
+def test_saving_rejects_a_bad_code_or_overrides_without_calling_the_service(member_client, simulated_off):
+    off = simulated_off(lambda request: found(AVENA))
+    for body in ({}, {'code': 8410000001013}, {'code': '123'}, {'code': '84100000010x3'}):
+        response = member_client.post(SAVE, json=body, headers=headers(member_client))
+        assert response.status_code == 422 and response.json() == {'error': {'code': 'invalid_barcode'}}, body
+    response = member_client.post(SAVE, json={'code': AVENA, 'overrides': 'x'}, headers=headers(member_client))
+    assert response.status_code == 422 and response.json()['error']['fields'] == ['overrides']
+    assert save(member_client, AVENA, kcal=-1).status_code == 422
+    assert member_client.post(SAVE, json={'code': AVENA}).status_code == 403
+    assert off.count == 1
+    assert member_client.get('/api/nutrition/foods').json() == []
+
+
+def test_a_search_shows_the_member_s_copies(member_client, simulated_off):
+    def handler(request):
+        if request.url.path == '/cgi/search.pl':
+            return httpx.Response(200, json={'count': 2, 'products': [PRODUCTS[AVENA], PRODUCTS[BEBIDA]]})
+        return found(request.url.path.split('/')[-1][:-5])
+    simulated_off(handler)
+    save(member_client)
+    items = member_client.get('/api/nutrition/off/search', params={'q': 'avena'}).json()['items']
+    assert [item['saved_food_id'] is not None for item in items] == [True, False]
+
+
+def test_a_manual_food_has_no_brand_or_barcode(member_client):
+    food = member_client.post('/api/nutrition/foods', headers=headers(member_client), json={
+        'name': 'Pan', 'basis': 'g', 'kcal': 250, 'protein': 9, 'carbs': 49, 'fat': 3}).json()
+    assert (food['source'], food['brand'], food['barcode']) == ('manual', None, None)
+
+
+def test_a_concurrent_second_save_answers_food_exists(member_client, simulated_off, monkeypatch):
+    from app.off import saved
+    serve_all(simulated_off)
+    first = save(member_client).json()
+    real = saved.copy_of
+    calls = []
+
+    def blind_once(db, member, code):
+        calls.append(1)
+        return None if len(calls) == 1 else real(db, member, code)
+
+    monkeypatch.setattr(saved, 'copy_of', blind_once)
+    again = save(member_client)
+    assert again.status_code == 409
+    assert again.json() == {'error': {'code': 'food_exists', 'id': first['id']}}

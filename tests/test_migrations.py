@@ -72,6 +72,13 @@ CATALOG_TABLES = {'exercises', 'routines', 'routine_exercises', 'workout_session
                   'workout_session_exercises', 'workout_session_sets'}
 
 
+def columns(name):
+    return FOOD_COLUMNS if name == 'nutrition_foods' else '*'
+
+
+FOOD_COLUMNS = 'id, member_id, name, basis, kcal, protein, carbs, fat, fiber, serving_size, source, created_at'
+
+
 def catalog_database(tmp_path, monkeypatch):
     url = f'sqlite:///{tmp_path}/catalog.sqlite'
     monkeypatch.setattr(settings, 'database_url', url)
@@ -250,7 +257,7 @@ def test_entries_migration_keeps_existing_rows(tmp_path, monkeypatch):
     with engine.begin() as conn:
         conn.execute(text("insert into nutrition_foods (id, member_id, name, basis, kcal, protein, carbs, fat, source, created_at) values (:id, :member, 'Old food', 'g', 100, 1, 2, 3, 'manual', '2026-01-01')"), {'id': '6'*32, 'member': '1'*32})
         conn.execute(text("insert into nutrition_meals (id, member_id, name, position) values (:id, :member, 'Old meal', 0)"), {'id': '7'*32, 'member': '1'*32})
-        before = {name: conn.execute(text(f'select * from {name}')).all() for name in ('members', 'nutrition_foods', 'nutrition_meals')}
+        before = {name: conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else "*"} from {name}')).all() for name in ('members', 'nutrition_foods', 'nutrition_meals')}
     command.upgrade(config, 'head')
     inspector = inspect(engine)
     columns = {col['name']: col for col in inspector.get_columns('nutrition_entries')}
@@ -259,7 +266,7 @@ def test_entries_migration_keeps_existing_rows(tmp_path, monkeypatch):
     assert {tuple(i['column_names']) for i in inspector.get_indexes('nutrition_entries')} == {('member_id', 'date'), ('meal_id',), ('recipe_id',)}
     assert {fk['referred_table'] for fk in inspector.get_foreign_keys('nutrition_entries')} == {'members', 'nutrition_meals', 'nutrition_foods', 'nutrition_recipes'}
     with engine.connect() as conn:
-        for name, rows in before.items(): assert conn.execute(text(f'select * from {name}')).all() == rows
+        for name, rows in before.items(): assert conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else "*"} from {name}')).all() == rows
         assert conn.execute(text('select count(*) from nutrition_entries')).scalar_one() == 0
     engine.dispose()
 
@@ -270,17 +277,17 @@ def test_entries_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
     with engine.begin() as conn:
         conn.execute(text("insert into nutrition_foods (id, member_id, name, basis, kcal, protein, carbs, fat, source, created_at) values (:id, :member, 'Old food', 'g', 100, 1, 2, 3, 'manual', '2026-01-01')"), {'id': '6'*32, 'member': '1'*32})
         conn.execute(text("insert into nutrition_meals (id, member_id, name, position) values (:id, :member, 'Old meal', 0)"), {'id': '7'*32, 'member': '1'*32})
-        before = {name: conn.execute(text(f'select * from {name}')).all() for name in ('members', 'nutrition_foods', 'nutrition_meals')}
+        before = {name: conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else "*"} from {name}')).all() for name in ('members', 'nutrition_foods', 'nutrition_meals')}
     command.upgrade(config, 'head')
     command.downgrade(config, '0005_nutrition')
     tables = set(inspect(engine).get_table_names())
     assert 'nutrition_entries' not in tables and {'nutrition_foods', 'nutrition_meals'} <= tables
     with engine.connect() as conn:
-        for name, rows in before.items(): assert conn.execute(text(f'select * from {name}')).all() == rows
+        for name, rows in before.items(): assert conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else "*"} from {name}')).all() == rows
     command.upgrade(config, 'head')
     assert 'nutrition_entries' in inspect(engine).get_table_names()
     with engine.connect() as conn:
-        for name, rows in before.items(): assert conn.execute(text(f'select * from {name}')).all() == rows
+        for name, rows in before.items(): assert conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else "*"} from {name}')).all() == rows
     engine.dispose()
 
 
@@ -295,14 +302,14 @@ def ai_database(tmp_path, monkeypatch):
         conn.execute(text("insert into nutrition_foods (id, member_id, name, basis, kcal, protein, carbs, fat, source, created_at) values (:id, :member, 'Avena', 'g', 389, 16.9, 66.3, 6.9, 'manual', '2026-01-01')"), {'id': '6' * 32, 'member': MEMBER})
         conn.execute(text("insert into nutrition_meals (id, member_id, name, position) values (:id, :member, 'Desayuno', 0)"), {'id': '7' * 32, 'member': MEMBER})
         conn.execute(text("insert into nutrition_entries (id, member_id, meal_id, food_id, date, source, name, unit, quantity, kcal, protein, carbs, fat, created_at) values (:id, :member, :meal, :food, '2026-01-01', 'manual', 'Avena', 'g', 150, 583.5, 25.35, 99.45, 10.35, '2026-01-01')"), {'id': '8' * 32, 'member': MEMBER, 'meal': '7' * 32, 'food': '6' * 32})
-        before = {name: [tuple(row) for row in conn.execute(text(f'select * from {name}'))]
+        before = {name: [tuple(row) for row in conn.execute(text(f'select {columns(name)} from {name}'))]
                   for name in ('members', 'sessions', 'workout_sessions', 'nutrition_foods', 'nutrition_meals', 'nutrition_entries')}
     return config, engine, before
 
 
 def assert_seed_data(conn, before, recipe_column=True):
     for name, rows in before.items():
-        actual = [tuple(row) for row in conn.execute(text(f'select * from {name}'))]
+        actual = [tuple(row) for row in conn.execute(text(f'select {columns(name)} from {name}'))]
         if name == 'nutrition_entries' and recipe_column:
             assert all(row[-1] is None for row in actual)
             actual = [row[:-1] for row in actual]
@@ -334,19 +341,19 @@ def test_target_migration_preserves_existing_data(tmp_path, monkeypatch):
         conn.execute(text("insert into nutrition_meals (id, member_id, name, position) values (:id, :member, 'Desayuno', 0)"), {'id': '7'*32, 'member': '1'*32})
         conn.execute(text("insert into nutrition_recipes (id, member_id, name, servings, created_at) values (:id, :member, 'Receta', 2, '2026-01-01')"), {'id': '9'*32, 'member': '1'*32})
         conn.execute(text("insert into nutrition_entries (id, member_id, meal_id, recipe_id, date, source, name, kcal, protein, carbs, fat, created_at) values (:id, :member, :meal, :recipe, '2026-01-01', 'manual_recipe', 'Receta', 100, 1, 2, 3, '2026-01-01')"), {'id': '8'*32, 'member': '1'*32, 'meal': '7'*32, 'recipe': '9'*32})
-        before = {name: [tuple(row) for row in conn.execute(text(f'select * from {name}'))]
+        before = {name: [tuple(row) for row in conn.execute(text(f'select {columns(name)} from {name}'))]
                   for name in ('members', 'nutrition_foods', 'nutrition_meals', 'nutrition_recipes', 'nutrition_entries')}
     command.upgrade(config, 'head')
     assert 'nutrition_targets' in inspect(engine).get_table_names()
     with engine.connect() as conn:
         assert conn.execute(text('select count(*) from nutrition_targets')).scalar_one() == 0
         for name, rows in before.items():
-            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+            assert [tuple(row) for row in conn.execute(text(f'select {columns(name)} from {name}'))] == rows
     command.downgrade(config, '0009_entry_recipe')
     assert 'nutrition_targets' not in inspect(engine).get_table_names()
     with engine.connect() as conn:
         for name, rows in before.items():
-            assert [tuple(row) for row in conn.execute(text(f'select * from {name}'))] == rows
+            assert [tuple(row) for row in conn.execute(text(f'select {columns(name)} from {name}'))] == rows
     command.upgrade(config, 'head')
     assert 'nutrition_targets' in inspect(engine).get_table_names()
     engine.dispose()
@@ -493,8 +500,8 @@ def test_body_measurements_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert 'body_measurements' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     heads = ScriptDirectory.from_config(config).get_heads()
-    assert heads == ['0017_off_product_cache']
-    assert ScriptDirectory.from_config(config).get_revision(heads[0]).down_revision == '0016_friend_requests'
+    assert heads == ['0018_food_brand_barcode']
+    assert ScriptDirectory.from_config(config).get_revision(heads[0]).down_revision == '0017_off_product_cache'
     assert 'body_measurements' in inspect(engine).get_table_names()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('body_measurements')}
     assert indexes['uq_body_measurements_member_date']['unique']
@@ -520,7 +527,7 @@ def test_weekly_session_target_migration_keeps_existing_data(tmp_path, monkeypat
         existing = {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables}
     assert 'weekly_session_targets' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
-    assert ScriptDirectory.from_config(config).get_heads() == ['0017_off_product_cache']
+    assert ScriptDirectory.from_config(config).get_heads() == ['0018_food_brand_barcode']
     engine.dispose()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('weekly_session_targets')}
     assert indexes['uq_weekly_session_targets_member_week']['unique']
@@ -548,7 +555,7 @@ def test_community_profile_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0017_off_product_cache']
+    assert script.get_heads() == ['0018_food_brand_barcode']
     assert script.get_revision('0014_community_profile').down_revision == '0013_weekly_session_target'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -580,7 +587,7 @@ def test_friend_requests_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0017_off_product_cache']
+    assert script.get_heads() == ['0018_food_brand_barcode']
     assert script.get_revision('0016_friend_requests').down_revision == '0015_custom_exercises'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -611,7 +618,7 @@ def test_the_off_product_cache_migration_keeps_existing_data(tmp_path, monkeypat
     assert 'off_product_cache' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0017_off_product_cache']
+    assert script.get_heads() == ['0018_food_brand_barcode']
     assert script.get_revision('0017_off_product_cache').down_revision == '0016_friend_requests'
     engine.dispose()
     assert 'off_product_cache' in inspect(engine).get_table_names()
@@ -627,4 +634,55 @@ def test_the_off_product_cache_migration_keeps_existing_data(tmp_path, monkeypat
     with engine.connect() as conn:
         assert {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables} == existing
         assert conn.execute(text('select count(*) from off_product_cache')).scalar_one() == 0
+    engine.dispose()
+
+
+def test_the_food_brand_barcode_migration_keeps_existing_data(tmp_path, monkeypatch):
+    from alembic.script import ScriptDirectory
+    from sqlalchemy.exc import IntegrityError
+    config, engine, before = catalog_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0017_off_product_cache')
+    food = ("insert into nutrition_foods (id, member_id, name, basis, kcal, protein, carbs, fat, source, created_at"
+            "{extra}) values (:id, :member, :name, 'g', 100, 1, 2, 3, :source, '2026-01-01'{values})")
+    with engine.begin() as conn:
+        conn.execute(text(food.format(extra='', values='')), {'id': '4' * 32, 'member': '1' * 32, 'name': 'Pan', 'source': 'manual'})
+    tables = ('members', 'sessions', 'nutrition_foods')
+    with engine.connect() as conn:
+        existing = {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables}
+    assert 'barcode' not in {c['name'] for c in inspect(engine).get_columns('nutrition_foods')}
+    command.upgrade(config, 'head')
+    script = ScriptDirectory.from_config(config)
+    assert script.get_heads() == ['0018_food_brand_barcode']
+    assert script.get_revision('0018_food_brand_barcode').down_revision == '0017_off_product_cache'
+    engine.dispose()
+    with engine.connect() as conn:
+        assert conn.execute(text('select name, source, brand, barcode from nutrition_foods')).all() == [('Pan', 'manual', None, None)]
+        for table in ('members', 'sessions'):
+            assert conn.execute(text(f'select * from {table} order by id')).all() == existing[table]
+    extra = ', brand, barcode'
+    values = ", 'Marca', '8410000001013'"
+    with engine.begin() as conn:
+        conn.execute(text(food.format(extra=extra, values=values)), {'id': '5' * 32, 'member': '1' * 32, 'name': 'Avena', 'source': 'off'})
+    for failing in ({'id': '6' * 32, 'member': '1' * 32},):
+        try:
+            with engine.begin() as conn:
+                conn.execute(text(food.format(extra=extra, values=values)), {**failing, 'name': 'Avena 2', 'source': 'off'})
+        except IntegrityError:
+            pass
+        else:
+            raise AssertionError('a second copy of the same code for one member must fail')
+    with engine.begin() as conn:
+        conn.execute(text("insert into members (id, email, password_hash, display_name, created_at) values (:id, 'b@example.com', 'hash', 'B', '2026-01-01')"), {'id': '7' * 32})
+        conn.execute(text(food.format(extra=extra, values=values)), {'id': '8' * 32, 'member': '7' * 32, 'name': 'Avena', 'source': 'off'})
+        conn.execute(text(food.format(extra='', values='')), {'id': '9' * 32, 'member': '1' * 32, 'name': 'Otro pan', 'source': 'manual'})
+    command.downgrade(config, '0017_off_product_cache')
+    columns = {c['name'] for c in inspect(engine).get_columns('nutrition_foods')}
+    assert not {'brand', 'barcode'} & columns
+    with engine.connect() as conn:
+        assert conn.execute(text("select name, source from nutrition_foods where source = 'off' order by id")).all() == [('Avena', 'off'), ('Avena', 'off')]
+        assert conn.execute(text("select count(*) from nutrition_foods")).scalar_one() == 4
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        assert conn.execute(text("select name, source, brand, barcode from nutrition_foods where source = 'off'")).all() == [
+            ('Avena', 'off', None, None), ('Avena', 'off', None, None)]
     engine.dispose()

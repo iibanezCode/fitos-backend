@@ -1,13 +1,14 @@
 import re
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends
 
 from sqlalchemy.orm import Session
 
 from app.auth.deps import current_member
 from app.db import get_db
 from app.errors import ApiError
-from app.off import cache, client, search
+from app.nutrition.schemas import FoodOut
+from app.off import cache, client, saved, search
 from app.off.product import FIELDS, to_product
 from app.security.csrf import csrf_dependency
 
@@ -20,27 +21,43 @@ def product_without_code(member=Depends(current_member)):
     raise ApiError(422, 'invalid_barcode')
 
 
-@router.get('/off/products/{code}')
-def product_by_code(code: str, member=Depends(current_member), db: Session = Depends(get_db)):
-    if not BARCODE.fullmatch(code):
-        raise ApiError(422, 'invalid_barcode')
+def load_raw(db, code):
+    """The raw product from the fresh cache or from the service, with whether the cache served it."""
     fresh = cache.get_fresh(db, code)
     if fresh is not None:
-        return {**to_product(code, fresh), 'cached': True}
+        return fresh, True
     data = client.fetch_json(f'/api/v2/product/{code}.json', {'fields': FIELDS})
     raw = data.get('product')
     if data.get('status') != 1 or not isinstance(raw, dict):
         raise ApiError(404, 'product_not_found')
     cache.store(db, code, raw)
-    return {**to_product(code, raw), 'cached': False}
+    return raw, False
+
+
+@router.get('/off/products/{code}')
+def product_by_code(code: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    if not BARCODE.fullmatch(code):
+        raise ApiError(422, 'invalid_barcode')
+    raw, cached = load_raw(db, code)
+    product = to_product(code, raw)
+    product['saved_food_id'] = saved.saved_ids(db, member, [code]).get(code)
+    return {**product, 'cached': cached}
 
 
 @router.get('/off/search')
-def search_products(q: str = '', page: str = '1', member=Depends(current_member)):
-    return search.search(q, page)
+def search_products(q: str = '', page: str = '1', member=Depends(current_member), db: Session = Depends(get_db)):
+    result = search.search(q, page)
+    ids = saved.saved_ids(db, member, [item['code'] for item in result['items']])
+    for item in result['items']:
+        item['saved_food_id'] = ids.get(item['code'])
+    return result
 
 
-# Placeholder so that the route already requires a session (OFF-009); T04 replaces it.
-@router.post('/foods/off')
-def save_placeholder(member=Depends(current_member)):
-    raise ApiError(501, 'not_implemented')
+@router.post('/foods/off', response_model=FoodOut, status_code=201)
+def save_product(body: object = Body(...), member=Depends(current_member), db: Session = Depends(get_db)):
+    code, overrides = saved.parse_request(body, BARCODE)
+    existing = saved.copy_of(db, member, code)
+    if existing is not None:
+        raise ApiError(409, 'food_exists', id=str(existing.id))
+    raw, _ = load_raw(db, code)
+    return saved.save(db, member, code, raw, overrides)
