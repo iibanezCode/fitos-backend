@@ -1,4 +1,5 @@
 import re
+import uuid
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
@@ -7,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.config import flag_from_env, settings
 from app.main import app
-from app.models import CommunityAuditEvent, CommunityBlock, CommunityProfile, FriendRequest, Friendship, Member, Notification
+from app.community import reports as report_rules
+from app.models import CommunityAuditEvent, CommunityBlock, CommunityProfile, CommunityReport, FriendRequest, Friendship, Member, Notification
 from tests.test_acc_profile import profile as set_display_name
 from tests.test_auth_session import login
 from app.models import AiConversation, NutritionTarget, WorkoutSession
@@ -850,3 +852,156 @@ def test_notifications_are_paged_newest_first(client_factory, outbox, engine):
     for params in ({'limit': 0}, {'limit': 51}, {'limit': 'x'}, {'cursor': 'garbage'}):
         result = ana.get(NOTIFICATIONS, params=params)
         assert result.status_code == 422 and result.json() == {'error': {'code': 'invalid_request'}}, params
+
+
+REPORTS = '/api/community/reports'
+
+
+def report(client, handle, reason='harassment', note=None):
+    body = {'handle': handle, 'reason': reason}
+    if note is not None:
+        body['note'] = note
+    return client.post(REPORTS, json=body, headers=headers(client))
+
+
+def stored_reports(engine):
+    with Session(engine) as db:
+        return db.scalars(select(CommunityReport).order_by(CommunityReport.created_at)).all()
+
+
+def audit_events(engine, event):
+    with Session(engine) as db:
+        return db.scalars(select(CommunityAuditEvent).where(CommunityAuditEvent.event == event)).all()
+
+
+def pseudonym(engine, handle):
+    with Session(engine) as db:
+        return db.scalar(select(CommunityProfile.pseudonym).where(CommunityProfile.handle == handle))
+
+
+def test_a_report_is_filed(client_factory, outbox, engine):
+    ana, _ = named(client_factory, outbox, 'ana'), named(client_factory, outbox, 'bea')
+    result = report(ana, 'bea', 'harassment', 'Mensajes ofensivos')
+    assert result.status_code == 201 and set(result.json()) == {'id'}
+    assert uuid.UUID(result.json()['id'])
+    [stored] = stored_reports(engine)
+    assert str(stored.id) == result.json()['id'] and stored.reason == 'harassment' and stored.note == 'Mensajes ofensivos'
+    assert report(ana, 'BEA', 'other').status_code == 409
+
+
+def test_a_report_is_stored_open_with_a_snapshot_and_audit(client_factory, outbox, engine):
+    ana, bea, cris = (named(client_factory, outbox, h) for h in ('ana', 'bea', 'cris'))
+    share(bea, 'Bea', display_name='friends')
+    befriend(ana, bea, 'bea')
+    seen = lookup(ana, 'bea').json()
+    assert seen['display_name'] == 'Bea'
+    visibility = bea.get(PROFILE).json()['visibility']
+    assert report(ana, 'bea', 'spam').status_code == 201
+    [stored] = stored_reports(engine)
+    assert stored.state == 'open' and stored.reported_handle == 'bea' and stored.note is None
+    assert stored.snapshot == seen and stored.operator_emailed is False
+    [event] = audit_events(engine, 'report_created')
+    assert (event.actor, event.target) == (pseudonym(engine, 'ana'), pseudonym(engine, 'bea')) and event.at is not None
+    assert len(event.actor) == len(event.target) == 32
+    dump = ' '.join(str(getattr(event, c.name)) for c in CommunityAuditEvent.__table__.columns if c.name != 'id').lower()
+    assert 'bea' not in dump.replace(event.target, '').replace(event.actor, '') and 'example.com' not in dump
+    assert handles(ana) == ['bea'] and handles(bea) == ['ana'] and bea.get(PROFILE).json()['visibility'] == visibility
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(CommunityBlock)) == 0
+    # A reporter who sees nothing of the member leaves a null snapshot.
+    assert report(cris, 'bea', 'spam').status_code == 201
+    assert stored_reports(engine)[-1].snapshot is None
+
+
+def test_an_invalid_report_is_rejected(client_factory, outbox, engine):
+    ana, _ = named(client_factory, outbox, 'ana'), named(client_factory, outbox, 'bea')
+    bad_reason = report(ana, 'bea', 'rude')
+    assert bad_reason.status_code == 422 and bad_reason.json() == {
+        'error': {'code': 'invalid_report', 'fields': [{'field': 'reason', 'code': 'invalid_value'}]}}
+    long_note = report(ana, 'bea', 'spam', 'x' * 501)
+    assert long_note.status_code == 422 and long_note.json() == {
+        'error': {'code': 'invalid_report', 'fields': [{'field': 'note', 'code': 'too_long'}]}}
+    missing = ana.post(REPORTS, json={'handle': 'bea'}, headers=headers(ana))
+    assert missing.status_code == 422 and missing.json()['error']['fields'] == [{'field': 'reason', 'code': 'invalid_value'}]
+    malformed = ana.post(REPORTS, json={'reason': 'spam'}, headers=headers(ana))
+    assert malformed.status_code == 422 and malformed.json() == {'error': {'code': 'invalid_request'}}
+    own = report(ana, 'ana', 'spam')
+    assert own.status_code == 422 and own.json() == {'error': {'code': 'self_report'}}
+    unknown = report(ana, 'nadie', 'spam')
+    assert unknown.status_code == 404 and unknown.json() == {'error': {'code': 'not_found'}}
+    assert stored_reports(engine) == [] and audit_events(engine, 'report_created') == []
+    assert report(ana, 'bea', 'spam', ' ' + 'x' * 500 + ' ').status_code == 201
+
+
+def test_reports_are_limited_per_day_and_per_target(client_factory, outbox, engine, fake_clock):
+    ana, cris = named(client_factory, outbox, 'ana'), named(client_factory, outbox, 'cris')
+    for handle in ('bea', 'dan', 'eva', 'fer', 'gus', 'hal'):
+        named(client_factory, outbox, handle)
+    for handle in ('bea', 'dan', 'eva', 'fer', 'gus'):
+        assert report(ana, handle, 'spam').status_code == 201
+        fake_clock.advance(timedelta(hours=1))
+    sixth = report(ana, 'hal', 'spam')
+    assert sixth.status_code == 429
+    assert sixth.json() == {'error': {'code': 'rate_limited', 'scope': 'daily', 'retry_after_s': 19 * 3600}}
+    assert len(stored_reports(engine)) == 5
+    # A report older than 24 hours no longer counts.
+    with Session(engine) as db:
+        oldest = db.scalars(select(CommunityReport).order_by(CommunityReport.created_at)).first()
+        oldest.created_at = fake_clock.value - timedelta(hours=24, seconds=1)
+        db.commit()
+    assert report(ana, 'hal', 'spam').status_code == 201
+    first = report(cris, 'bea', 'spam')
+    assert first.status_code == 201
+    again = report(cris, 'bea', 'other')
+    assert again.status_code == 409 and again.json() == {'error': {'code': 'report_open', 'id': first.json()['id']}}
+
+
+def test_a_report_is_never_announced_or_acted_on(client_factory, outbox, engine):
+    ana, bea = named(client_factory, outbox, 'ana'), named(client_factory, outbox, 'bea')
+    share(bea, 'Bea', display_name='friends')
+    befriend(ana, bea, 'bea')
+    before = (handles(ana), handles(bea), bea.get(PROFILE).json()['visibility'], notices(bea), notices(ana))
+    assert report(ana, 'bea', 'harassment', 'Nota').status_code == 201
+    with Session(engine) as db:
+        db.execute(CommunityReport.__table__.update().values(state='actioned'))
+        db.commit()
+    assert (handles(ana), handles(bea), bea.get(PROFILE).json()['visibility'], notices(bea), notices(ana)) == before
+    for client in (ana, bea):
+        assert not [n for n in notices(client)['items'] if 'report' in n['type']]
+    paths = {p: set(m) for p, m in app.openapi()['paths'].items() if 'report' in p}
+    assert paths == {REPORTS: {'post'}}
+    for path in (REPORTS, f'{REPORTS}/{stored_reports(engine)[0].id}'):
+        assert ana.get(path).status_code in (404, 405)
+        assert ana.put(path, json={}, headers=headers(ana)).status_code in (404, 405)
+        assert ana.delete(path, headers=headers(ana)).status_code in (404, 405)
+
+
+def test_a_report_is_deleted_after_12_months(client_factory, outbox, engine, fake_clock):
+    fake_clock.value = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
+    ana, _ = named(client_factory, outbox, 'ana'), named(client_factory, outbox, 'bea')
+    assert report(ana, 'bea', 'spam', 'Nota').status_code == 201
+    for moment, expected in ((datetime(2027, 1, 15, 11, 0, tzinfo=timezone.utc), 1),
+                             (datetime(2027, 1, 15, 13, 0, tzinfo=timezone.utc), 0)):
+        fake_clock.value = moment
+        with Session(engine) as db:
+            report_rules.sweep(db)
+            db.commit()
+            assert db.scalar(select(func.count()).select_from(CommunityReport)) == expected
+    assert report_rules.months_ago(datetime(2028, 2, 29, 12, 0, tzinfo=timezone.utc), 12).day == 28
+
+
+def test_blocks_are_audited(client_factory, outbox, engine):
+    ana = member(client_factory, outbox, 'ana@example.com')
+    named(client_factory, outbox, 'bea')
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(CommunityProfile).where(CommunityProfile.handle.is_(None))) == 0
+    assert block(ana, 'bea').status_code == 204 and block(ana, 'bea').status_code == 204
+    assert unblock(ana, 'bea').status_code == 204
+    with Session(engine) as db:
+        mine = db.scalar(select(CommunityProfile.pseudonym).where(CommunityProfile.handle.is_(None)))
+    theirs = pseudonym(engine, 'bea')
+    [created], [removed] = audit_events(engine, 'block_created'), audit_events(engine, 'block_removed')
+    for event in (created, removed):
+        assert (event.actor, event.target) == (mine, theirs) and len(mine) == len(theirs) == 32 and event.at is not None
+        dump = ' '.join(str(getattr(event, c.name)) for c in CommunityAuditEvent.__table__.columns if c.name != 'id').lower()
+        assert 'bea' not in dump.replace(theirs, '') and 'example.com' not in dump

@@ -1,0 +1,359 @@
+phases:
+- id: schema
+  goal: Add community_reports and the audit target column without touching existing
+    rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0019_blocks_notifications; community_reports does not exist and community_audit_events
+    has no target column; members, community_profiles, friend_requests, friendships,
+    community_blocks, notifications and audit events may hold rows.
+  transformation: Upgrade to 0020_reports creates the empty table community_reports
+    (id, reporter_id and reported_id nullable FK to members, reported_handle, reason,
+    note, snapshot JSON, state, created_at, operator_emailed) with indexes, and adds
+    the nullable column target to community_audit_events; no existing row is read
+    or rewritten, so existing audit events keep a null target and no report exists
+    until one is filed. Downgrade drops the table and the column, for development
+    only.
+  paths:
+  - alembic/versions/0020_reports.py
+  - app/models.py
+  - tests/test_migrations.py
+  - tests/test_exc.py
+  tests:
+  - tests/test_migrations.py
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_reports_migration_keeps_existing_data
+- id: seed_reset
+  goal: Make the demo seed reset delete reports of demo members
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_covers_every_table_with_a_member_id
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_removes_demo_reports
+- id: audit
+  goal: Audit helper with actor and target pseudonyms, and the block_created and block_removed
+    events; an actor without a profile row gets one (handle null, new pseudonym) on
+    first block
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/community/service.py
+  - app/community/blocks.py
+  - tests/test_com.py
+  tests:
+  - tests/test_com.py
+- id: reports
+  goal: POST /community/reports with validation, limits, snapshot, audit and the 12-month
+    retention sweep of reports; a reporter without a profile row gets one (handle
+    null, new pseudonym); the sweep deletes only reports older than 12 months
+  review_depends_on:
+  - schema
+  - audit
+  changes_data: false
+  paths:
+  - app/community/reports.py
+  - app/community/router.py
+  - app/community/schemas.py
+  - tests/test_com.py
+  tests:
+  - tests/test_com.py
+- id: com_tests
+  goal: The seven case tests against the real routes
+  review_depends_on:
+  - audit
+  - reports
+  changes_data: false
+  paths:
+  - tests/test_com.py
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_filed
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_stored_open_with_a_snapshot_and_audit
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_invalid_report_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_reports_are_limited_per_day_and_per_target
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_never_announced_or_acted_on
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_deleted_after_12_months
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_blocks_are_audited
+verification_parts:
+- case: COM-042
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_filed
+- case: COM-043
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_stored_open_with_a_snapshot_and_audit
+- case: COM-044
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_invalid_report_is_rejected
+- case: COM-045
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_reports_are_limited_per_day_and_per_target
+- case: COM-046
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_never_announced_or_acted_on
+- case: COM-047
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_deleted_after_12_months
+- case: COM-048
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_blocks_are_audited
+schema: 1
+repo: fitos-backend
+task: T05
+proposal: 14-community
+revision: b764aa05442737da532b74483e800c556fd23414
+base: 198e5ea12e9c4b398c47d6a39b6249eb9f941c40
+agreement: 472c54d7a36cbe04b84b319bb257fd58cca2c85b288db4e1695ba1e0910836f2
+task_definition:
+  id: T05
+  repo: fitos-backend
+  title: Reports, audit events and the 12-month retention
+  depends_on:
+  - T04
+  cases:
+  - COM-042
+  - COM-043
+  - COM-044
+  - COM-045
+  - COM-046
+  - COM-047
+  - COM-048
+review:
+  reason: Record the decisions of the three findings of 14-community
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected: []
+  decisions:
+  - finding: fitos-backend-T01-Fc55fc8d89ef144f087b63f61a35b508d
+    decision: adapt
+  - finding: fitos-backend-T02-Fd2762ec4a72c463099117c7097e1bf95
+    decision: adapt
+  - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
+    decision: adapt
+state: implemented
+dependencies:
+  T04:
+    repo: fitos-backend
+    commit: 52e1758e5be4157815850b48164b88749985b244
+    tested: bf90ce4d80c6ee86093ed587417900113d7a73f4
+independent_review: &id001
+  examined:
+  - 'plan.yaml and plan.md (immutable request artifacts): phases schema, seed_reset,
+    audit, reports, com_tests'
+  - COM-042..COM-048 and COM-R06 in propose/14-community/propose.yaml and spec-deltas/delta_COM.md
+    (via show.py)
+  - contracts/community-api.md Reports, Audit events, Blocks and purge sections; propose/14-community/decisions.md
+  - 'fitos-backend develop: app/community/service.py, blocks.py, friends.py, router.py,
+    app/models.py (CommunityAuditEvent), app/seed_demo.py reset, alembic/versions
+    (head 0019_blocks_notifications), tests/test_migrations.py, tests/test_exc.py,
+    tests/test_dem.py'
+  evidence:
+  - Seven test names/classnames in plan com_tests and verification_parts equal those
+    in propose.yaml for COM-042..048 (tests.test_com, test_a_report_is_filed ... test_blocks_are_audited);
+    COM-042 web test belongs to web T04, correct to leave out. seed_reset and schema
+    test names are plan-owned extras, no conflict.
+  - Head 0019_blocks_notifications confirmed in alembic/versions; no 0020 exists,
+    single head, so down_revision is correct. Counted 7 head assertions 'get_heads()
+    == [0019...]' in tests/test_migrations.py (lines 503,530,558,590,626,667,701)
+    plus the down_revision assertion at 627 that stays, and 1 in tests/test_exc.py:48;
+    plan.md says 'ocho' head assertions, a minor miscount that does not change the
+    work (all must become 0020_reports).
+  - CommunityAuditEvent has only event/at/actor today, so adding nullable target is
+    a real schema change correctly declared in schema (changes_data true, previous
+    states, transformation, test_reports_migration_keeps_existing_data). community_reports
+    is new and empty.
+  - Runtime persisted-data effects not covered by the migration (a community_profiles
+    row created for a blocker or reporter without one; sweep deletes reports; reset
+    deletes reports) are declared in decisions 2, 7, 10 and in the audit/reports/seed_reset
+    phase text; they do not rewrite existing rows, so changes_data false is defensible.
+  - friends.member_by_handle resolves by handle in community_profiles, so the audit
+    target always has a pseudonym row as the plan states. seed_reset deletes CommunityReport
+    before Member in reset's child-to-parent list, matching the nullable FK design;
+    test_reset_covers_every_table_with_a_member_id exists in tests/test_dem.py:193.
+  - 'Validation order in decision 4 (422 invalid_report before 404) is what COM-044
+    needs: reason rude, 501-char note, self and nadie are exercised with only ana
+    existing. COM-045 outcomes (429 daily on 6th, 409 report_open with id) are independent
+    of check order. COM-047 boundary (keep at 11:00, delete at 13:00 on 2027-01-15)
+    matches the ''<= now - 12 calendar months'' rule.'
+  - 'Phase dependencies: audit and seed_reset depend on schema, reports on schema+audit,
+    com_tests on audit+reports; the report_created event needs service.audit and the
+    target column, so ordering is correct. Operator email, purge and per-IP limit
+    are correctly left to T06/T08 (propose.yaml T06 COM-049..052, D21/D34).'
+  - Decisions 5 and 7 are local decisions with a gap or ambiguity against the contract;
+    raised as questions, not findings, because the plan itself discloses them.
+  conclusion: The plan covers COM-042..COM-048 with exact test names, declares its
+    only schema data change with previous states, transformation and a test, and orders
+    its phases consistently. No blocking defects; the user should decide the two questions
+    (audit-event retention ownership, reporting across a block).
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: e0fa9653e405ef7f130db7114871a7aea615ed1ca50ee8451d2983ad7c145692
+    review: *id001
+  seed_reset:
+    fingerprint: fb7bb4b962e81becf7eae063164f988c18237089c345d3a2fe86cb5327f50918
+    review: *id001
+  audit:
+    fingerprint: 040369b7bd939a74514fcd971c3d967ee58931241803d2252a60ef85d887c904
+    review: *id001
+  reports:
+    fingerprint: 5a6761ca54a70bd4e456a04c6aaaed4fd8141ae75d9760ce704a5211a088e63c
+    review: *id001
+  com_tests:
+    fingerprint: e33d0714aad3e08cb4bc20d074a728f4ecf92c62dca38f0f7a5b5b86625142d2
+    review: *id001
+markdown_sha256: f4924b99c956b987bde4936155a7a9b07328066f135988c27bbee5dfa8bb86bf
+completed_phases:
+- schema
+- seed_reset
+- audit
+- reports
+- com_tests
+plan_check:
+  tested: fc1c8a5316d6091e067831850a3dd79821ce5fba
+  markdown_sha256: f4924b99c956b987bde4936155a7a9b07328066f135988c27bbee5dfa8bb86bf
+  review:
+    examined:
+    - plan.md reviewed artifact and phases schema, seed_reset, audit, reports, com_tests
+    - git diff 198e5ea..fc1c8a5 of alembic/versions/0020_reports.py, app/models.py,
+      app/community/{service,blocks,reports,router,schemas}.py, app/seed_demo.py,
+      tests/test_com.py, tests/test_dem.py, tests/test_migrations.py, tests/test_exc.py
+    - local suite attempt fa0e591990744ee0 (complete, junit-0.xml)
+    evidence:
+    - 'schema: 0020_reports (down_revision 0019) creates community_reports and adds
+      nullable audit target; test_reports_migration_keeps_existing_data seeds rows
+      at 0019, upgrades, checks rows unchanged and old audit target null, downgrades
+      and re-upgrades; all head assertions in test_migrations.py and test_exc.py moved
+      to 0020 and the 0019 down_revision assertion kept; also verified manually against
+      postgres:17-alpine (upgrade head, downgrade -1, upgrade head) with the new table
+      and target column present'
+    - 'seed_reset: reset deletes CommunityReport of demo members; test_reset_removes_demo_reports
+      and test_reset_covers_every_table_with_a_member_id pass'
+    - 'audit: service.audit and blocks.create/remove write block_created/block_removed
+      with pseudonyms only, once per real creation; test_blocks_are_audited covers
+      an actor without a profile row'
+    - 'reports: reports.create follows the declared validation order, 5 per rolling
+      24h, one open per pair, snapshot from profiles.seen_by (null when nothing visible),
+      report_created audit, sweep of reports only (calendar 12 months); the seven
+      case tests exist unparametrized with the exact names and all pass (full suite
+      506 passed locally)'
+    - 'Known limits: audit event retention is not implemented (declared local decision
+      7, raised as an open question); operator email is T06.'
+    conclusion: All reviewed phases are implemented and each has its linked automated
+      test; no missing work found against the reviewed plan.
+tested: fc1c8a5316d6091e067831850a3dd79821ce5fba
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: fa0e591990744ee0
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: fc1c8a5316d6091e067831850a3dd79821ce5fba
+    contracts:
+      contracts:
+        community-api:
+          path: community-api.md
+          revision: b7232ea4ce8cbaa01fe524c0de6c1bfadca58f94
+          sha256: f5af0f9429e409bc318c94137a99de3ec066818693aa276ed223e81909df5765
+      points:
+        COM-042/task-part: 2b802c83ec63faf90faa94349ae45ca764a70d264d3ecb585c962796efa9a2de
+        COM-043/task-part: c39667320e9b9cff5cd55426e909329a2692a0b36dd3b741d30906804102716d
+        COM-044/task-part: 50c8c7c915fde66c125229bb677c9df50ceb88daed6b0e355c3eb07019bb7e57
+        COM-045/task-part: 8eca743f8cfeabd136f21c9880596ca0a9fcb0ffe0f5cd91165739fc973ef3c7
+        COM-046/task-part: 49a96c7ed3ef61cbe5e21c844db9e3e8e9517619c4e5e146ff7c9e428b8ee683
+        COM-047/task-part: aedbdc14ea89d0446d4b554dfa0f4a7df276d1d078bbbf6b55f69b682e00103c
+        COM-048/task-part: 2b470d37344c84e5fb5e711704f24ec6f62e393252af8feca9627065147d7449
+        TASK/phase-schema: 67e4b134d94d004ffa1c2adf7c7e1fc71678fa3e1b9339498ddc687d8d1ff09c
+        TASK/phase-seed_reset: 3394e2260f8a81ebaa3dc9bdb57c13c8aef4cba0ffab8a5a5c7b7105bbb1d32f
+        TASK/phase-com_tests: fde31422506e86036c597d97bf376920e225e0ce3364ff1719c7c2978944b8e8
+    environment: {}
+  reports:
+    junit-0.xml: 7b881af5065cca4bb23d872ccffe710965a3b0a596e57d5b880f1a5a44fc76b3
+  log: 05a9bf355e78c66833d6ce31124b523ea32755047b664b51fd464155b99b9461
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T05-fitos-backend/a0af288cb7b807a554dcb6bf8c14f17e718805cb3c98c455ee2b34e7b3b7d823/fa0e591990744ee0

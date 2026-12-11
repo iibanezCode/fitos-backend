@@ -18,7 +18,7 @@ from app.nutrition.calc import MACROS, compute, recipe_values
 from app.nutrition.recipes import recipe_items
 from app.config import settings
 from app.models import (
-    AiAction, AiConversation, AiMessage, Base, BodyMeasurement, CommunityBlock, CommunityProfile, EmailToken, Exercise, FriendRequest, Friendship, Member, Notification, NutritionEntry,
+    AiAction, AiConversation, AiMessage, Base, BodyMeasurement, CommunityBlock, CommunityReport, CommunityProfile, EmailToken, Exercise, FriendRequest, Friendship, Member, Notification, NutritionEntry,
     NutritionFood, NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget,
     Routine, RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise,
     WorkoutSessionSet,
@@ -428,3 +428,17 @@ def test_reset_removes_demo_blocks_and_notifications(engine, seeded, fake_clock,
     with DBSession(engine) as db:
         assert [(b.blocker_id, b.blocked_id) for b in db.scalars(select(CommunityBlock))] == [keep]
         assert [(n.member_id, n.actor_id) for n in db.scalars(select(Notification))] == [(two.id, one.id)]
+
+
+def test_reset_removes_demo_reports(engine, seeded, fake_clock, allow):
+    late(fake_clock)
+    with DBSession(engine) as db:
+        (demo, _), (one, _), (two, _) = (populate(db, e) for e in (seed_demo.DEMO_EMAIL, 'one@example.com', 'two@example.com'))
+        db.add_all([CommunityReport(reporter_id=demo.id, reported_id=one.id, reported_handle='one', reason='spam', created_at=NOW),
+                    CommunityReport(reporter_id=one.id, reported_id=demo.id, reported_handle='demo', reason='other', created_at=NOW),
+                    CommunityReport(reporter_id=one.id, reported_id=two.id, reported_handle='two', reason='other', created_at=NOW)])
+        db.commit()
+        keep = (one.id, two.id)
+    assert run_seed(engine, '--reset') == 0
+    with DBSession(engine) as db:
+        assert [(r.reporter_id, r.reported_id) for r in db.scalars(select(CommunityReport))] == [keep]

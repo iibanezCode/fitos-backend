@@ -49,6 +49,15 @@ def ensure(db, member):
     return row
 
 
+def pseudonym_of(db, member_id):
+    return db.scalar(select(CommunityProfile.pseudonym).where(CommunityProfile.member_id == member_id))
+
+
+def audit(db, event, actor, target=None):
+    """Add an audit event holding pseudonyms only; the caller commits."""
+    db.add(CommunityAuditEvent(event=event, at=clock.now(), actor=actor, target=target))
+
+
 def initials(member, handle):
     words = (member.display_name or '').split()
     if words:

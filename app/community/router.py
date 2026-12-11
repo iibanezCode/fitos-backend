@@ -2,8 +2,8 @@ from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from app.auth.deps import current_member, optional_member
-from app.community import blocks, friends, profiles, service
-from app.community.schemas import Accepted, Blocks, Friends, OwnProfile, Preview, Requests, SeenProfile, SentRequest
+from app.community import blocks, friends, profiles, reports, service
+from app.community.schemas import Accepted, Blocks, Created, Friends, OwnProfile, Preview, Requests, SeenProfile, SentRequest
 from app.errors import ApiError
 from app.security import throttle
 from app.db import get_db
@@ -133,3 +133,11 @@ def put_block(handle: str, member=Depends(current_member), db: Session = Depends
 def delete_block(handle: str, member=Depends(current_member), db: Session = Depends(get_db)):
     blocks.remove(db, member, handle)
     return Response(status_code=204)
+
+
+@router.post('/reports', status_code=201, response_model=Created,
+             responses={404: {'description': 'not_found'}, 409: {'description': 'report_open'},
+                        422: {'description': 'invalid_report, self_report or invalid_request'},
+                        429: {'description': 'rate_limited'}})
+def post_report(raw=Body(...), member=Depends(current_member), db: Session = Depends(get_db)):
+    return reports.create(db, member, raw)
