@@ -12,7 +12,9 @@ M1, M2, ROUTINE, DONE, DRAFT = '1' * 32, '9' * 32, '3' * 32, '4' * 32, '5' * 32
 
 
 def rows(conn, only=None):
-    return {t: [dict(r) for r in conn.execute(text(f'select * from {t} order by id')).mappings()] for t in only or TABLES}
+    # routines.kind and workout_sessions.kind belong to 0021_cardio and are covered by tests.test_car.
+    return {t: [{k: v for k, v in r.items() if t == 'exercises' or k != 'kind'} for r in conn.execute(text(f'select * from {t} order by id')).mappings()]
+            for t in only or TABLES}
 
 
 def seed_old(engine):
@@ -45,20 +47,20 @@ def test_the_migration_keeps_existing_data_and_prepares_custom_exercises(tmp_pat
         before = rows(conn)
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0020_reports']
+    assert script.get_heads() == ['0021_cardio']
     assert script.get_revision('0015_custom_exercises').down_revision == '0014_community_profile'
     with engine.connect() as conn:
         after = rows(conn)
         for table in TABLES:
             if table != 'exercises':
-                assert after[table] == before[table], table
-        assert len(after['exercises']) == 60
-        for old, new in zip(before['exercises'], after['exercises']):
+                assert [{k: r[k] for k in old} for r, old in zip(after[table], before[table])] == before[table], table
+        assert len(after['exercises']) == 66
+        for old, new in zip(before['exercises'], [r for r in after['exercises'] if r['kind'] == 'strength']):
             assert {k: new[k] for k in old} == old
             assert new['member_id'] is None and new['archived_at'] is None and new['kind'] == 'strength'
             assert new['name_key'] == name_key(old['name'])
         keys = {r['name']: r['name_key'] for r in after['exercises']}
-        assert len(set(keys.values())) == 60
+        assert len(set(keys.values())) == 66
         assert keys['Extensión de tríceps'] == 'extension de triceps'
         assert keys['Pájaros'] == 'pajaros'
         assert keys['Jalón al pecho'] == 'jalon al pecho'
@@ -100,12 +102,13 @@ def test_the_migration_can_be_downgraded_and_upgraded_again(tmp_path, monkeypatc
     with engine.connect() as conn:
         assert {c['name'] for c in inspect(engine).get_columns('exercises')} == {'id', 'slug', 'name', 'muscle_group', 'equipment'}
         assert rows(conn)['workout_sessions'] == before['workout_sessions']
-        assert [(r['id'], r['slug'], r['name']) for r in rows(conn)['exercises']] == [(r['id'], r['slug'], r['name']) for r in before['exercises']]
+        assert [(r['id'], r['slug'], r['name']) for r in rows(conn)['exercises']] == [(r['id'], r['slug'], r['name']) for r in before['exercises'] if r['kind'] == 'strength']
         assert not {c['name']: c for c in inspect(engine).get_columns('workout_sessions')}['routine_id']['nullable']
         assert {tuple(i['column_names']) for i in inspect(engine).get_indexes('exercises') if i['unique']} == {('name',), ('slug',)}
     command.upgrade(config, 'head')
     with engine.connect() as conn:
         assert rows(conn) == before
+    command.downgrade(config, '0015_custom_exercises')  # the refusal below is the one of 0015, past the cardio revision
     with engine.begin() as conn:
         add_member(conn, M2, 'two@example.com')
         custom(conn, 'b1' * 16, M2, 'Remo Pendlay')

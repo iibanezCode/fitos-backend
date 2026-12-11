@@ -66,6 +66,15 @@ SEED = [
     {'slug': 'farmer-walk', 'name': 'Paseo del granjero', 'muscle_group': 'core', 'equipment': 'dumbbell'},
 ]
 
+CARDIO = [
+    {'slug': 'running', 'name': 'Correr'},
+    {'slug': 'walking', 'name': 'Caminar'},
+    {'slug': 'cycling', 'name': 'Bicicleta'},
+    {'slug': 'rowing', 'name': 'Remo'},
+    {'slug': 'elliptical', 'name': 'Elíptica'},
+    {'slug': 'swimming', 'name': 'Natación'},
+]
+
 
 def load(db):
     for item in SEED:
