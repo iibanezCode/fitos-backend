@@ -4,13 +4,14 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 class ApiError(Exception):
+    headers = None
     def __init__(self, status, code, **extra):
         self.status, self.code, self.extra = status, code, extra
 
 def install_handlers(app):
     @app.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError):
-        return JSONResponse(status_code=exc.status, content={'error': {'code': exc.code, **exc.extra}})
+        return JSONResponse(status_code=exc.status, content={'error': {'code': exc.code, **exc.extra}}, headers=exc.headers)
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
         return JSONResponse(status_code=422, content={'error': {'code': 'invalid_request'}})
