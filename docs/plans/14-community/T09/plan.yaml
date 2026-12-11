@@ -1,0 +1,601 @@
+schema: 1
+phases:
+- id: contracts
+  goal: Vendor community-api at 608fd4b
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - contracts/community-api.md
+  - contracts.lock
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_there_are_no_followers_feed_search_or_messages
+- id: report_with_block
+  goal: Support test that a report is filed with a block in either direction
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - tests/test_com.py
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_filed_even_when_a_block_exists_in_either_direction
+verification_parts:
+- case: COM-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_handle_is_set_and_stored_in_lowercase
+- case: COM-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_invalid_handle_is_rejected
+- case: COM-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_taken_handle_is_refused_without_regard_to_case
+- case: COM-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_handle_changes_once_every_30_days
+- case: COM-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_every_field_is_private_by_default
+- case: COM-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_profile_and_its_visibility_are_saved
+- case: COM-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_invalid_profile_is_rejected
+- case: COM-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_public_profile_flag_is_off_by_default
+- case: COM-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_public_visibility_needs_the_flag
+- case: COM-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_visibility_change_is_audited
+- case: COM-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_avatar_is_generated_initials
+- case: COM-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_friend_request_is_sent_by_handle
+- case: COM-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_request_needs_the_sender_handle
+- case: COM-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_request_to_nobody_or_to_oneself_is_refused
+- case: COM-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_duplicate_requests_and_friends_are_refused
+- case: COM-028
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_request_is_accepted_and_both_become_friends
+- case: COM-029
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_declined_request_is_not_announced
+- case: COM-030
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_sender_cancels_a_request
+- case: COM-031
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_requests_are_limited_per_day_and_per_target
+- case: COM-032
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_member_has_at_most_100_friends
+- case: COM-033
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_friends_are_listed_by_handle_without_ranking
+- case: COM-034
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_friend_is_removed_for_both
+- case: COM-035
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_there_are_no_followers_feed_search_or_messages
+- case: COM-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_friend_sees_the_friends_fields
+- case: COM-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_private_profile_is_invisible_to_a_friend
+- case: COM-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_non_friend_sees_only_public_fields
+- case: COM-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_anonymous_visitor_sees_public_fields_and_noindex
+- case: COM-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_with_the_flag_off_public_means_friends
+- case: COM-017
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_profile_never_exposes_health_data
+- case: COM-018
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_streak_and_the_week_sessions_come_from_training
+- case: COM-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_friend_list_shows_what_each_friend_shares
+- case: COM-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_preview_shows_exactly_what_a_visitor_sees
+- case: COM-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_owner_sees_all_fields_of_their_own_profile
+- case: COM-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_profile_lookups_are_rate_limited_per_ip
+- case: COM-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_released_handle_is_not_found
+- case: COM-036
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_block_works_at_once_in_both_directions
+- case: COM-037
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_block_prevents_requests
+- case: COM-038
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_blocks_are_listed_and_removed
+- case: COM-039
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_blocking_oneself_is_refused_and_repeating_is_harmless
+- case: COM-040
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_block_deletes_the_notifications_of_the_pair
+- case: COM-053
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_request_notifies_the_recipient
+- case: COM-054
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_acceptance_notifies_the_sender
+- case: COM-055
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_notifications_are_marked_read
+- case: COM-056
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_notifications_are_paged_newest_first
+- case: COM-042
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_filed
+- case: COM-043
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_stored_open_with_a_snapshot_and_audit
+- case: COM-044
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_invalid_report_is_rejected
+- case: COM-045
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_reports_are_limited_per_day_and_per_target
+- case: COM-046
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_never_announced_or_acted_on
+- case: COM-047
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_deleted_after_12_months
+- case: COM-048
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_blocks_are_audited
+repo: fitos-backend
+task: T09
+proposal: 14-community
+revision: c245a9edd12214d28065ea72b532d4d864467cfc
+base: f38708e6721909a989d489a0fef7b5a8773d0a84
+agreement: 04305460c494979ef4d09967b9d4758a1d78f31f326eb6065349f14458a8eae7
+task_definition:
+  id: T09
+  repo: fitos-backend
+  title: Pin community-api after reporting is allowed with a block
+  priority: 0
+  depends_on:
+  - T05
+  - T07
+  addresses:
+  - T01
+  - T02
+  - T03
+  - T04
+  - T05
+  - T07
+  cases:
+  - COM-001
+  - COM-002
+  - COM-003
+  - COM-004
+  - COM-005
+  - COM-006
+  - COM-007
+  - COM-008
+  - COM-009
+  - COM-010
+  - COM-011
+  - COM-024
+  - COM-025
+  - COM-026
+  - COM-027
+  - COM-028
+  - COM-029
+  - COM-030
+  - COM-031
+  - COM-032
+  - COM-033
+  - COM-034
+  - COM-035
+  - COM-012
+  - COM-013
+  - COM-014
+  - COM-015
+  - COM-016
+  - COM-017
+  - COM-018
+  - COM-019
+  - COM-020
+  - COM-021
+  - COM-022
+  - COM-023
+  - COM-036
+  - COM-037
+  - COM-038
+  - COM-039
+  - COM-040
+  - COM-053
+  - COM-054
+  - COM-055
+  - COM-056
+  - COM-042
+  - COM-043
+  - COM-044
+  - COM-045
+  - COM-046
+  - COM-047
+  - COM-048
+review:
+  reason: 'Product owner decision D35: reporting allowed with a block; audit retention
+    belongs to propose 15'
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T01
+    repo: fitos-backend
+    reason: its contract point COM-006 pins the community-api revision, which changes
+    source: declared
+  - task: T02
+    repo: fitos-backend
+    reason: its contract point COM-024 pins the community-api revision, which changes
+    source: declared
+  - task: T03
+    repo: fitos-backend
+    reason: its contract point COM-012 pins the community-api revision, which changes
+    source: declared
+  - task: T04
+    repo: fitos-backend
+    reason: its contract point COM-053 pins the community-api revision, which changes
+    source: declared
+  - task: T05
+    repo: fitos-backend
+    reason: its contract point COM-042 pins the community-api revision, whose report
+      route now states that a block does not prevent reporting
+    source: declared
+  - task: T07
+    repo: fitos-backend
+    reason: its contract point COM-006 pins the community-api revision, which changes
+    source: declared
+  - task: T02
+    repo: fitos-web
+    reason: its contract point COM-053 pins the community-api revision, which changes
+    source: declared
+  - task: T03
+    repo: fitos-web
+    reason: its contract points COM-006 and COM-024 pin the community-api revision,
+      which changes
+    source: declared
+  - task: T04
+    repo: fitos-web
+    reason: its contract points COM-012 and COM-042 pin the community-api revision,
+      which changes
+    source: declared
+  - task: T06
+    repo: fitos-backend
+    reason: depends on T05, whose case verification and contract revision change
+    source: declared
+  - task: T08
+    repo: fitos-backend
+    reason: depends on T02, whose contract revision changes
+    source: declared
+  - task: T09
+    repo: fitos-backend
+    reason: new task that adapts T01, T02, T03, T04, T05 and T07 to the new community-api
+      revision
+    source: declared
+  - task: T09
+    repo: fitos-web
+    reason: new task that adapts T02, T03 and T04 to the new community-api revision
+    source: declared
+  decisions:
+  - finding: fitos-backend-T01-Fc55fc8d89ef144f087b63f61a35b508d
+    decision: adapt
+  - finding: fitos-backend-T02-Fd2762ec4a72c463099117c7097e1bf95
+    decision: adapt
+  - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
+    decision: adapt
+state: planned
+dependencies:
+  T05:
+    repo: fitos-backend
+    commit: 4b34dee4ed02ee3d4ef2fa23e853c68142239513
+    tested: fc1c8a5316d6091e067831850a3dd79821ce5fba
+  T07:
+    repo: fitos-backend
+    commit: 1c55a89be8b77f1bb319c98806dfc860a28c35bf
+    tested: f20885ec47ab9905bb25728cc94ec98181a28e6a
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phases contracts and report_with_block, verification_parts,
+    review_depends_on, changes_data)
+  - propose.yaml task T09 fitos-backend, pinned contract community-api 608fd4b and
+    decision D35
+  - 'fitos-backend f38708e: tests/test_com.py, contracts.lock, contracts/community-api.md,
+    app/community/reports.py, blocks.py, friends.py, profiles.py, app/models.py CommunityReport,
+    alembic 0020_reports, dsdd.yaml'
+  evidence:
+  - The 51 plan verification_parts equal the 51 request cases exactly (set equality
+    checked); each maps to an existing test in tests/test_com.py (classname tests.test_com).
+  - git grep over tests/, dsdd.yaml, Dockerfile, scripts for b7232ea, f5af0f94, 608fd4b,
+    17eea5a2 and community-api finds no revision or sha pin outside contracts.lock
+    (still at b7232ea). The only test reading the contract is test_there_are_no_followers_feed_search_or_messages
+    (route tables and the profile-lookup sentence), correctly chosen as the contracts
+    phase link.
+  - 'The product already supports the D35 clause: reports.create looks up the target
+    with friends.member_by_handle (no block filter), 404 only for unknown handle,
+    then self/409/429 checks; no call to blocks.between. profiles.seen_by returns
+    None for a blocked pair, so the snapshot is null, and CommunityReport.snapshot
+    is nullable (models.py:363, migration 0020 nullable=True, an existing test already
+    asserts a null snapshot). So both blocked directions yield 201.'
+  - 'Proposed test is viable with existing helpers named/block/report/stored_reports:
+    block(client, handle) returns PUT blocks (204); report(client, handle) posts REPORTS.
+    Pair 1 ana blocks bea then ana reports bea gives 201; pair 2 dan blocks cris then
+    cris reports dan gives 201 (second pair avoids 409 report_open); unknown handle
+    gives 404 not_found before any storage, so exactly two reports are stored. Daily
+    limit 5 is not reached (2 reports). The 404 for the unknown handle is evaluated
+    before the rate limit, so ordering within the test is not an issue.'
+  - 'No persisted-data change: no model, migration, state or stored value is altered
+    (contract text, lock and one test only). changes_data false is correct for both
+    phases; data_review candidates is empty. The report path writes the same CommunityReport
+    and audit rows it already wrote.'
+  - 'review_depends_on [] is right for both phases: contracts touches contracts/ and
+    contracts.lock, report_with_block touches only tests/test_com.py; neither reads
+    the other''s output (the new test does not read the contract).'
+  - 'Review scope: the 6 backend tasks addressed (T01, T02, T03, T04, T05, T07) are
+    adapted through the contract pin only; the three adapt decisions (invalid_handle
+    reason, COM-033/029/034/035 re-verification, per-IP limit COM-022 test at test_com.py:657)
+    concern already implemented tests and need no new work. T06 and T08 (dependents)
+    are not part of T09 and are out of scope.'
+  conclusion: 'The plan covers the reviewed scope: the contract sync to 608fd4b plus
+    a viable supporting test that reports with a block in either direction answer
+    201 and an unknown handle answers 404, matching D35 and the code. Optional hardening
+    for the implementer (not blocking): in the new test also assert block returns
+    204 for each setup call, that stored snapshots are null for the blocked pairs
+    (seen_by returns None) or at least that the two stored reports have reported handles
+    bea and dan, that the 404 body is exactly {error:{code:''not_found''}} and that
+    the block (blocked_handles) still stands after the report, matching the contract
+    sentence that a report never changes a block. Ensure the sync is done with the
+    helper (contracts.lock sha 17eea5a2...) and the full suite passes.'
+  data_changes: []
+phase_reviews:
+  contracts:
+    fingerprint: d6f847616db5f73b958a0da1daa959dba0fc61093e99b56832169d4ab62ecf6d
+    review: *id001
+  report_with_block:
+    fingerprint: ebedeb23aa57c8a59f7125470be86c35f7330f08d1dc91748793b6dad368daf2
+    review: *id001
+markdown_sha256: 3b81c5f5a8b062b5f565e4d75dd3f38481dae16e125ec7a090d8d83eceb26607
+completed_phases: []
