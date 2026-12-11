@@ -915,6 +915,18 @@ def test_a_report_is_filed(client_factory, outbox, engine):
     assert report(ana, 'BEA', 'other').status_code == 409
 
 
+def test_a_report_is_filed_even_when_a_block_exists_in_either_direction(client_factory, outbox, engine):
+    ana, bea, cris, dan = (named(client_factory, outbox, h) for h in ('ana', 'bea', 'cris', 'dan'))
+    assert block(ana, 'bea').status_code == 204
+    assert report(ana, 'bea', 'harassment').status_code == 201
+    assert block(dan, 'cris').status_code == 204
+    assert report(cris, 'dan', 'spam').status_code == 201
+    unknown = report(ana, 'nadie', 'spam')
+    assert unknown.status_code == 404 and unknown.json() == {'error': {'code': 'not_found'}}
+    assert [r.reported_handle for r in stored_reports(engine)] == ['bea', 'dan']
+    assert blocked_handles(ana) == ['bea'] and blocked_handles(dan) == ['cris']
+
+
 def test_a_report_is_stored_open_with_a_snapshot_and_audit(client_factory, outbox, engine):
     ana, bea, cris = (named(client_factory, outbox, h) for h in ('ana', 'bea', 'cris'))
     share(bea, 'Bea', display_name='friends')

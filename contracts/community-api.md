@@ -1,6 +1,6 @@
 # Community API contract (propose 14)
 
-Routes under `/api`. Errors use the shared body `{error: {code, ...}}`. Every route answers `401 unauthenticated` without a session, except `GET /community/profiles/{handle}`, which accepts an optional session. Another member's data is never returned except through the projection below, and a handle that does not exist, that is not visible to the viewer or that is blocked in either direction always answers the same `404 {error: {code: "not_found"}}`, with the same body and no extra detail. Timestamps are ISO 8601 UTC; dates are local dates in the member's timezone.
+Routes under `/api`. Errors use the shared body `{error: {code, ...}}`. Every route answers `401 unauthenticated` without a session, except `GET /community/profiles/{handle}`, which accepts an optional session. Another member's data is never returned except through the projection below, and a handle that does not exist, that is not visible to the viewer or that is blocked in either direction answers the same `404 {error: {code: "not_found"}}`, with the same body and no extra detail, in the profile lookup, the friend requests and the other routes that act on a handle. The one exception is `POST /community/reports`: filing a report is still allowed (`201`) when a block exists in either direction between the reporter and the reported member, and only an unknown handle answers `404 not_found` there. Timestamps are ISO 8601 UTC; dates are local dates in the member's timezone.
 
 ## Handles
 
@@ -86,13 +86,13 @@ A block writes the audit events `block_created` and `block_removed`.
 
 ## Reports
 
-A report is filed against a handle. Triage is out of band by the operator; there is no admin route, role or console and no route that lists, reads or updates reports. The reporter receives only a generic confirmation and is never told the outcome. A report never changes visibility, a friendship or a block by itself.
+A report is filed against a handle. Triage is out of band by the operator; there is no admin route, role or console and no route that lists, reads or updates reports. The reporter receives only a generic confirmation and is never told the outcome. A report never changes visibility, a friendship or a block by itself. A block between reporter and reported, in either direction, does not prevent the report: it answers `201` as without the block.
 
 `reason` is one of `harassment`, `impersonation`, `inappropriate_content`, `spam` or `other`. `note` is optional text of at most 500 characters after trimming.
 
 | Route | Request | Success | Failure |
 | --- | --- | --- | --- |
-| `POST /community/reports` | `{handle, reason, note?}` | `201 {id}` | `404 not_found` for an unknown handle; `409 report_open {id}` when the reporter already has an open report against that member; `422 self_report`; `422 invalid_report {fields: [{field, code}]}` with code `invalid_value` for `reason` or `too_long` for `note`; `429 rate_limited {scope: "daily", retry_after_s}` |
+| `POST /community/reports` | `{handle, reason, note?}` | `201 {id}` | `404 not_found` for an unknown handle only, never because of a block; `409 report_open {id}` when the reporter already has an open report against that member; `422 self_report`; `422 invalid_report {fields: [{field, code}]}` with code `invalid_value` for `reason` or `too_long` for `note`; `429 rate_limited {scope: "daily", retry_after_s}` |
 
 - At most 5 reports per member per 24 hours (rolling) and one open report per reporter and reported member.
 - The server stores `{id, reporter, reported, reported_handle, reason, note, snapshot, state, created_at, operator_emailed}`: `state` is `open`, `actioned` or `dismissed` and starts `open`; `snapshot` is the projection of the reported member that the reporter could see at that moment (the same body as `GET /community/profiles/{handle}`); `operator_emailed` records whether the operator email was sent.
@@ -118,7 +118,7 @@ The product has no account deletion yet; propose 15 adds it and MUST call the co
 
 ## Audit events
 
-`visibility_changed`, `block_created`, `block_removed` and `report_created`, each with the event time and a random per-account pseudonym of the actor (and of the target when there is one), never a handle, an email or a note. Retention 12 months. The audit trail view belongs to propose 15.
+`visibility_changed`, `block_created`, `block_removed` and `report_created`, each with the event time and a random per-account pseudonym of the actor (and of the target when there is one), never a handle, an email or a note. The retention of the audit events (12 months) and the audit trail view are implemented by propose 15; the community sweep of propose 14 covers reports only.
 
 ## Export impact
 
