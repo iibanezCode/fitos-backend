@@ -1,0 +1,235 @@
+phases:
+- id: week_streak
+  goal: Cardio sessions count in the weekly target, the streak and the active days
+    (tests of the existing behavior, no code change expected)
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - tests/test_trp.py
+  tests:
+  - tests/test_trp.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_cardio_sessions_reach_the_weekly_target
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_deleting_a_cardio_session_recomputes_the_streak
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_cardio_days_are_active_days
+- id: strength_only
+  goal: Records, progression and the weekly volume stay strength only; the progression
+    of a cardio exercise answers 404
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/progress/records.py
+  - tests/test_trp.py
+  tests:
+  - tests/test_trp.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_cardio_makes_no_records_and_no_progression
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_exercise_selector_lists_only_strength_exercises
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_weekly_volume_does_not_switch_for_a_cardio_week
+- id: cardio_route
+  goal: GET /progress/cardio with twelve weeks and totals, null for missing figures,
+    and the progress-api contract pinned at 3d1b7c3
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/progress/cardio.py
+  - app/progress/router.py
+  - app/progress/schemas.py
+  - tests/test_trp.py
+  - tests/test_progress_openapi.py
+  - contracts/progress-api.md
+  - contracts.lock
+  tests:
+  - tests/test_trp.py
+  - tests/test_progress_openapi.py
+  artifacts:
+  - repo: fitos-docs
+    path: contracts/progress-api.md
+    commit: 3d1b7c30353b9948412d4f70759cd91ebdf96f38
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_cardio_figures_cover_twelve_weeks
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_without_cardio_the_figures_are_missing_and_not_zero
+verification_parts:
+- case: TRP-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_cardio_sessions_reach_the_weekly_target
+- case: TRP-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_deleting_a_cardio_session_recomputes_the_streak
+- case: TRP-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_cardio_days_are_active_days
+- case: TRP-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_cardio_makes_no_records_and_no_progression
+- case: TRP-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_exercise_selector_lists_only_strength_exercises
+- case: TRP-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_weekly_volume_does_not_switch_for_a_cardio_week
+- case: TRP-030
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_the_cardio_figures_cover_twelve_weeks
+- case: TRP-031
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_trp
+    name: test_without_cardio_the_figures_are_missing_and_not_zero
+regression:
+- TRP-022
+- TRP-023
+- TRP-024
+- TRP-025
+- TRP-026
+- TRP-027
+- TRP-030
+- TRP-031
+schema: 1
+repo: fitos-backend
+task: T06
+proposal: 07-manual-cardio
+revision: 3a3402c5fa7651fd828ba70b405a61a0ba70cd61
+base: 81ad01560230ea22b80d37d0ee41c41eff46c122
+agreement: 1f2d89a063911ace69aa185d84bc75558e165da263074fbd7fa22998bb3e8cb8
+task_definition:
+  id: T06
+  repo: fitos-backend
+  title: Cardio in the target, active days and streak, records untouched and the cardio
+    progress route
+  depends_on:
+  - T05
+  cases:
+  - TRP-022
+  - TRP-023
+  - TRP-024
+  - TRP-025
+  - TRP-026
+  - TRP-027
+  - TRP-030
+  - TRP-031
+review: {}
+state: planned
+dependencies:
+  T05:
+    repo: fitos-backend
+    commit: 94b2a7656e85ba696dcbe5f9f7c7446910a3db0d
+    tested: 4ef1fd40d9d37f5b35ecc2cfef443af8643121a4
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md inmutables (fases week_streak, strength_only, cardio_route;
+    verification_parts, test_links, regression)
+  - casos TRP-022..027, TRP-030, TRP-031 de delta_TRP.md
+  - decisions.md D20 y D26, nota N-02
+  - contrato progress-api en 3d1b7c3 (seccion Cardio y filas de /progress/exercises
+    y /progress/volume)
+  - 'codigo fijado fitos-backend 81ad015: app/progress/{service,streak,target,records,router,schemas}.py,
+    app/history/service.py (visible, rounded), app/workouts/cardio.py, tests/test_trp.py,
+    tests/test_his.py (add_cardio), tests/test_progress_openapi.py, contracts.lock'
+  evidence:
+  - 'Afirmacion racha/dias activos/objetivo: streak.local_days selecciona WorkoutSession.started_at
+    con visible() (finalizada, no borrada) sin filtrar kind, y week_progress cuenta
+    func.distinct(WorkoutSession.id) con visible() sin kind; la suma de volumen sale
+    solo de WorkoutSessionSet completadas. Cardio ya cuenta; los tres tests de week_streak
+    son de confirmacion como dice el plan.'
+  - 'Afirmacion exercise_progression: records.exercise_progression carga Exercise
+    por scope(member) y, sin comprobar kind, devuelve 200 con points vacio para un
+    ejercicio de cardio (set_rows solo lee WorkoutSessionSet). El cambio a 404 not_found
+    es necesario y esta en la fase strength_only (app/progress/records.py).'
+  - 'Afirmacion weekly_volume: la consulta de sesiones usa solo member_id y visible(),
+    por lo que cuenta cardio en sessions; el filtro kind == ''strength'' del plan
+    corrige D20/contrato y no cambia la forma (week_start, sessions, volume_kg); volumenes
+    ya salen de set_rows. records/best_session/new_records y exercise_list usan set_rows,
+    por lo que no ven cardio (correcto).'
+  - 'TRP-025: el resumen de POST /sessions/cardio (cardio.cardio_response) construye
+    summary con kind y duration_s sin new_records; new_records solo se emite en el
+    cierre de fuerza (workouts/service.py:250). El plan lo aserta sin cambio de codigo.'
+  - 'Cobertura: cada uno de los 8 casos tiene un verification_part automatizado con
+    un unico test cuyo nombre es test_<titulo en snake_case> y classname tests.test_trp
+    (D26); ninguno existe ya en tests/ del commit base (git grep). Los test_links
+    de las fases coinciden con los verification_parts y con regression.'
+  - 'Contrato: /progress/cardio {weeks:[{week_start,sessions,duration_s,distance_km}],sessions,duration_s,distance_km},
+    12 semanas ascendentes en zona del miembro, nulos y redondeo a 2 decimales coinciden
+    con decision 1 del plan; sin ritmo; 401 sin sesion cubierto en TRP-031. /progress/week
+    y /training siguen contando ambos tipos. contracts.lock fija e9a8205 y ningun
+    test lo pinea (solo ai-api, auth y nutrition-api tienen tests de lock), asi que
+    la sincronizacion a 3d1b7c3 por el helper no rompe tests existentes.'
+  - 'Fixtures: tests/test_his.py add_cardio(engine,email,entries,started,...) y email_of
+    existen y crean sesion finalizada con entradas; DELETE /sessions/{id} existe en
+    history/router.py para TRP-023; test_trp.py tiene lifted, sessions, week_monday,
+    catalog y reloj fijo 14 ene 2026 (miercoles).'
+  - 'Datos: no hay migracion ni cambio de esquema persistido (cabeza 0021_cardio);
+    todo es lectura y filtrado, changes_data false correcto en las tres fases.'
+  conclusion: 'Las tres fases cubren los 8 casos del task T06 y las afirmaciones del
+    plan sobre el codigo actual son exactas (cardio ya cuenta en semana, objetivo,
+    racha y dias activos; exercise_progression da hoy 200 vacio y debe pasar a 404;
+    weekly_volume cuenta cardio hoy y debe filtrar strength; la ruta /progress/cardio
+    es nueva). Nombres de tests, contrato y declaracion de datos son correctos. Sin
+    hallazgos ni cambios de datos no declarados. Limite: no se ejecutaron los tests;
+    el plan es de revision estatica.'
+phase_reviews:
+  week_streak:
+    fingerprint: 39fa75cec536f41cab3a2755bb0dd9f0b9abd997416223981a8620f79398f458
+    review: *id001
+  strength_only:
+    fingerprint: e2d2a7aeae468fe1591ade8528fd173c51d7b43214f46670c6d9a4decffe8b15
+    review: *id001
+  cardio_route:
+    fingerprint: 74d609f97c470e3719df2cf739bb5a229bc5eabfcb56c81433c721490f0f36cf
+    review: *id001
+markdown_sha256: 9451cd1df6c2225b63f36caed04f93faadcdaa0c01f760945f7f1b2a5c3e933e
+completed_phases: []
