@@ -72,6 +72,7 @@ class Routine(Base):
     member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     notes: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default='strength', server_default='strength')
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
     archived_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -83,8 +84,10 @@ class RoutineExercise(Base):
     routine_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('routines.id'), nullable=False, index=True)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     exercise_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('exercises.id'), nullable=False, index=True)
-    target_sets: Mapped[int] = mapped_column(Integer, nullable=False)
-    target_reps: Mapped[int] = mapped_column(Integer, nullable=False)
+    target_sets: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_reps: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_duration_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
     notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
     __table_args__ = (Index('ix_routine_exercises_position', 'routine_id', 'position', unique=True),)
 
@@ -98,6 +101,7 @@ class WorkoutSession(Base):
     started_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
     finished_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
     deleted_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default='strength', server_default='strength')
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default='1')
     draft_of: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     __table_args__ = (Index('uq_workout_sessions_draft_of', 'draft_of', unique=True),)
@@ -110,6 +114,22 @@ class WorkoutSessionExercise(Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     exercise_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('exercises.id'), nullable=False, index=True)
     notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class WorkoutCardioEntry(Base):
+    __tablename__ = 'workout_cardio_entries'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('workout_sessions.id'), nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    exercise_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('exercises.id'), nullable=False, index=True)
+    duration_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    avg_hr: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    target_duration_s: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    target_distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2), nullable=True)
+    running_since: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    __table_args__ = (Index('uq_workout_cardio_entries_position', 'session_id', 'position', unique=True),)
 
 
 class WorkoutSessionSet(Base):
