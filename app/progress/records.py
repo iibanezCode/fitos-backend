@@ -7,6 +7,7 @@ from sqlalchemy import select
 from app import clock
 from app.errors import ApiError
 from app.history.service import rounded, visible
+from app.catalog.service import scope
 from app.models import Exercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
 from app.progress import streak
 from app.progress.service import local_zone
@@ -107,7 +108,7 @@ def exercise_progression(db, member, exercise_id):
         identity = UUID(str(exercise_id))
     except ValueError:
         raise ApiError(404, 'not_found')
-    exercise = db.get(Exercise, identity)
+    exercise = db.scalar(select(Exercise).where(Exercise.id == identity, scope(member)))
     if exercise is None:
         raise ApiError(404, 'not_found')
     rows, zone = in_window([row for row in set_rows(db, member) if row[1] == identity], member)

@@ -1,0 +1,17 @@
+findings:
+- id: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
+  summary: 'EXC-008 no puede pasar tal como esta escrito: ''Press banca agarre cerrado''
+    ya existe en el catalogo sembrado, asi que la regla de duplicados (D04, EXC-R02)
+    responde 409 y no 201.'
+  evidence: 'fitos-backend app/catalog/seed.py linea 44: slug close-grip-bench-press,
+    name ''Press banca agarre cerrado''. EXC-008 (delta_EXC.md) exige 201 para ''Press
+    de banca'' y ''Press banca agarre cerrado''. Hace falta corregir el caso en la
+    propose (otro nombre, p. ej. ''Press banca agarre abierto'') o aclarar la regla.'
+  repo: fitos-backend
+  task: T02
+  source: eeef60e4bf35ad22079b1fe096724d7ca595e077
+  affected:
+  - - T02
+    - fitos-backend
+  blocks: true
+  actor: Igor Ibañez

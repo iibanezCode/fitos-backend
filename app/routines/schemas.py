@@ -25,8 +25,10 @@ class RoutineInput(BaseModel):
 
 
 class RoutineExerciseResponse(RoutineExerciseInput):
-    slug: str
+    slug: str | None
     name: str
+    custom: bool
+    archived: bool
 
 
 class RoutineResponse(BaseModel):

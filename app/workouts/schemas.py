@@ -39,8 +39,10 @@ class SetResponse(BaseModel):
 
 class DraftExerciseResponse(BaseModel):
     exercise_id: UUID
-    slug: str
+    slug: str | None
     name: str
+    custom: bool
+    archived: bool
     notes: str | None
     sets: list[SetResponse]
 
@@ -69,8 +71,10 @@ class FinishedSetResponse(BaseModel):
 
 class FinishedExerciseResponse(BaseModel):
     exercise_id: UUID
-    slug: str
+    slug: str | None
     name: str
+    custom: bool
+    archived: bool
     notes: str | None
     sets: list[FinishedSetResponse]
 

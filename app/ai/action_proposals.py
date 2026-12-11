@@ -1,6 +1,7 @@
 """Rebuild untrusted provider proposals from member and catalog data."""
 from sqlalchemy import select
 
+from app.catalog.service import scope
 from app.models import Exercise, NutritionEntry, NutritionFood, NutritionMeal
 from app.nutrition.calc import MACROS, compute, number, strict_date, today
 
@@ -16,7 +17,7 @@ def build(db, member, raw):
     if kind == 'log_meal':
         return _meal(db, member, raw)
     if kind == 'create_routine':
-        return _routine(db, raw), None
+        return _routine(db, member, raw), None
     return None, None
 
 
@@ -64,14 +65,14 @@ def _meal(db, member, raw):
             'entries': matches, 'unmatched': list(dict.fromkeys(unmatched))}}, None
 
 
-def _routine(db, raw):
+def _routine(db, member, raw):
     name = raw.get('name')
     items = raw.get('exercises')
     if not isinstance(name, str) or not 1 <= len(name.strip()) <= 255:
         return None
     if not isinstance(items, list) or not 1 <= len(items) <= 10:
         return None
-    catalog = db.scalars(select(Exercise)).all()
+    catalog = db.scalars(select(Exercise).where(scope(member), Exercise.archived_at.is_(None))).all()
     exercises = []
     rejected = []
     for item in items:

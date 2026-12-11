@@ -1,6 +1,7 @@
 from sqlalchemy import select, func, delete
 from app import clock
 from app.errors import ApiError
+from app.catalog.service import scope, flags
 from app.models import Exercise, Routine, RoutineExercise, WorkoutSession
 
 
@@ -27,7 +28,7 @@ def detail(db, routine):
     exercises = []
     for row in ordered_exercises(db, routine):
         exercise = db.get(Exercise, row.exercise_id)
-        exercises.append(dict(exercise_id=row.exercise_id, slug=exercise.slug, name=exercise.name,
+        exercises.append(dict(exercise_id=row.exercise_id, slug=exercise.slug, name=exercise.name, **flags(exercise),
                               target_sets=row.target_sets, target_reps=row.target_reps, notes=row.notes))
     return dict(id=routine.id, name=routine.name, notes=routine.notes, archived=routine.archived_at is not None,
                 exercises=exercises)
@@ -35,7 +36,7 @@ def detail(db, routine):
 
 def save(db, member, data, routine=None):
     ids = {row.exercise_id for row in data.exercises}
-    found = set(db.scalars(select(Exercise.id).where(Exercise.id.in_(ids))))
+    found = set(db.scalars(select(Exercise.id).where(Exercise.id.in_(ids), scope(member))))
     if found != ids:
         raise ApiError(422, 'unknown_exercise')
     if routine is None:

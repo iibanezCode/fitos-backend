@@ -1,0 +1,450 @@
+phases:
+- id: exercise_api
+  goal: 'Exercise service and routes: create, validation, unique names, edit, read
+    one, library list and guards for delete and restore'
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/catalog/service.py
+  - app/catalog/schemas.py
+  - app/catalog/router.py
+  - tests/test_rtn_openapi.py
+  - tests/test_rtn.py
+  - contracts.lock
+  - contracts/exercises-api.md
+  - contracts/routines-api.md
+  - contracts/session-api.md
+  - contracts/history-api.md
+  - tests/test_exc.py
+  tests:
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_member_creates_a_custom_exercise
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_custom_exercise_needs_only_a_name
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_an_invalid_custom_exercise_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_duplicate_of_an_own_exercise_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_duplicate_of_a_catalog_exercise_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_near_duplicate_is_accepted
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_two_members_can_own_the_same_name
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_owner_edits_a_custom_exercise
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_catalog_exercise_cannot_be_changed
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_an_archived_exercise_must_be_restored_before_editing
+- id: privacy
+  goal: Owner-only visibility in the picker, routines, drafts, last-time, progression
+    and the assistant read tool
+  review_depends_on:
+  - exercise_api
+  changes_data: false
+  paths:
+  - app/catalog/service.py
+  - app/routines/service.py
+  - app/workouts/service.py
+  - app/progress/records.py
+  - app/ai/read_tools.py
+  - app/ai/action_proposals.py
+  - app/ai/turn.py
+  - app/workouts/router.py
+  - app/errors.py
+  - tests/test_ses_openapi.py
+  - tests/test_ses.py
+  - tests/test_ai_read_tools.py
+  - tests/test_ai_actions.py
+  - tests/test_exc.py
+  tests:
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_another_member_cannot_reach_a_custom_exercise
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_picker_offers_the_catalog_and_the_own_exercises
+- id: response_shapes
+  goal: Nullable slug plus custom and archived in routine, draft, finished session
+    and History exercise shapes
+  review_depends_on:
+  - exercise_api
+  changes_data: false
+  paths:
+  - app/routines/schemas.py
+  - app/routines/service.py
+  - app/workouts/schemas.py
+  - app/workouts/service.py
+  - app/history/schemas.py
+  - app/history/service.py
+  - tests/test_exc.py
+  - tests/test_rtn.py
+  - tests/test_ses.py
+  - tests/test_his.py
+  tests:
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_rename_shows_everywhere_without_changing_the_figures
+verification_parts:
+- case: EXC-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_member_creates_a_custom_exercise
+- case: EXC-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_custom_exercise_needs_only_a_name
+- case: EXC-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_an_invalid_custom_exercise_is_rejected
+- case: EXC-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_duplicate_of_an_own_exercise_is_rejected
+- case: EXC-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_duplicate_of_a_catalog_exercise_is_rejected
+- case: EXC-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_near_duplicate_is_accepted
+- case: EXC-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_two_members_can_own_the_same_name
+- case: EXC-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_another_member_cannot_reach_a_custom_exercise
+- case: EXC-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_owner_edits_a_custom_exercise
+- case: EXC-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_catalog_exercise_cannot_be_changed
+- case: EXC-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_an_archived_exercise_must_be_restored_before_editing
+- case: EXC-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_rename_shows_everywhere_without_changing_the_figures
+- case: EXC-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_picker_offers_the_catalog_and_the_own_exercises
+regression:
+- EXC-003
+- EXC-004
+- EXC-005
+- EXC-006
+- EXC-007
+- EXC-008
+- EXC-009
+- EXC-010
+- EXC-011
+- EXC-012
+- EXC-014
+- EXC-013
+- EXC-022
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: 04-03-exercises-free-session
+revision: 6ef03ce3d832fb5ec54d3f40488e6dde7c06b018
+base: eeef60e4bf35ad22079b1fe096724d7ca595e077
+agreement: 786a1d2504062d106266a0185cfbbd0f288c525a5a0ca97b7017cd44830fec30
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: 'Custom exercises: create, validate, unique names, edit, privacy and picker'
+  depends_on:
+  - T01
+  cases:
+  - EXC-003
+  - EXC-004
+  - EXC-005
+  - EXC-006
+  - EXC-007
+  - EXC-008
+  - EXC-009
+  - EXC-010
+  - EXC-011
+  - EXC-012
+  - EXC-014
+  - EXC-013
+  - EXC-022
+review:
+  reason: Link the decision adapt to the blocking finding of EXC-008
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: EXC-008 example data corrected
+    source: declared
+  - task: T03
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T04
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T05
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T06
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  decisions:
+  - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
+    decision: adapt
+state: implemented
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: 6a5b969a21d178713b860a23ed9237d6cba2d81b
+    tested: 4abd861084d178e047f56623a24c04c742ba4b51
+independent_review: &id001
+  examined:
+  - plan.yaml phases exercise_api, privacy, response_shapes (paths, tests, test_links,
+    verification_parts, regression)
+  - plan.md shared context and local decisions 1-21, including the third-review decisions
+    17-21 for D24
+  - cases EXC-003..EXC-014 and EXC-022 in delta_EXC.md and decisions.md D03-D07, D12,
+    D15, D16, D20, D22, D24
+  - contracts exercises-api, routines-api, session-api, history-api (frozen revision
+    877ed140) and progress-api
+  - 'pinned code at ee2508ef: app/catalog/{router,seed}.py, app/models.py Exercise,
+    app/name_key.py, app/routines/{service,snapshot}.py, app/workouts/{service,router}.py,
+    app/history/service.py, app/progress/{records,router}.py, app/ai/{read_tools,action_proposals}.py,
+    app/errors.py, app/seed_demo.py, contracts.lock'
+  - 'existing tests: test_rtn, test_rtn_openapi, test_ses, test_ses_openapi, test_his,
+    test_progress_openapi, test_ai_actions, test_ai_chat, test_dem, test_migrations,
+    test_auth_contract'
+  evidence:
+  - 'Coverage: each of the 13 cases appears in verification_parts with one test; test
+    names equal test_<title in snake case> (D15); the 13 test_links are split 10/2/1
+    across the three phases.'
+  - 'EXC-007/EXC-008/EXC-022 data checked in seed.py: ''Press banca'', ''Extension
+    de tríceps'', ''Remo con barra'' exist; ''Press de banca'' and ''Press banca con
+    pausa'' do not, so D04/D05 give 201 for both; the old example ''Press banca agarre
+    cerrado'' (close-grip-bench-press) is gone.'
+  - 'Consumers of exercises in the pinned code: routines.service (detail/save/duplicate),
+    routines.snapshot (copies ids only), workouts.service (detail/save/finished_detail/last_time),
+    history.service, progress.records (names/exercise_list/exercise_progression/new_records),
+    ai.read_tools.find_exercise, ai.action_proposals._routine (select(Exercise) over
+    all rows) and ai.turn prompt. All are covered by phases privacy and response_shapes;
+    progress schemas expose no slug, so no change is needed there.'
+  - 'Persisted data: models.Exercise already has member_id, kind, name_key, archived_at,
+    created_at, updated_at and both partial unique indexes (T01 migration 0015). The
+    plan adds no migration and declares what rows the API writes (decision 14); changes_data=false
+    is correct. I found no code path deleting members or exporting data that would
+    collide with the new member_id foreign key.'
+  - 'Existing tests the plan touches are declared: test_rtn.py::test_the_seed_has_unique_slugs_and_hides_muscle_and_equipment
+    (keys {id,slug,name}), test_rtn_openapi.py (/api/exercises gets get and post;
+    ExerciseResponse properties), test_ses.py lines 338 and 452 (last-time 204 to
+    404). Others stay green: test_ses_openapi only needs 200/204 present, test_ai_actions
+    uses /api/exercises json()[0] id and name, test_ai_chat and test_his use slug/name
+    of catalog exercises, test_dem reads slugs of catalog exercises, test_auth_contract
+    is kept passing by the contracts.lock update.'
+  - Order of checks in PUT (404, catalog_exercise, exercise_archived, invalid_exercise,
+    duplicate_name) is consistent with the contract table and with EXC-012/EXC-014
+    (catalog 409 before validation, archived 409 without change). Duplicates versus
+    catalog plus own archived rows is enforced by the service as D16 requires, and
+    IntegrityError is handled in POST and PUT (decisions 4 and 15).
+  - Scope anticipated from T03/T04 (library, base GET detail, DELETE/restore guards
+    with 501 for the owner) is explicitly declared in decision 1 and 21 and tested
+    within EXC-003/EXC-010/EXC-012; the detail without used/routines/summary and the
+    delete/restore for the owner are left to T04/T03 with a finding noted. exercise_archived
+    422 in routines and drafts is T03 (EXC-016..019) and not required by T02 cases.
+  conclusion: 'The plan covers the reviewed scope: the three phases together implement
+    and test EXC-003 to EXC-014 and EXC-022, address every exercise consumer found
+    in the pinned code, change no persisted data beyond rows the API writes on the
+    already migrated schema, and declare the tests that must change. No blocking findings.
+    Limits: static review of code and plans only; I did not run the suite, and semantic
+    completeness of the later implementation is not proven by this review. Cosmetic
+    note only: decision 8 appears after decision 12 in plan.md.'
+  data_changes: []
+phase_reviews:
+  exercise_api:
+    fingerprint: a7cdaec735d1fba4f767e626b74c494192a7a1def6493fc06bbcf35ed1f13560
+    review: *id001
+  privacy:
+    fingerprint: 6e27d208ca0d5c6211a71db7912478afda1b2ee1f4cae99b45f1b02bbac5421c
+    review: *id001
+  response_shapes:
+    fingerprint: f0c9a899b4d5a286e0238e82723fc61f46a5535e13c641893aa5d1b46545137a
+    review: *id001
+markdown_sha256: df548a43dd4a929755085e70f5a2386b7482cf086a9ab6d0e9269d90b01ff2c7
+completed_phases:
+- exercise_api
+- privacy
+- response_shapes
+plan_check:
+  tested: a73cfd933060e8bc91ee19a195e0a4a244cb2556
+  markdown_sha256: df548a43dd4a929755085e70f5a2386b7482cf086a9ab6d0e9269d90b01ff2c7
+  review:
+    examined:
+    - plan.md and plan.yaml phases exercise_api, privacy, response_shapes
+    - diff of commit a73cfd9 (app/catalog, routines, workouts, history, progress,
+      ai, tests, contracts.lock)
+    - suite attempt b1f5b36421c747f8 (complete) and the local full run of 423 passed
+    evidence:
+    - 'exercise_api: app/catalog/service.py + router + schemas implement picker, library
+      (source/archived/422), create with validation and duplicate rules (catalog and
+      own, archived included, IntegrityError handled in create and update), PUT with
+      404/409 catalog/409 archived/422/409 duplicate order and name_key recompute,
+      GET one with string ids, DELETE/restore guards with 501 for the owner; tests/test_exc.py
+      has one non-parametrized test per case EXC-003..EXC-012, EXC-014 with the D15
+      names; test_rtn.py and test_rtn_openapi.py updated to the new picker shape and
+      routes'
+    - 'privacy: routines.save and workouts.save validate ids with scope(member) giving
+      422 unknown_exercise; last_time and progress exercise_progression give 404 for
+      a foreign or unknown exercise (test_ses.py asserts updated 204 to 404); read_tools.find_exercise
+      and action_proposals._routine filter by owner and exclude archived; turn.py
+      prompt text updated; EXC-010 and EXC-022 tests cover these'
+    - 'response_shapes: slug nullable plus custom and archived in routine, draft,
+      finished and History exercise schemas and services; EXC-013 asserts them and
+      the rename across routine, draft, session detail, records and progression'
+    - 'Deviation from plan decision 7: only contracts/exercises-api.md and its contracts.lock
+      entry were added (the harness synchronizes and owns exactly those files and
+      blocks if they are edited); the copies of routines-api, session-api and history-api
+      and their lock entries were left unchanged, so test_auth_contract still passes.
+      No behavior is untested because of it.'
+    conclusion: All three phases are implemented and tested as planned; the full suite
+      passes (423 tests). The only departure from the plan is not updating the routines/session/history
+      contract copies and lock entries, since the harness owns the synchronized contract
+      files and only exercises-api is pinned by this task's contract points.
+tested: a73cfd933060e8bc91ee19a195e0a4a244cb2556
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: b1f5b36421c747f8
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: a73cfd933060e8bc91ee19a195e0a4a244cb2556
+    contracts:
+      contracts:
+        exercises-api:
+          path: exercises-api.md
+          revision: 877ed140cb5cca1624d38586fec707a289180a89
+          sha256: 0e4a35d7e519970a6bd5806fc32bcb62f5cbe95e0a090fa82f6511328cbb4968
+      points:
+        EXC-003/task-part: 53436893629b51adb0c8cf9068ef369458e4980e9a1a6a26c857cd2c04f90e4e
+        EXC-004/task-part: 8f15a31c1206d01a1e547f6b5a6885582efbb2c21261bcaaf72896da1436509e
+        EXC-005/task-part: 81570b97b19714608cc2d65bebb916ef03a679a8a04b4a6cd31fc7e0b78ca2f0
+        EXC-006/task-part: e5053fc0f2836aea72fddb396460393a749eb376d9d6e020478cf01ef27dfec4
+        EXC-007/task-part: 3d5ac978a2accd14866698ce0be91f93bb7a335491f2bdd399301c02427d95f9
+        EXC-008/task-part: 519878f882dd6b680218fe92b31f0dba489db6418a807ec0ef9e27bb8201cd0e
+        EXC-009/task-part: 80c40459a6627c95125fb574f18a05ea18ee0c763ae241365e20c900d878d502
+        EXC-010/task-part: a4562af686bdad22ddadc16b870eb82cb9dbeb9089eab0bf052b035bbadcc895
+        EXC-011/task-part: 8e16b2361d6d00dd62aed03b19e391f63bd3cd9c0b36c785b06d5b64476e02e1
+        EXC-012/task-part: bed3def576676effbe7d1ff4d1a25fda420fc1b8bae9605db90397c0f87d6c22
+        EXC-014/task-part: b466e1d066f68b184d1151085ac36b87cf05577968146973ade94629f0d93d08
+        EXC-013/task-part: 64c3e874b9d5843fae1102bb813fed57986c4a6003d81f596129becaacb9b65a
+        EXC-022/task-part: 37a4adc97abec1b5050774dbbabb18ec888686ff91b6ae98a9a0574a613d2c81
+        TASK/phase-exercise_api: f39b6dd3d3dd071ae611c63c1e1307fdb343b7cdd90628d0b1712962a8afc8fa
+        TASK/phase-privacy: b884b5f5365c9da2f044c6980f8aae637a391301fd7d372ab8d2e42d1f252adf
+        TASK/phase-response_shapes: 19c97640b4c1a318e75d4b4393d31985e0d751cd01979c7f0349afbceecf71d0
+    environment: {}
+  reports:
+    junit-0.xml: e8acac556a01e02ca18e94af469443450dc5b9be8a95401500b6b95a784530d3
+  log: 7846c70bc5f162e6d96745070a598678a67530b1e3db526973f72034e23fc36d
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-04-03-exercises-free-session-T02-fitos-backend/ff57f4ea05940a558ab339a0291931763e440bc57e892beda3d735fb9a7f42db/b1f5b36421c747f8

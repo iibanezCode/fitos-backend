@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import clock
 from app.history.service import figures, visible
+from app.catalog.service import scope
 from app.models import Exercise, NutritionEntry, NutritionFood, WorkoutSession
 from app.nutrition.calc import today
 from app.progress.service import local_zone
@@ -143,6 +144,7 @@ def find_exercise(db: Session, member, arguments: dict) -> ToolResult:
     if not isinstance(query, str) or not query.strip():
         return ToolResult('find_exercise', data={'matches': [], 'matched': False, 'query': ''})
     rows = db.scalars(select(Exercise).where(
+        scope(member), Exercise.archived_at.is_(None),
         func.lower(Exercise.name).like(f'%{_like(query)}%', escape='\\')).order_by(
         func.lower(Exercise.name), Exercise.id).limit(10)).all()
     matches = [{'id': str(row.id), 'name': row.name, 'slug': row.slug} for row in rows]

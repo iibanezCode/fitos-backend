@@ -46,7 +46,7 @@ def finish(data: FinishRequest, member=Depends(current_member), db: Session = De
 
 
 @router.get('/exercises/{exercise_id}/last-time', response_model=LastTimeResponse,
-            responses={204: {'description': 'No finished session'}})
-def last_time(exercise_id: UUID, member=Depends(current_member), db: Session = Depends(get_db)):
+            responses={204: {'description': 'No finished session'}, 404: {'description': 'Unknown exercise'}})
+def last_time(exercise_id: str, member=Depends(current_member), db: Session = Depends(get_db)):
     result = service.last_time(db, member, exercise_id)
     return result if result is not None else Response(status_code=204)
