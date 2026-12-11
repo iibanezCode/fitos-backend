@@ -2,9 +2,9 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
-from app.progress import body, measurements, records, service, target
+from app.progress import body, cardio, measurements, records, service, target
 from app.progress.measurements import raw_body
-from app.progress.schemas import (BodyProgress, ExerciseProgression, ExerciseRef, Measurement, MeasurementList, Target, TodaySession,
+from app.progress.schemas import (BodyProgress, CardioProgress, ExerciseProgression, ExerciseRef, Measurement, MeasurementList, Target, TodaySession,
                                   RecordsResponse, TrainingProgress, VolumeResponse, WeekProgress)
 from app.security.csrf import csrf_dependency
 
@@ -103,3 +103,8 @@ def progress_exercise(exercise_id: str, member=Depends(current_member), db: Sess
 @router.get('/progress/volume', response_model=VolumeResponse)
 def progress_volume(member=Depends(current_member), db: Session = Depends(get_db)):
     return records.weekly_volume(db, member)
+
+
+@router.get('/progress/cardio', response_model=CardioProgress)
+def progress_cardio(member=Depends(current_member), db: Session = Depends(get_db)):
+    return cardio.cardio_progress(db, member)

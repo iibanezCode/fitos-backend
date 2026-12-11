@@ -109,7 +109,7 @@ def exercise_progression(db, member, exercise_id):
     except ValueError:
         raise ApiError(404, 'not_found')
     exercise = db.scalar(select(Exercise).where(Exercise.id == identity, scope(member)))
-    if exercise is None:
+    if exercise is None or exercise.kind == 'cardio':
         raise ApiError(404, 'not_found')
     rows, zone = in_window([row for row in set_rows(db, member) if row[1] == identity], member)
     per_session = {}
@@ -131,7 +131,7 @@ def weekly_volume(db, member):
                                                   sessions=0, volume_kg=Decimal(0))
              for index in range(WEEKS)}
     sessions = db.scalars(select(WorkoutSession).where(
-        WorkoutSession.member_id == member.id, *visible())).all()
+        WorkoutSession.member_id == member.id, WorkoutSession.kind == 'strength', *visible())).all()
     for session in sessions:
         week = weeks.get(streak.monday_of(local_date(session, zone)))
         if week is not None:
