@@ -154,9 +154,55 @@ review:
     decision: adapt
   - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
     decision: adapt
-state: draft
+state: planned
 dependencies:
   T01:
     repo: fitos-backend
     commit: cbaa816a7825a40cac81527ec3a6bddc81aaa44f
     tested: ce7aff529f6478a4ca37e881e4da1525c56c860e
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phases contract_pin and com_tests, verification_parts,
+    regression)
+  - request.json (task T07, decisions, pinned dependencies, data_review candidates
+    empty)
+  - 'fitos-backend at 3a37a51: contracts/community-api.md, contracts.lock, app/community/service.py,
+    tests/test_com.py, tests/test_auth_contract.py, alembic/versions'
+  - 'fitos-docs at b764aa0: propose/14-community/propose.yaml (T07), decisions.md
+    (D13, D33), spec-deltas/delta_COM.md (COM-001..COM-011 titles); contract at b7232ea'
+  evidence:
+  - git show 3a37a51:contracts/community-api.md sha256 = f5af0f9429e409bc318c94137a99de3ec066818693aa276ed223e81909df5765,
+    equal to the fitos-docs copy at b7232ea and to contracts.lock community-api.md
+    entry (revision b7232ea..., same sha256).
+  - Contract line 18 states 422 invalid_handle body {error:{code:'invalid_handle',
+    reason}} with reason length|format|reserved; service.validate_handle raises ApiError(422,'invalid_handle',
+    reason=...) for length, format, reserved; test_an_invalid_handle_is_rejected compares
+    the full body for ab, 31 chars, 1ana, ana.fit, _ana, admin and checks the handle
+    stays None.
+  - 'All 11 test names in verification_parts exist in tests/test_com.py at base with
+    classname tests.test_com, and match the D13 convention (test_<title snake case>):
+    e.g. test_a_handle_is_set_and_stored_in_lowercase ... test_the_avatar_is_generated_initials.
+    Titles match delta_COM.md COM-001..COM-011 one to one.'
+  - tests/test_auth_contract.py::test_contract_copies_match_the_lock exists and hashes
+    every lock entry, so the contract_pin link is valid. Task definition in plan.yaml
+    equals propose.yaml T07 (depends_on T01, addresses T01, cases COM-001..011); dependency
+    pin T01 matches the request.
+  - Alembic head is 0020_reports; plan declares no migration and changes_data false
+    in both phases. The request data_review candidates are empty and the work only
+    confirms a contract copy, a lock entry and test links, so no persisted data is
+    touched. Decisions for T02 findings are owned by T03/T04/T06/T08 in D33 and propose.yaml,
+    not by T07.
+  conclusion: 'The plan covers COM-001..COM-011 with exact existing test links, correctly
+    describes that the pin and behavior already match the corrected contract, and
+    declares no data change; no gaps found. Limit: I did not execute the test suite,
+    only inspected sources at the pinned SHAs.'
+  data_changes: []
+phase_reviews:
+  contract_pin:
+    fingerprint: 54fe0e44928ab315f5d954e86f488686925e1cce7800cf436c6e8fab5021e545
+    review: *id001
+  com_tests:
+    fingerprint: c30e08e1cc97669de7e26ce65aa9cd108c76f69d3913055acdcd3e7d1bc63f5c
+    review: *id001
+markdown_sha256: f6ce89e8d8b181267c7b41b03e9e15e48a8e2673c568d9846da75cdea0883eaf
+completed_phases: []
