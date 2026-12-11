@@ -13,3 +13,17 @@ findings:
     - fitos-backend
   blocks: false
   actor: Igor Ibañez
+- id: fitos-backend-T03-F91a1cef1b4694ffc9faf5ffb567daec6
+  summary: Arrancar un borrador desde una rutina de cardio falla (T05)
+  evidence: 'app/routines/snapshot.start_from_routine itera range(row.target_sets)
+    con target_sets nulo en rutinas de cardio, ahora creables desde T03: POST /sessions/draft
+    con routine_id de cardio daria 500. El borrador de cardio es de T05 (session-api);
+    T05 debe manejarlo. Ningun caso de T03 lo cubre.'
+  repo: fitos-backend
+  task: T03
+  source: d92fc1ee6c245c72dac7c558568035541bb05778
+  affected:
+  - - T05
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez
