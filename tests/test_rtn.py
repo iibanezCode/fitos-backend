@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app import clock
-from app.models import (Exercise, Member, Routine, RoutineExercise, WorkoutSession,
+from app.models import (Exercise, Member, Routine, RoutineExercise, WorkoutCardioEntry, WorkoutSession,
                         WorkoutSessionExercise, WorkoutSessionSet)
 from app.routines.snapshot import start_from_routine
 from tests.test_acc_profile import signed_in
@@ -311,3 +311,131 @@ def test_an_archived_exercise_does_not_block_the_routine(member_client, engine, 
     assert result.status_code == 201, result.text
     item = result.json()['exercises'][0]
     assert item['exercise_id'] == custom and item['archived'] is True and item['custom'] is True
+
+
+def cardio_id(client, name):
+    return next(e['id'] for e in client.get('/api/exercises', params={'q': name, 'kind': 'cardio'}).json() if e['name'] == name)
+
+
+def cardio_body(client, name='Rodaje suave', items=None):
+    running, walking = cardio_id(client, 'Correr'), cardio_id(client, 'Caminar')
+    return {'name': name, 'kind': 'cardio', 'exercises': items if items is not None else [
+        {'exercise_id': running, 'target_duration_s': 1800, 'target_distance_km': 5},
+        {'exercise_id': walking, 'target_duration_s': 600}]}
+
+
+def post_routine(client, data):
+    return client.post('/api/routines', json=data, headers=headers(client))
+
+
+def error(result, status=422):
+    assert result.status_code == status, result.text
+    return result.json()['error']
+
+
+def test_a_member_creates_a_cardio_routine(member_client):
+    strength = create(member_client, 'Fuerza')
+    running, walking = cardio_id(member_client, 'Correr'), cardio_id(member_client, 'Caminar')
+    result = post_routine(member_client, cardio_body(member_client))
+    assert result.status_code == 201, result.text
+    routine = result.json()
+    assert routine['name'] == 'Rodaje suave' and routine['kind'] == 'cardio'
+    assert [(e['exercise_id'], e['name'], e['target_duration_s'], e['target_distance_km'],
+             e['target_sets'], e['target_reps']) for e in routine['exercises']] == [
+        (running, 'Correr', 1800, 5.0, None, None), (walking, 'Caminar', 600, None, None, None)]
+    assert member_client.get('/api/routines/' + routine['id']).json() == routine
+    listed = {r['id']: r for r in member_client.get('/api/routines').json()}
+    assert listed[routine['id']]['kind'] == 'cardio' and listed[routine['id']]['exercise_count'] == 2
+    assert listed[strength['id']]['kind'] == 'strength' and strength['kind'] == 'strength'
+    assert [(e['target_duration_s'], e['target_distance_km']) for e in strength['exercises']] == [(None, None)] * 3
+
+
+def test_a_cardio_item_needs_a_valid_target(member_client, engine):
+    running = cardio_id(member_client, 'Correr')
+    ok = {'exercise_id': running, 'target_duration_s': 600}
+    for item, field_codes in [
+            ({'exercise_id': running}, [('target_duration_s', 'required'), ('target_distance_km', 'required')]),
+            ({'exercise_id': running, 'target_duration_s': 59}, [('target_duration_s', 'range')]),
+            ({'exercise_id': running, 'target_duration_s': 86401}, [('target_duration_s', 'range')]),
+            ({'exercise_id': running, 'target_distance_km': 0}, [('target_distance_km', 'range')]),
+            ({'exercise_id': running, 'target_distance_km': 1000.01}, [('target_distance_km', 'range')]),
+            ({'exercise_id': running, 'target_distance_km': 5.123}, [('target_distance_km', 'decimals')])]:
+        data = cardio_body(member_client, items=[ok, item])
+        failure = error(post_routine(member_client, data))
+        assert failure['code'] == 'invalid_target' and failure['item_index'] == 1
+        assert [(f['field'], f['code']) for f in failure['fields']] == field_codes
+    assert post_routine(member_client, cardio_body(member_client, items=[
+        {'exercise_id': running, 'target_duration_s': 60, 'target_distance_km': 1000}])).status_code == 201
+    with Session(engine) as db:
+        assert db.query(Routine).count() == 1 and db.query(RoutineExercise).count() == 1
+
+
+def test_a_routine_accepts_only_exercises_of_its_kind(member_client, engine):
+    bench, running = ex_id(member_client, 'Press banca'), cardio_id(member_client, 'Correr')
+    wrong_cardio = cardio_body(member_client, items=[{'exercise_id': bench, 'target_duration_s': 600}])
+    failure = error(post_routine(member_client, wrong_cardio))
+    assert failure['code'] == 'wrong_kind' and failure['exercise_ids'] == [bench]
+    wrong_strength = body(member_client, 'Fuerza'); wrong_strength['exercises'][0]['exercise_id'] = running
+    failure = error(post_routine(member_client, wrong_strength))
+    assert failure['code'] == 'wrong_kind' and failure['exercise_ids'] == [running]
+    with Session(engine) as db:
+        assert db.query(Routine).count() == 0
+    cardio = post_routine(member_client, cardio_body(member_client)).json()
+    strength = create(member_client, 'Fuerza')
+    assert error(member_client.put('/api/routines/' + cardio['id'], json=wrong_cardio, headers=headers(member_client)))['code'] == 'wrong_kind'
+    assert error(member_client.put('/api/routines/' + strength['id'], json=wrong_strength, headers=headers(member_client)))['code'] == 'wrong_kind'
+    assert member_client.get('/api/routines/' + cardio['id']).json() == cardio
+    assert member_client.get('/api/routines/' + strength['id']).json() == strength
+    default = body(member_client, 'Sin tipo')
+    created = post_routine(member_client, default)
+    assert created.status_code == 201 and created.json()['kind'] == 'strength'
+    email = member_email(engine)
+    with Session(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == email))
+        archived = Exercise(member_id=member.id, name='Pista', name_key='pista', kind='cardio',
+                            archived_at=clock.now())
+        db.add(archived)
+        db.commit()
+        archived_id = str(archived.id)
+    default['exercises'][0]['exercise_id'] = archived_id
+    failure = error(post_routine(member_client, default))
+    assert failure['code'] == 'exercise_archived' and failure['exercise_ids'] == [archived_id]
+
+
+def test_the_kind_of_a_routine_cannot_change_and_a_duplicate_keeps_it(member_client, engine):
+    routine = post_routine(member_client, cardio_body(member_client)).json()
+    changed = cardio_body(member_client)
+    changed['kind'] = 'strength'
+    assert error(member_client.put('/api/routines/' + routine['id'], json=changed, headers=headers(member_client)))['code'] == 'kind_not_editable'
+    assert member_client.get('/api/routines/' + routine['id']).json() == routine
+    changed['kind'] = 'yoga'
+    assert error(post_routine(member_client, changed))['code'] == 'invalid_kind'
+    same = cardio_body(member_client, name='Rodaje largo')
+    result = member_client.put('/api/routines/' + routine['id'], json=same, headers=headers(member_client))
+    assert result.status_code == 200 and result.json()['kind'] == 'cardio'
+    del same['kind']
+    assert member_client.put('/api/routines/' + routine['id'], json=same, headers=headers(member_client)).json()['kind'] == 'cardio'
+    routine = post_routine(member_client, cardio_body(member_client)).json()
+    copy = member_client.post(f"/api/routines/{routine['id']}/duplicate", headers=headers(member_client))
+    assert copy.status_code == 201, copy.text
+    copy = copy.json()
+    assert copy['id'] != routine['id'] and copy['name'] == 'Rodaje suave (copia)'
+    assert copy['kind'] == 'cardio' and copy['archived'] is False
+    assert copy['exercises'] == routine['exercises']
+
+
+def test_a_cardio_session_is_not_saved_as_a_routine(member_client, engine, fake_clock):
+    email, running = member_email(engine), UUID(cardio_id(member_client, 'Correr'))
+    with Session(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == email))
+        session = WorkoutSession(member_id=member.id, routine_name='Cardio', kind='cardio',
+                                 started_at=fake_clock.now(), finished_at=fake_clock.now())
+        db.add(session)
+        db.flush()
+        db.add(WorkoutCardioEntry(session_id=session.id, position=0, exercise_id=running, duration_s=1800))
+        session_id = session.id
+        db.commit()
+    error_ = error(save_as_routine(member_client, session_id))
+    assert error_['code'] == 'unsupported_kind'
+    with Session(engine) as db:
+        assert db.query(Routine).count() == 0

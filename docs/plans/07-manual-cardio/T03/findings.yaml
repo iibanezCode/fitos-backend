@@ -1,0 +1,42 @@
+findings:
+- id: fitos-backend-T03-Ff6ab4ee4cbfd46e9b80261901786c6b1
+  summary: El asistente de IA sigue ofreciendo ejercicios de cardio (no bloqueante;
+    D11 deja la IA fuera)
+  evidence: app/ai/read_tools.py ~146 (find_exercise) y app/ai/action_proposals.py
+    ~75 no filtran por kind. Una propuesta aplicada con POST /routines la rechaza
+    wrong_kind desde T03. Sin cambios por D11.
+  repo: fitos-backend
+  task: T03
+  source: 7ba0fff23ff5918f3386c576f4547b9650e6d846
+  affected:
+  - - T03
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez
+- id: fitos-backend-T03-F91a1cef1b4694ffc9faf5ffb567daec6
+  summary: Arrancar un borrador desde una rutina de cardio falla (T05)
+  evidence: 'app/routines/snapshot.start_from_routine itera range(row.target_sets)
+    con target_sets nulo en rutinas de cardio, ahora creables desde T03: POST /sessions/draft
+    con routine_id de cardio daria 500. El borrador de cardio es de T05 (session-api);
+    T05 debe manejarlo. Ningun caso de T03 lo cubre.'
+  repo: fitos-backend
+  task: T03
+  source: d92fc1ee6c245c72dac7c558568035541bb05778
+  affected:
+  - - T05
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez
+- id: fitos-backend-T03-Fd604b79f2700493f90b6536c6ae9a586
+  summary: Borradores de fuerza siguen aceptando ids de cardio (T05)
+  evidence: 'app/workouts/service.py ~117 no comprueba kind: T05 debe anadir wrong_kind
+    en borradores conservando exercise_archived por delante de wrong_kind (EXC-041
+    de T02 y RTN-028 de T03 lo ejercitan).'
+  repo: fitos-backend
+  task: T03
+  source: d1dc7e06e9ab0568e25fb38858ef6c528393ee2f
+  affected:
+  - - T05
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez
