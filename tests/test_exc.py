@@ -265,10 +265,9 @@ def test_another_member_cannot_reach_a_custom_exercise(member_client, client_fac
     result = save(other, data)
     assert result.status_code == 422 and result.json() == {'error': {'code': 'unknown_exercise'}}
     assert member_client.get(f'{EX}/{identity}').json()['name'] == 'Remo Pendlay'
-    # the owner's delete and restore are not implemented yet and change nothing
-    assert member_client.delete(f'{EX}/{identity}', headers=headers(member_client)).status_code == 501
-    assert member_client.post(f'{EX}/{identity}/restore', headers=headers(member_client)).status_code == 501
+    # none of the foreign attempts changed the exercise; restoring an active one is a no-op
     assert member_client.get(f'{EX}/{identity}').json() == mine
+    assert member_client.post(f'{EX}/{identity}/restore', headers=headers(member_client)).json() == mine
     # the assistant never resolves another member's exercise, nor an archived one
     from app.ai.action_proposals import _routine
     from app.models import Member
@@ -373,3 +372,120 @@ def test_the_picker_offers_the_catalog_and_the_own_exercises(member_client, clie
     assert by_name['Remo con barra']['custom'] is False
     assert by_name['Remo Pendlay'] == {'id': mine['id'], 'slug': None, 'name': 'Remo Pendlay', 'custom': True}
     assert all(set(r) == {'id', 'slug', 'name', 'custom'} for r in rows)
+
+
+def routine_with(client, ids, name='Rutina propia'):
+    result = client.post('/api/routines', headers=headers(client), json={'name': name, 'exercises': [
+        {'exercise_id': i, 'target_sets': 2, 'target_reps': 8} for i in ids]})
+    assert result.status_code == 201, result.text
+    return result.json()
+
+
+def delete_exercise(client, identity):
+    result = client.delete(f'{EX}/{identity}', headers=headers(client))
+    assert result.status_code == 200, result.text
+    return result.json()
+
+
+def test_an_unused_exercise_is_deleted_for_good(member_client):
+    identity = make(member_client).json()['id']
+    assert delete_exercise(member_client, identity) == {'outcome': 'deleted', 'exercise': None}
+    assert member_client.get(f'{EX}/{identity}').status_code == 404
+    assert 'Remo Pendlay' not in library_names(member_client) and 'Remo Pendlay' not in picker_names(member_client)
+    assert make(member_client).status_code == 201
+
+
+def test_a_used_exercise_is_archived_and_kept_where_it_is_used(member_client):
+    identity = make(member_client).json()['id']
+    routine = routine_with(member_client, [identity], 'Pecho y espalda')
+    draft = start(member_client, routine)
+    data = payload(draft)
+    data['exercises'][0]['sets'][0] = {'weight_kg': 50, 'reps': 10, 'completed': True}
+    assert save(member_client, data).status_code == 200
+    finished = finish_request(member_client, read_draft(member_client)['version']).json()['session']
+    result = delete_exercise(member_client, identity)
+    assert result['outcome'] == 'archived' and result['exercise']['archived'] is True
+    assert result['exercise']['id'] == identity and result['exercise']['name'] == 'Remo Pendlay'
+    assert 'Remo Pendlay' not in picker_names(member_client) and 'Remo Pendlay' not in library_names(member_client)
+    assert library_names(member_client, archived='true') == ['Remo Pendlay']
+    kept = member_client.get(f"/api/routines/{routine['id']}").json()['exercises'][0]
+    assert kept['name'] == 'Remo Pendlay' and kept['archived'] is True and kept['custom'] is True
+    detail = member_client.get(f"/api/sessions/{finished['id']}").json()['session']['exercises'][0]
+    assert detail['name'] == 'Remo Pendlay' and detail['archived'] is True
+
+
+def test_a_deleted_routine_or_a_draft_also_makes_an_exercise_archive(member_client):
+    old = make(member_client, 'Remo viejo').json()['id']
+    held = make(member_client, 'Remo en borrador').json()['id']
+    gone = routine_with(member_client, [old], 'Borrada')
+    assert member_client.delete(f"/api/routines/{gone['id']}", headers=headers(member_client)).status_code == 204
+    assert delete_exercise(member_client, old)['outcome'] == 'archived'
+    draft = start(member_client, routine_with(member_client, [next(
+        e['id'] for e in member_client.get(EX).json() if e['slug'] == 'bench-press')], 'Base'))
+    data = payload(draft)
+    data['exercises'].append({'exercise_id': held, 'notes': None, 'sets': [{'weight_kg': 0, 'reps': 0, 'completed': False}]})
+    assert save(member_client, data).status_code == 200
+    assert delete_exercise(member_client, held)['outcome'] == 'archived'
+    assert held in [e['exercise_id'] for e in read_draft(member_client)['exercises']]
+
+
+def test_an_archived_exercise_cannot_be_added_but_is_kept_where_it_is(member_client):
+    identity = make(member_client).json()['id']
+    held = routine_with(member_client, [identity], 'Con archivado')
+    start(member_client, held)
+    assert delete_exercise(member_client, identity)['outcome'] == 'archived'
+    refused = {'error': {'code': 'exercise_archived', 'exercise_ids': [identity]}}
+    created = member_client.post('/api/routines', headers=headers(member_client), json={'name': 'Nueva', 'exercises': [
+        {'exercise_id': identity, 'target_sets': 1, 'target_reps': 5}]})
+    assert created.status_code == 422 and created.json() == refused
+    # the routine and the draft that already hold it save unchanged
+    same = {k: held[k] for k in ('name', 'notes')} | {'exercises': [
+        {k: e[k] for k in ('exercise_id', 'target_sets', 'target_reps', 'notes')} for e in held['exercises']]}
+    again = member_client.put(f"/api/routines/{held['id']}", json=same, headers=headers(member_client))
+    assert again.status_code == 200 and again.json()['exercises'][0]['exercise_id'] == identity
+    draft = read_draft(member_client)
+    assert save(member_client, payload(draft)).status_code == 200
+    assert read_draft(member_client)['exercises'][0]['exercise_id'] == identity
+    # adding it to another routine or to a draft that does not hold it is refused
+    other = routine_with(member_client, [next(e['id'] for e in member_client.get(EX).json() if e['slug'] == 'bench-press')], 'Otra')
+    added = {'name': 'Otra', 'exercises': [
+        {'exercise_id': e['exercise_id'], 'target_sets': 1, 'target_reps': 5} for e in other['exercises']] + [
+        {'exercise_id': identity, 'target_sets': 1, 'target_reps': 5}]}
+    result = member_client.put(f"/api/routines/{other['id']}", json=added, headers=headers(member_client))
+    assert result.status_code == 422 and result.json() == refused
+    assert member_client.delete('/api/sessions/draft', headers=headers(member_client)).status_code == 204
+    data = payload(start(member_client, other))
+    data['exercises'].append({'exercise_id': identity, 'notes': None, 'sets': [{'weight_kg': 0, 'reps': 0, 'completed': False}]})
+    result = save(member_client, data)
+    assert result.status_code == 422 and result.json() == refused
+
+
+def test_restoring_brings_the_exercise_back(member_client):
+    identity = make(member_client).json()['id']
+    routine_with(member_client, [identity])
+    assert delete_exercise(member_client, identity)['outcome'] == 'archived'
+    assert delete_exercise(member_client, identity)['outcome'] == 'archived'
+    for _ in range(2):
+        result = member_client.post(f'{EX}/{identity}/restore', headers=headers(member_client))
+        assert result.status_code == 200 and result.json()['archived'] is False
+    assert 'Remo Pendlay' in picker_names(member_client)
+    edited = member_client.put(f'{EX}/{identity}', json={'name': 'Remo Pendlay estricto'}, headers=headers(member_client))
+    assert edited.status_code == 200 and edited.json()['archived'] is False
+    routine_with(member_client, [identity], 'Otra rutina')
+
+
+def test_an_archived_name_stays_reserved(member_client):
+    identity = make(member_client).json()['id']
+    routine_with(member_client, [identity])
+    assert delete_exercise(member_client, identity)['outcome'] == 'archived'
+    result = make(member_client)
+    assert result.status_code == 409 and result.json()['error']['code'] == 'duplicate_name'
+    assert result.json()['error']['existing'] == {'id': identity, 'name': 'Remo Pendlay', 'custom': True, 'archived': True}
+
+
+def test_a_custom_exercise_survives_deleting_its_routine(member_client):
+    identity = make(member_client).json()['id']
+    routine = routine_with(member_client, [identity])
+    assert member_client.delete(f"/api/routines/{routine['id']}", headers=headers(member_client)).status_code == 204
+    assert 'Remo Pendlay' in library_names(member_client) and 'Remo Pendlay' in picker_names(member_client)
+    assert member_client.get(f'{EX}/{identity}').json()['archived'] is False

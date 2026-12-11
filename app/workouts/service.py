@@ -4,7 +4,7 @@ from sqlalchemy import select, update, delete
 from sqlalchemy.exc import IntegrityError
 from app import clock
 from app.errors import ApiError
-from app.catalog.service import scope, flags, get_visible
+from app.catalog.service import scope, flags, get_visible, archived_ids
 from app.models import Exercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
 from app.routines.service import owned
 from app.routines.snapshot import start_from_routine
@@ -82,6 +82,10 @@ def save(db, member, data):
     found = set(db.scalars(select(Exercise.id).where(Exercise.id.in_(ids), scope(member))))
     if found != ids:
         raise ApiError(422, 'unknown_exercise')
+    held = {row.exercise_id for row in ordered_exercises(db, draft)}
+    added = archived_ids(db, member, [row.exercise_id for row in data.exercises if row.exercise_id not in held])
+    if added:
+        raise ApiError(422, 'exercise_archived', exercise_ids=[str(identity) for identity in added])
     result = db.execute(update(WorkoutSession).where(
         WorkoutSession.id == draft.id, WorkoutSession.draft_of == member.id,
         WorkoutSession.version == data.base_version).values(version=WorkoutSession.version + 1)

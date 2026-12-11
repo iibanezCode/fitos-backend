@@ -1,7 +1,7 @@
 from sqlalchemy import select, func, delete
 from app import clock
 from app.errors import ApiError
-from app.catalog.service import scope, flags
+from app.catalog.service import scope, flags, archived_ids
 from app.models import Exercise, Routine, RoutineExercise, WorkoutSession
 
 
@@ -39,6 +39,10 @@ def save(db, member, data, routine=None):
     found = set(db.scalars(select(Exercise.id).where(Exercise.id.in_(ids), scope(member))))
     if found != ids:
         raise ApiError(422, 'unknown_exercise')
+    held = {row.exercise_id for row in ordered_exercises(db, routine)} if routine is not None else set()
+    added = archived_ids(db, member, [row.exercise_id for row in data.exercises if row.exercise_id not in held])
+    if added:
+        raise ApiError(422, 'exercise_archived', exercise_ids=[str(identity) for identity in added])
     if routine is None:
         routine = Routine(member_id=member.id, name=data.name, notes=data.notes)
         db.add(routine)
