@@ -4,7 +4,7 @@ from app.auth.deps import current_member
 from app.catalog import service
 from app.db import get_db
 from app.security.csrf import csrf_dependency
-from app.catalog.schemas import ExerciseFull, ExerciseResponse, LibraryResponse
+from app.catalog.schemas import ExerciseDeleteResponse, ExerciseFull, ExerciseResponse, LibraryResponse
 
 router = APIRouter(prefix='/api', tags=['catalog'], dependencies=[Depends(csrf_dependency)])
 
@@ -41,15 +41,13 @@ def replace(exercise_id: str, data: dict = Body(...), member=Depends(current_mem
     return service.update(db, member, exercise_id, data)
 
 
-@router.delete('/exercises/{exercise_id}',
-               responses={404: {'description': 'Exercise not found'}, 409: {'description': 'Catalog exercise'},
-                          501: {'description': 'Not implemented yet'}})
+@router.delete('/exercises/{exercise_id}', response_model=ExerciseDeleteResponse,
+               responses={404: {'description': 'Exercise not found'}, 409: {'description': 'Catalog exercise'}})
 def delete(exercise_id: str, member=Depends(current_member), db: Session = Depends(get_db)):
-    service.guard_only(db, member, exercise_id)
+    return service.delete(db, member, exercise_id)
 
 
-@router.post('/exercises/{exercise_id}/restore',
-             responses={404: {'description': 'Exercise not found'}, 409: {'description': 'Catalog exercise'},
-                        501: {'description': 'Not implemented yet'}})
+@router.post('/exercises/{exercise_id}/restore', response_model=ExerciseFull,
+             responses={404: {'description': 'Exercise not found'}, 409: {'description': 'Catalog exercise'}})
 def restore(exercise_id: str, member=Depends(current_member), db: Session = Depends(get_db)):
-    service.guard_only(db, member, exercise_id)
+    return service.restore(db, member, exercise_id)

@@ -21,3 +21,8 @@ class ExerciseFull(ExerciseResponse):
 
 class LibraryResponse(BaseModel):
     items: list[ExerciseFull]
+
+
+class ExerciseDeleteResponse(BaseModel):
+    outcome: str
+    exercise: ExerciseFull | None

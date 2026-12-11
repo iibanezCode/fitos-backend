@@ -1,0 +1,294 @@
+phases:
+- id: delete_restore
+  goal: 'DELETE and restore of a custom exercise: delete for good when nothing references
+    it, archive otherwise, restore'
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/catalog/service.py
+  - app/catalog/router.py
+  - app/catalog/schemas.py
+  - tests/test_exc.py
+  tests:
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_an_unused_exercise_is_deleted_for_good
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_used_exercise_is_archived_and_kept_where_it_is_used
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_deleted_routine_or_a_draft_also_makes_an_exercise_archive
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_restoring_brings_the_exercise_back
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_an_archived_name_stays_reserved
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_custom_exercise_survives_deleting_its_routine
+- id: archived_rules
+  goal: An archived exercise cannot be added to a routine or the draft but is kept
+    where it already is
+  review_depends_on:
+  - delete_restore
+  changes_data: false
+  paths:
+  - app/routines/service.py
+  - app/workouts/service.py
+  - tests/test_exc.py
+  tests:
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_an_archived_exercise_cannot_be_added_but_is_kept_where_it_is
+verification_parts:
+- case: EXC-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_an_unused_exercise_is_deleted_for_good
+- case: EXC-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_used_exercise_is_archived_and_kept_where_it_is_used
+- case: EXC-017
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_deleted_routine_or_a_draft_also_makes_an_exercise_archive
+- case: EXC-018
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_an_archived_exercise_cannot_be_added_but_is_kept_where_it_is
+- case: EXC-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_restoring_brings_the_exercise_back
+- case: EXC-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_an_archived_name_stays_reserved
+- case: EXC-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_a_custom_exercise_survives_deleting_its_routine
+schema: 1
+repo: fitos-backend
+task: T03
+proposal: 04-03-exercises-free-session
+revision: 6ef03ce3d832fb5ec54d3f40488e6dde7c06b018
+base: 6ab6dfab3b20d68581deff37d6e6ef1b3ce1b1ea
+agreement: cfc2237043533f9f462cf8795d92566dd374d23352b0469384a89a429bf3f06b
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: Delete or archive, restore and archived exercises in routines and drafts
+  depends_on:
+  - T02
+  cases:
+  - EXC-015
+  - EXC-016
+  - EXC-017
+  - EXC-018
+  - EXC-019
+  - EXC-020
+  - EXC-021
+review:
+  reason: Link the decision adapt to the blocking finding of EXC-008
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: EXC-008 example data corrected
+    source: declared
+  - task: T03
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T04
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T05
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T06
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  decisions:
+  - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
+    decision: adapt
+state: implemented
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: da60e1dcb0c2ddb616faf94a5dc460c05db958c4
+    tested: a73cfd933060e8bc91ee19a195e0a4a244cb2556
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phases delete_restore, archived_rules, verification_parts,
+    test_links, dependencies T02)
+  - delta_EXC.md cases EXC-015..EXC-021
+  - propose.yaml verification entries for EXC-015..EXC-021 and decisions D04, D08,
+    D09, D15, D22, D24
+  - contracts exercises-api.md (DELETE, restore, name rules, referenced definition),
+    routines-api.md and session-api.md (exercise_archived rules)
+  - pinned code 6ab6dfab at app/catalog/{service,router}.py, app/routines/service.py,
+    app/workouts/service.py, app/models.py, app/errors.py, tests/test_exc.py, app/ai
+  evidence:
+  - Test names in plan.yaml test_links and verification_parts match the propose.yaml
+    D15 names for all 7 cases (test_an_unused_exercise_is_deleted_for_good, test_a_used_exercise_is_archived_and_kept_where_it_is_used,
+    test_a_deleted_routine_or_a_draft_also_makes_an_exercise_archive, test_an_archived_exercise_cannot_be_added_but_is_kept_where_it_is,
+    test_restoring_brings_the_exercise_back, test_an_archived_name_stays_reserved,
+    test_a_custom_exercise_survives_deleting_its_routine), classname tests.test_exc,
+    suite default. No extra or missing test.
+  - 'Case-to-phase mapping: EXC-015/016/017/019/020/021 in delete_restore, EXC-018
+    in archived_rules; the plan sections restate each Given/When/Then faithfully (outcome
+    deleted with exercise null, archived flag, 404 after delete, name reuse, name
+    reserved with existing.archived true, double restore).'
+  - 'Pinned code: catalog/service.py has guard_only returning 501 and router declares
+    501, both to be replaced by delete_exercise/restore_exercise as the plan states;
+    find_duplicate already counts archived rows (EXC-020 relies on existing behavior
+    plus DELETE); serialize/flags already expose archived so routine and session detail
+    carry the archived flag (EXC-016).'
+  - 'D08 referenced definition: only routine_exercises.exercise_id and workout_session_exercises.exercise_id
+    are foreign keys to exercises.id (models.py lines 85 and 111); routine and session
+    deletes are soft (deleted_at), but the draft save and discard hard-delete session
+    exercise rows (delete_children), which is consistent with the plan''s rule (a
+    draft counts only while it holds the exercise). The IntegrityError fallback to
+    archive covers concurrent writes.'
+  - routines.service.save and workouts.service.save currently only raise unknown_exercise;
+    the plan adds exercise_archived after unknown_exercise (routines-api and session-api
+    list both; PUT keeps an already listed archived exercise; draft check placed before
+    the version check). The plan's order and the 'does not already hold' comparison
+    match both contracts.
+  - Existing test at tests/test_exc.py line 269-270 asserts 501 for the owner's delete/restore;
+    plan decision 8 explicitly adjusts it, and tests/test_exc.py is in the delete_restore
+    paths. archive_in_db helper exists for setup. test_an_archived_exercise_does_not_block_the_routine
+    (tests.test_rtn) belongs to another case and is correctly not claimed by T03.
+  - 'phase dependencies: archived_rules review_depends_on delete_restore is appropriate
+    because the EXC-018 test archives through DELETE; T02 pinned dependency (da60e1d,
+    tested a73cfd9) provides create/update/library/picker used by the tests.'
+  conclusion: 'The plan covers all of EXC-015..EXC-021 with the exact D15 test names,
+    correct phase ordering and contract-conformant behavior. No persisted-data change
+    beyond rows written by the API: no migration, schema unchanged (columns archived_at,
+    name_key and partial indexes already exist), so changes_data false is correct;
+    the hard DELETE only removes unreferenced rows and is declared in the plan. Minor
+    non-blocking observations: (1) if the implementation shares a helper for archived-id
+    lookup it would live in app/catalog/service.py, which is in delete_restore paths
+    but not archived_rules paths (acceptable since delete_restore precedes it); (2)
+    AI action proposals persist exercise_id in JSON payloads, but applying them goes
+    through the routine save which now answers 422 exercise_archived or unknown_exercise,
+    so no data migration is needed.'
+  data_changes: []
+phase_reviews:
+  delete_restore:
+    fingerprint: 209032d0f74c3513675cf033ceeb923a4ee0e82976de7095f114c5c499401587
+    review: *id001
+  archived_rules:
+    fingerprint: 0f2b146c9690bbf62bc10e0fb1956541fa162ccb8b106369c233a8839cbd8b14
+    review: *id001
+markdown_sha256: 9328b1832342dbc1ed0fd77f52452ec67e1d979b3b8c682b8425b9f4233d8fce
+completed_phases:
+- delete_restore
+- archived_rules
+plan_check:
+  tested: d2018b6d05a3e4386b6ea51e91272145f8b6858e
+  markdown_sha256: 9328b1832342dbc1ed0fd77f52452ec67e1d979b3b8c682b8425b9f4233d8fce
+  review:
+    examined:
+    - plan.md phases delete_restore and archived_rules
+    - git diff 6ab6dfa..d2018b6 (app/catalog/{service,router,schemas}.py, app/routines/service.py,
+      app/workouts/service.py, tests/test_exc.py)
+    - suite attempt 24d99800 junit report
+    evidence:
+    - 'delete_restore: catalog.service.delete/restore/is_referenced/archive replace
+      guard_only; router returns ExerciseDeleteResponse; tests for EXC-015,016,017,019,020,021
+      exist with exact D15 names in tests/test_exc.py and passed'
+    - 'archived_rules: routines.service.save and workouts.service.save raise 422 exercise_archived
+      {exercise_ids} only for archived ids not already held; EXC-018 test covers create,
+      PUT add, draft add refusals and unchanged saves'
+    - 'T02 test_another_member_cannot_reach_a_custom_exercise adjusted: 501 expectations
+      replaced by no-op restore check'
+    - full suite 442 passed locally and via the harness attempt; no migration or contract
+      file touched
+    conclusion: All planned phases and linked tests are implemented; no missing work
+      found.
+tested: d2018b6d05a3e4386b6ea51e91272145f8b6858e
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: 24d9980085464eec
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: d2018b6d05a3e4386b6ea51e91272145f8b6858e
+    contracts:
+      contracts: {}
+      points:
+        EXC-015/task-part: 1e270067b265a1042b0a4c0b13a4f60be8729b2ee5c6dc88199c20a59fc5387c
+        EXC-016/task-part: 6fd1ce4aadc25839b7300c9fa9fdaebe2d496dc8e6610828e14f849f0586e9bf
+        EXC-017/task-part: 869307efc5aa9b84d0ac3b905e30158bda500fbc1bd92c32a07a617833419267
+        EXC-018/task-part: 356a92b06dcb20168230bdc390f5e75038213b26e8522f646badf2b3f3993f63
+        EXC-019/task-part: aafdf23adf1bcaa4b638d759a160cc76985d65eafc131c7e922802ca85475b47
+        EXC-020/task-part: bd41080ec0c90ebebf613589559415ccc94b3bd169c588547e6318c766d8dc3b
+        EXC-021/task-part: 5351d62305adab387690133c869a315a6248ef53de927395cec9f64ef4779f26
+        TASK/phase-delete_restore: fddbe4dad7c80feb0e9d81e1d5d6320560ca74065612a82fd7c75cb7d9f9bafc
+        TASK/phase-archived_rules: 7f5a715af65690109aa73e3724eeba78e136c5beb7b8a41069972b090e335e22
+    environment: {}
+  reports:
+    junit-0.xml: 687fa3fd4537d3704d18dcb2067532b97c3d7b1bef4e009c4d71b2ac45a1c53f
+  log: 022613a0e4009beba2e56585c7a5d9e51eca7f706049b4d9e7f905463fa36ce8
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-04-03-exercises-free-session-T03-fitos-backend/b7c79fd6ab419ec2131d031b215baf61d6f49b6cccbd169f713cbba3f59b9e7b/24d9980085464eec

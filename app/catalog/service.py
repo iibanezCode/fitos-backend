@@ -4,7 +4,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from app import clock
 from app.errors import ApiError
-from app.models import Exercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
+from app.models import Exercise, RoutineExercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
 from app.name_key import name_key
 
 MUSCLE_GROUPS = {'back', 'biceps', 'calves', 'chest', 'core', 'glutes', 'hamstrings', 'quads',
@@ -177,7 +177,45 @@ def update(db, member, exercise_id, data):
     return serialize(row, last_performed(db, member, [row.id]).get(row.id))
 
 
-def guard_only(db, member, exercise_id):
-    """Delete and restore arrive with T03: only the guards exist for now."""
-    own_or_guard(db, member, exercise_id)
-    raise ApiError(501, 'not_implemented')
+def is_referenced(db, exercise_id):
+    """True when any routine item or session exercise row (deleted routines, sessions and drafts included) points to it."""
+    return (db.scalar(select(RoutineExercise.id).where(RoutineExercise.exercise_id == exercise_id).limit(1)) is not None
+            or db.scalar(select(WorkoutSessionExercise.id).where(
+                WorkoutSessionExercise.exercise_id == exercise_id).limit(1)) is not None)
+
+
+def archive(db, member, row):
+    if row.archived_at is None:
+        row.archived_at = row.updated_at = clock.now()
+        db.commit()
+    return dict(outcome='archived', exercise=serialize(row, last_performed(db, member, [row.id]).get(row.id)))
+
+
+def delete(db, member, exercise_id):
+    """Delete for good when nothing references the exercise, archive it otherwise."""
+    row = own_or_guard(db, member, exercise_id)
+    if row.archived_at is not None or is_referenced(db, row.id):
+        return archive(db, member, row)
+    identity = row.id
+    try:
+        db.delete(row)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return archive(db, member, own_or_guard(db, member, identity))
+    return dict(outcome='deleted', exercise=None)
+
+
+def restore(db, member, exercise_id):
+    row = own_or_guard(db, member, exercise_id)
+    if row.archived_at is not None:
+        row.archived_at, row.updated_at = None, clock.now()
+        db.commit()
+    return serialize(row, last_performed(db, member, [row.id]).get(row.id))
+
+
+def archived_ids(db, member, ids):
+    """Ids, in the given order and without repeats, of archived exercises among them."""
+    found = set(db.scalars(select(Exercise.id).where(
+        Exercise.id.in_(ids), scope(member), Exercise.archived_at.is_not(None))))
+    return [identity for identity in dict.fromkeys(ids) if identity in found]
