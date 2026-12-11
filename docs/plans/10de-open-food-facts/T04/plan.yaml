@@ -1,0 +1,234 @@
+phases:
+- id: schema
+  goal: Add nullable brand and barcode to nutrition_foods with a per-member unique
+    barcode, without touching existing rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0017_off_product_cache; nutrition_foods has no brand or barcode column and
+    may hold manual foods of any member (source manual).
+  transformation: Upgrade to 0018_food_brand_barcode adds two nullable columns (brand
+    String(120), barcode String(14)) and a partial unique index on (member_id, barcode)
+    where barcode is not null; no existing row is read or rewritten, so every existing
+    food keeps source manual with brand and barcode null. Downgrade drops the index
+    and both columns, losing the brand and barcode of saved Open Food Facts copies
+    (their rows and values stay as source off foods); after a later re-upgrade those
+    copies keep source off with brand and barcode null, so they no longer count for
+    the one-copy-per-barcode rule (a second save of the same code would succeed).
+  paths:
+  - alembic/versions/0018_food_brand_barcode.py
+  - app/models.py
+  - tests/test_migrations.py
+  - tests/test_exc.py
+  tests:
+  - tests/test_migrations.py
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_the_food_brand_barcode_migration_keeps_existing_data
+- id: save
+  goal: Replace the 501 marker with POST /api/nutrition/foods/off, expose brand and
+    barcode on foods and fill saved_food_id
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/off/router.py
+  - app/off/saved.py
+  - app/off/search.py
+  - app/nutrition/schemas.py
+  - app/nutrition/foods.py
+  tests:
+  - tests/test_off.py
+- id: contracts
+  goal: Sync the frozen nutrition-api contract and its lock entry
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - contracts/nutrition-api.md
+  - contracts.lock
+  - tests/test_nut_openapi.py
+  tests:
+  - tests/test_nut_openapi.py
+  - tests/test_off.py
+- id: off_tests
+  goal: The nine OFF case tests plus auxiliary ones
+  review_depends_on:
+  - schema
+  - save
+  - contracts
+  changes_data: false
+  paths:
+  - tests/test_off.py
+  tests:
+  - tests/test_off.py
+verification_parts:
+- case: OFF-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_is_saved_as_a_local_copy
+- case: OFF-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_copy_is_saved_with_corrected_values_and_stays_editable
+- case: OFF-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_with_missing_macros_is_saved_only_with_corrections
+- case: OFF-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_is_saved_once_per_member
+- case: OFF-028
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_saving_needs_the_product_from_the_cache_or_the_service
+- case: OFF-029
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_saved_product_is_logged_with_a_computed_snapshot
+- case: OFF-030
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_copy_belongs_to_its_member
+- case: OFF-031
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_copy_cannot_be_a_recipe_ingredient
+- case: OFF-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_looked_up_product_shows_the_member_s_copy
+regression:
+- OFF-024
+- OFF-025
+- OFF-026
+- OFF-027
+- OFF-028
+- OFF-029
+- OFF-030
+- OFF-031
+- OFF-014
+schema: 1
+repo: fitos-backend
+task: T04
+proposal: 10de-open-food-facts
+revision: 5701ae96337c6111fb7ff60770868fd07790a5bd
+base: 8a304358da1480cbb7f45e255e3711c1ac5f4ef9
+agreement: 662a99d61d5ddd3613ec7e311e88f4b4f5e3a1731eb63e9a7ea8f3d1e88c546e
+task_definition:
+  id: T04
+  repo: fitos-backend
+  title: Save a product as a local corrected copy and keep it out of recipes
+  priority: 6
+  depends_on:
+  - T02
+  cases:
+  - OFF-024
+  - OFF-025
+  - OFF-026
+  - OFF-027
+  - OFF-028
+  - OFF-029
+  - OFF-030
+  - OFF-031
+  - OFF-014
+review: {}
+state: planned
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: b50508e5560c5ec64b0160d583438a90addc628f
+    tested: 01196ad801d6eb323cd01167f4988f6c20518fa4
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md (fases schema, save, contracts, off_tests; verification_parts;
+    dependencias review_depends_on)
+  - food-search-api.md y nutrition-api.md en fitos-docs 4fa861d (sha de nutrition-api
+    f2e5b454 verificado) y casos OFF-014, 024-031 de delta_OFF.md y propose.yaml en
+    5701ae9
+  - 'fitos-backend 8a30435: app/off/{router,search,cache,product}.py, app/nutrition/{foods,schemas,recipes,entries}.py,
+    app/models.py NutritionFood, app/errors.py, alembic 0017, contracts.lock, tests/{test_off,test_migrations,test_exc,test_nut_openapi,test_nut_foods}.py'
+  evidence:
+  - 'Los nueve nombres de test de verification_parts coinciden con los de propose.yaml
+    (incluido test_a_looked_up_product_shows_the_member_s_copy) y cada uno esta descrito
+    en off_tests con los valores de los casos (p. ej. OFF-029: 372*0.5=186, 13.5*0.5=6.75,
+    58.7*0.5=29.35, 7*0.5=3.5, fibra 5).'
+  - 'Contrato: ruta, errores (422 invalid_barcode, 404, 409 food_exists {id}, 422
+    invalid_food {fields}, 503), una copia por miembro y codigo, source/brand/barcode
+    inmutables por PATCH, recetas 422 invalid_ingredients y entradas source manual
+    con snapshot. Verificado en codigo: recipes.py rechaza source != ''manual'' (linea
+    69), entries.py crea source manual, foods.validate ignora claves fuera de FIELDS
+    (PATCH no cambia source/brand/barcode) y exige los cuatro macros al crear, y to_product
+    ya aporta brand recortada y saved_food_id None.'
+  - 'Datos persistidos: migracion 0018 solo anade dos columnas nulas e indice unico
+    parcial sin reescribir filas; el plan declara previous_states, transformation
+    (incluida la perdida de brand/barcode al hacer downgrade y su efecto tras re-upgrade)
+    y test_links al test test_the_food_brand_barcode_migration_keeps_existing_data
+    en tests/test_migrations.py, con miembro y alimento manual previos.'
+  - 'Contratos locales: contracts.lock y contracts/nutrition-api.md siguen en 337f60c/c7374adb
+    y test_the_lock_pins_the_nutrition_contract los fija; la fase contracts los sincroniza
+    a 4fa861d/f2e5b454 y actualiza ese test. food-search-api ya esta fijado en 4fa861d
+    (e5b84574).'
+  - 'Tests existentes que se rompen y el plan cubre: aserciones de cabeza [''0017_off_product_cache'']
+    en tests/test_exc.py:48 y tests/test_migrations.py:496,523,551,583,614; el 501
+    del marcador no esta asertado en ningun test (test_off.py:166 espera 401 sin sesion,
+    que se mantiene). Los tests que comprueban saved_food_id None (test_off.py:179,346)
+    siguen validos sin copia. No hay test de forma exacta de FoodOut ni compare_metadata;
+    los modelos de test usan create_all, de modo que el indice parcial debe ir en
+    __table_args__ del modelo, como el plan indica.'
+  - 'Dependencias: schema -> save -> off_tests y contracts independiente; T02 (router
+    de consulta y busqueda) ya esta en la base 8a30435, donde se comparte la carga
+    de producto y se amplia search_products con db y member.'
+  conclusion: 'El plan cubre los nueve casos asignados con tests de nombre exacto,
+    es coherente con food-search-api y nutrition-api congelados, declara completamente
+    el unico cambio de datos persistidos (migracion 0018) y ordena bien las fases.
+    No se encontraron lagunas que bloqueen. Observaciones menores sin accion requerida:
+    el orden 409 antes de consultar cache/OFF es una decision local compatible con
+    OFF-027, y un cuerpo no JSON da invalid_request del handler global en lugar de
+    invalid_barcode, igual que el resto de rutas.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 50a87e9604e37a1f0af77be460698bc40ddcfc9ba5ba2716e3e8bd692410b165
+    review: *id001
+  save:
+    fingerprint: f6c7c8c54f3fd81dbe353a98f44cf79643c4a29829db0a7f402d88afe7983e5c
+    review: *id001
+  contracts:
+    fingerprint: 67fd4a5b6babea4ac4091543e082c45d5d1d05e8dbb869fcec32cf8a9bfd203a
+    review: *id001
+  off_tests:
+    fingerprint: 858d80b07419c19423e849179b02e0f035985748906ab5172a6e098656eaf00c
+    review: *id001
+markdown_sha256: 30dfc5bb662dc956c5a217e2f852ad0c0566974795da5259c50be35656c51f98
+completed_phases: []
