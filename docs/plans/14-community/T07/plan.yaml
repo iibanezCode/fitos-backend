@@ -154,7 +154,7 @@ review:
     decision: adapt
   - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -205,4 +205,80 @@ phase_reviews:
     fingerprint: c30e08e1cc97669de7e26ce65aa9cd108c76f69d3913055acdcd3e7d1bc63f5c
     review: *id001
 markdown_sha256: f6ce89e8d8b181267c7b41b03e9e15e48a8e2673c568d9846da75cdea0883eaf
-completed_phases: []
+completed_phases:
+- contract_pin
+- com_tests
+plan_check:
+  tested: f20885ec47ab9905bb25728cc94ec98181a28e6a
+  markdown_sha256: f6ce89e8d8b181267c7b41b03e9e15e48a8e2673c568d9846da75cdea0883eaf
+  review:
+    examined:
+    - tested commit f20885e (diff 3a37a51..f20885e only adds plan files)
+    - reviewed plan.md phases contract_pin and com_tests
+    - junit-0.xml of the local attempt (513 tests, 0 failures)
+    - contracts/community-api.md, contracts.lock, app/community/service.py, tests/test_com.py
+      at base
+    evidence:
+    - 'contract_pin: backend contract copy and lock entry already at b7232ea/f5af0f94
+      (identical to fitos-docs); test_contract_copies_match_the_lock passes in the
+      junit'
+    - 'com_tests: the eleven tests tests.test_com named in verification_parts are
+      in the junit and pass; test_an_invalid_handle_is_rejected asserts the exact
+      body {error:{code,reason}}'
+    - 'no data change: no migration, head stays 0020_reports'
+    conclusion: 'Both phases are satisfied by the base as planned: no source change
+      was needed and the linked tests pass. Limit: SQLite suite only; I did not alter
+      code.'
+    data_changes: []
+tested: f20885ec47ab9905bb25728cc94ec98181a28e6a
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: 0167ef0b0053445c
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: f20885ec47ab9905bb25728cc94ec98181a28e6a
+    contracts:
+      contracts:
+        community-api:
+          path: community-api.md
+          revision: b7232ea4ce8cbaa01fe524c0de6c1bfadca58f94
+          sha256: f5af0f9429e409bc318c94137a99de3ec066818693aa276ed223e81909df5765
+      points:
+        COM-001/task-part: 762746cfd74e88c13ec722aa624e4d7e8172c8a06ff195e1060efcbeaa39f6b6
+        COM-002/task-part: 9c349afc9fd28eeeb917119392b06b1d3c0d6ed05a4ac223496e1913a8e52cbe
+        COM-003/task-part: 47e62205a12c028c576de39bc76c7b8e2f541c556d7114a15d5a173f9257e727
+        COM-004/task-part: aca703ad955a07e06f9cd57834bcb8b1d60a7f5243c9624a3221e064fb2a42b1
+        COM-005/task-part: ddca4e4fb70c6e510f2dd7af533d65aa2b80e8c43093b247f96cbf27fbf9dcdc
+        COM-006/task-part: 29fb665ed426c1e3db9d80cacd476c222568d1c39e07d51cd476065d5ac361cf
+        COM-007/task-part: 1da0d880b7697721c8e3b75cc80e35bbb4b5d8a9912d41e4425d9db9e848f13e
+        COM-008/task-part: 7fa2c52b0f6045e53075f05b8022b4add392c14247bb55641871613546525027
+        COM-009/task-part: c70c923799df7391bc4ca626805afb5b6b8da78105a71b78523de4350be0a401
+        COM-010/task-part: 5fe0926d5d750b9b05706e197c8bc314e71da3ef964b3d46328abce52e5410f9
+        COM-011/task-part: 4636fca6c092d61e6c55b6edd0f4430c0238bf42baf38948d559f96360a44f1f
+        TASK/phase-contract_pin: a0d8057fa8f9e2b2ad996367b5c49e7306e15c5ceb4d01a68973b19714ad40e7
+        TASK/phase-com_tests: abb248fe2de25e53c7d6b2d708a4bb90ff6fd91635e58a2c2a755abcb32826f4
+    environment: {}
+  reports:
+    junit-0.xml: 563ff70e9c8e0c6a8aef21c267ded5e0f17ce4d38f83f210442aaf430df356d8
+  log: 740a67215019b98774192f5f1fcf461a5f535fcb43723378db7cbd6cb3c920f2
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T07-fitos-backend/34ad1240c638ea3f8aa6f8b11f5f8326d2bab8d54073b85827a30bd2d00eb62e/0167ef0b0053445c
