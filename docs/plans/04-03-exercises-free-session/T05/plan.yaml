@@ -291,7 +291,7 @@ review:
   decisions:
   - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T04:
     repo: fitos-backend
@@ -380,4 +380,88 @@ phase_reviews:
     fingerprint: 8424b3302355d4e52023570e8eb24e69419650b6a427ebbde3288b8c26e19500
     review: *id001
 markdown_sha256: 4d434ae6f250da245d2dcb421981fb8fd00236cfea664d89bf826a23b1d7f9a9
-completed_phases: []
+completed_phases:
+- free_draft
+- free_finish_and_counting
+plan_check:
+  tested: 14f7ea39cb0a4f644c7c19e13bd37f1698fd0ef8
+  markdown_sha256: 4d434ae6f250da245d2dcb421981fb8fd00236cfea664d89bf826a23b1d7f9a9
+  review:
+    examined:
+    - tested commit 14f7ea39 diff against base 3b80ae2
+    - reviewed plan.md phases free_draft and free_finish_and_counting
+    - tests/test_ses.py new free tests, test_ses_openapi.py, test_his_openapi.py,
+      test_his.py
+    - 'local suite attempt: 491 passed'
+    evidence:
+    - 'free_draft: StartDraft optional body with name, DraftResponse free/routine_id
+      nullable, service.start/save implement invalid_start, invalid_name, name_not_editable,
+      default name Entreno <d> <mon> in member timezone, rename in the atomic versioned
+      UPDATE; 8 linked tests present and passing'
+    - 'free_finish_and_counting: HistoryItem.free, HistorySession free and nullable
+      routine_id, FinishedSessionResponse.routine_id nullable; 8 linked tests (SES-025,026,029-034)
+      present with exact names and passing'
+    - 'consumer audit confirmed by tests: week, today, streak, records/new_records,
+      last-time, delete, routines list and assistant workout_summary read free sessions;
+      no change needed in progress, catalog, ai, routines or seed_demo'
+    - test_his.py exact asserts adapted for the new free field; no persisted-data
+      change (changes_data false)
+    conclusion: All planned work for both phases is present and covered by the linked
+      automated tests; no missing work found.
+tested: 14f7ea39cb0a4f644c7c19e13bd37f1698fd0ef8
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: a14ea70162034414
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 14f7ea39cb0a4f644c7c19e13bd37f1698fd0ef8
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: 877ed140cb5cca1624d38586fec707a289180a89
+          sha256: f583c988a94be468706f8e9879af27486e22b64a674e2c8100b62f8588c2723d
+      points:
+        SES-019/task-part: 759a6c48fa7158975a5c9aba80ffc283b093464b51eab36ca87487c3c2fe126e
+        SES-020/task-part: 33f135a0fc14f94c5005ab06fc59179ff0ecb1d2fb5a78086e97129211539b94
+        SES-021/task-part: 792449eedc9c6c8e70321680f1436598b700b784ae193a058e91fcdd0b0d93d3
+        SES-022/task-part: 964cd6b364e2e44315cef080864bea3429cb54992ce34ddff1aa9a50ac2ab392
+        SES-023/task-part: b49ed8109d2a4a1624adfa02cd8a71c4562d5848e7049c5748b9976e1609c2bd
+        SES-024/task-part: 6d3891fc8cca20ce986d55d269a7fa55dd0aa8c3c5513d209dd4fc1f14d73729
+        SES-025/task-part: cac59136ab5cd58fbd2cbff0df2d1f72e5804d4cf36ff68941c533c6bda5ec38
+        SES-026/task-part: a673916c859a09171ac0bf2a0ee53e503336f1473c4cd4e3634892a2fd79fd2a
+        SES-027/task-part: 95007d1d5fd1ff9ed92ff6c2d036e8d4e448882301ea2d997edab45dd5ede118
+        SES-028/task-part: 3a24652a0f68b49191563949a494483cac1cdd6e59374ac8371a7c2531d66c1e
+        SES-029/task-part: 4d196f4786990eb596e32ec0dd0cd4cd4d507646a69aa2f816bacd880c761172
+        SES-030/task-part: f89cd1267fe713d1b59369c9035d61bc8db8ba91050a02e0812a04634eec6b11
+        SES-031/task-part: 304122e66602bb93e2c731d80a46f415ab7d6abd05678c64eee0d5d0c0814b7b
+        SES-032/task-part: 33c0e2711997bfdc3c8fa056dae68a348742e6c61e807fd5938510f44a781d47
+        SES-033/task-part: 8c60431ad1c6d2a9dea2005e8e46211166c866041aa9d273429efdc9873d9437
+        SES-034/task-part: 8a1ea2130c5283e8a4c3dba5483dfd184448db625fb2b41b5dbea5214dbf8e73
+        TASK/phase-free_draft: 2a78e8a6fb39672ce310ebfd136bffd5dc7978afb413d0b80ac97f0a4a7d458b
+        TASK/phase-free_finish_and_counting: abb192e3077a32a2f43717e20f9eb190cda58b67f20e867c0f4abb1681fff84c
+    environment: {}
+  reports:
+    junit-0.xml: 2dc6baefe6690ca0a3d1b8a308f06676714f5c1ad8320142e136a49550d7e9fe
+  log: 1ad4242a5f85f0b526bbcffd680bd92f02bc59a0549a20360bd4addb3dc30eeb
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-04-03-exercises-free-session-T05-fitos-backend/00de533d14604114680fd62a18a6fa4bc34ce1d2469775e7ffe34e2c2e437514/a14ea70162034414
