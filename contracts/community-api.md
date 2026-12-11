@@ -15,7 +15,7 @@ A handle is stored normalized: the server lowercases the input, then validates i
 
 | Route | Request | Success | Failure |
 | --- | --- | --- | --- |
-| `PUT /community/handle` | `{handle}` | `200 profile` (own profile below); setting the handle the member already has is `200` and changes nothing | `409 handle_taken`; `422 invalid_handle {code}` with `code` in `length`, `format` or `reserved`; `429 handle_change_too_soon {available_from}`; `429 rate_limited` |
+| `PUT /community/handle` | `{handle}` | `200 profile` (own profile below); setting the handle the member already has is `200` and changes nothing | `409 handle_taken`; `422 invalid_handle` whose error body is `{error:{code:"invalid_handle", reason}}` with `reason` in `length`, `format` or `reserved`; `429 handle_change_too_soon {available_from}`; `429 rate_limited` |
 
 ## Own profile and visibility
 

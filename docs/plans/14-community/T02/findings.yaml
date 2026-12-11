@@ -1,0 +1,41 @@
+findings:
+- id: fitos-backend-T02-Fd2762ec4a72c463099117c7097e1bf95
+  summary: COM-029/COM-034/COM-035 clauses depend on routes of later tasks; friends
+    list profile is {} until T03
+  evidence: COM-029 (no notification for the sender) and COM-034 (neither notified;
+    bea gets 404 on the profile of ana) need GET /notifications (T04) and GET /community/profiles/{handle}
+    (T03), which do not exist in T02; propose.yaml assigns these cases only to T02
+    backend. COM-035 asks for exact equality of /community and /notifications paths
+    with the contract, impossible until T03-T06 add their routes (none carries COM-035).
+    GET /community/friends returns profile {} (fail closed) until T03 applies the
+    friend projection; no T03 case verifies the replacement. T02 tests assert what
+    is observable now (lists, absence of notification tables, subset of contract routes);
+    the proposal review should reassign the remaining clauses.
+  repo: fitos-backend
+  task: T02
+  source: 7b87f575062e22e4a22bf45020cec29956fb08ef
+  affected:
+  - - T03
+    - fitos-backend
+  - - T04
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez
+- id: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
+  summary: The 60/min per-IP limit on PUT /community/handle and POST /community/friend-requests
+    has no owning case
+  evidence: The contract limits GET /community/profiles/{handle}, PUT /community/handle
+    and POST /community/friend-requests to 60 requests per minute per IP. COM-022
+    (T03) verifies only profile lookups; T01 did not limit PUT /handle and T02 cases
+    COM-024..COM-035 do not verify a per-IP limit. T02 keeps the limiter out of scope;
+    T03 builds the shared per-IP limiter and should apply it to the three routes,
+    with a test for handle and request routes added to its plan (the proposal review
+    should assign a case).
+  repo: fitos-backend
+  task: T02
+  source: 3e1088f7a7f86f64fbf7b459f07096c1ae86d3d1
+  affected:
+  - - T03
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez

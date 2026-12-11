@@ -18,7 +18,7 @@ from app.nutrition.calc import MACROS, compute, recipe_values
 from app.nutrition.recipes import recipe_items
 from app.config import settings
 from app.models import (
-    AiAction, AiConversation, AiMessage, Base, BodyMeasurement, CommunityProfile, EmailToken, Exercise, Member, NutritionEntry,
+    AiAction, AiConversation, AiMessage, Base, BodyMeasurement, CommunityProfile, EmailToken, Exercise, FriendRequest, Friendship, Member, NutritionEntry,
     NutritionFood, NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget,
     Routine, RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise,
     WorkoutSessionSet,
@@ -386,3 +386,26 @@ def test_the_demo_member_has_a_target_foods_recipes_and_logged_days(engine, seed
                                       **{'base_' + key: getattr(entry, 'base_' + key) for key in MACROS})
             compute(expected)
             assert all(getattr(expected, key) == getattr(entry, key) for key in MACROS)
+
+
+def test_reset_removes_demo_friend_requests_and_friendships(engine, seeded, fake_clock, allow):
+    late(fake_clock)
+    with DBSession(engine) as db:
+        (demo, _), (other_demo, _) = populate(db, seed_demo.DEMO_EMAIL), populate(db, 'otro@demo.fitos.local')
+        (one, _), (two, _) = populate(db, 'one@example.com'), populate(db, 'two@example.com')
+        def link(a, b):
+            low, high = sorted((a.id, b.id), key=lambda v: v.int)
+            db.add(Friendship(member_low_id=low, member_high_id=high, since=NOW))
+        link(demo, one)
+        link(one, two)
+        db.add_all([FriendRequest(sender_id=other_demo.id, recipient_id=one.id, status='pending', created_at=NOW),
+                    FriendRequest(sender_id=two.id, recipient_id=demo.id, status='declined', created_at=NOW),
+                    FriendRequest(sender_id=one.id, recipient_id=two.id, status='pending', created_at=NOW)])
+        db.commit()
+        keep = (one.id, two.id)
+    assert run_seed(engine, '--reset') == 0
+    with DBSession(engine) as db:
+        friendships = db.scalars(select(Friendship)).all()
+        assert [{f.member_low_id, f.member_high_id} for f in friendships] == [set(keep)]
+        requests = db.scalars(select(FriendRequest)).all()
+        assert [(r.sender_id, r.recipient_id) for r in requests] == [keep]

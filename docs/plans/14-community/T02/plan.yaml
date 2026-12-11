@@ -1,0 +1,475 @@
+phases:
+- id: schema
+  goal: Add friend_requests and friendships without touching existing rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0015_custom_exercises; neither friend_requests nor friendships exists; members
+    and every other table (including community_profiles) may hold rows.
+  transformation: Upgrade to 0016_friend_requests creates two new empty tables, friend_requests
+    (id, sender_id and recipient_id FK to members, status, created_at, resolved_at)
+    and friendships (id, member_low_id and member_high_id FK to members, since); no
+    existing row is read or rewritten, so every member starts with no requests and
+    no friends. Downgrade drops both tables and their data, for development only.
+  paths:
+  - alembic/versions/0016_friend_requests.py
+  - app/models.py
+  - tests/test_migrations.py
+  - tests/test_exc.py
+  tests:
+  - tests/test_migrations.py
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_friend_requests_migration_keeps_existing_data
+- id: seed_reset
+  goal: Make the demo seed reset delete friend requests and friendships of demo members
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_covers_every_table_with_a_member_id
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_removes_demo_friend_requests_and_friendships
+- id: friends_api
+  goal: Friend request, accept, decline, cancel, friend list and removal routes with
+    the daily, per-target and 100-friend limits as the community-api contract
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/community/friends.py
+  - app/community/router.py
+  - app/community/schemas.py
+  tests:
+  - tests/test_com.py
+- id: contract
+  goal: Pin community-api at b7232ea (invalid_handle error body corrected) and keep
+    the lock check green
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - contracts/community-api.md
+  - contracts.lock
+  artifacts:
+  - repo: fitos-docs
+    path: contracts/community-api.md
+    commit: b7232ea4ce8cbaa01fe524c0de6c1bfadca58f94
+  tests:
+  - tests/test_auth_contract.py
+- id: com_tests
+  goal: The twelve COM case tests against the real routes
+  review_depends_on:
+  - friends_api
+  changes_data: false
+  paths:
+  - tests/test_com.py
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_friend_request_is_sent_by_handle
+verification_parts:
+- case: COM-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_friend_request_is_sent_by_handle
+- case: COM-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_request_needs_the_sender_handle
+- case: COM-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_request_to_nobody_or_to_oneself_is_refused
+- case: COM-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_duplicate_requests_and_friends_are_refused
+- case: COM-028
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_request_is_accepted_and_both_become_friends
+- case: COM-029
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_declined_request_is_not_announced
+- case: COM-030
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_sender_cancels_a_request
+- case: COM-031
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_requests_are_limited_per_day_and_per_target
+- case: COM-032
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_member_has_at_most_100_friends
+- case: COM-033
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_friends_are_listed_by_handle_without_ranking
+- case: COM-034
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_friend_is_removed_for_both
+- case: COM-035
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_there_are_no_followers_feed_search_or_messages
+regression:
+- COM-001
+- COM-004
+- COM-011
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: 14-community
+revision: 8cf0cf8f9b01d0888757b58e3ca47df7ba4fabed
+base: 7b87f575062e22e4a22bf45020cec29956fb08ef
+agreement: 88304c944c775608ab4dd33d79babfd839e18a18f77fe36f7dc7f1f75d8fb4ff
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: Friend requests, friendships and their limits
+  depends_on:
+  - T01
+  cases:
+  - COM-024
+  - COM-025
+  - COM-026
+  - COM-027
+  - COM-028
+  - COM-029
+  - COM-030
+  - COM-031
+  - COM-032
+  - COM-033
+  - COM-034
+  - COM-035
+review:
+  reason: Correct the invalid_handle contract text and reassign COM-029, COM-033,
+    COM-034 and COM-035 verification to later tasks
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T01
+    repo: fitos-backend
+    reason: community-api corrected; T01 is implemented and stays, T07 adapts it
+    source: declared
+  - task: T02
+    repo: fitos-backend
+    reason: community-api revision changed and COM-029, COM-033, COM-034, COM-035
+      verification split with later tasks
+    source: declared
+  - task: T03
+    repo: fitos-backend
+    reason: community-api revision changed and COM-033 added
+    source: declared
+  - task: T04
+    repo: fitos-backend
+    reason: community-api revision changed and COM-029 and COM-034 added
+    source: declared
+  - task: T05
+    repo: fitos-backend
+    reason: community-api revision changed
+    source: declared
+  - task: T06
+    repo: fitos-backend
+    reason: community-api revision changed and COM-035 added
+    source: declared
+  - task: T02
+    repo: fitos-web
+    reason: community-api revision changed
+    source: declared
+  - task: T03
+    repo: fitos-web
+    reason: community-api revision changed and invalid_handle read from error.reason
+    source: declared
+  - task: T04
+    repo: fitos-web
+    reason: community-api revision changed
+    source: declared
+  - task: T07
+    repo: fitos-backend
+    reason: task added in review
+    source: declared
+  decisions: []
+state: implemented
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: cbaa816a7825a40cac81527ec3a6bddc81aaa44f
+    tested: ce7aff529f6478a4ca37e881e4da1525c56c860e
+independent_review: &id001
+  examined:
+  - 'plan.yaml and plan.md (hashes as in request) for all five phases: schema, seed_reset,
+    friends_api, contract, com_tests'
+  - delta_COM.md COM-024..COM-035 (given/when/then and titles) and propose.yaml task
+    lists (T02..T07 case assignment after review 8cf0cf8)
+  - contracts/community-api.md at b7232ea (friend requests and friendships section,
+    limits, error shapes) and its diff against 28c6796
+  - decisions.md D05, D12, D13, D21, D22, D23, D24, D32
+  - 'fitos-backend at 7b87f57: alembic/versions (head 0015_custom_exercises), alembic/env.py,
+    app/community/{router,service}.py, app/errors.py, app/clock.py, app/seed_demo.py
+    reset, app/models.py CommunityProfile, contracts.lock, tests/{test_migrations,test_exc,test_dem,test_com,test_auth_contract,conftest}.py'
+  - registered findings F...d2762 (COM-029/033/034/035 dependencies) and F...72672
+    (60/min per IP) in the request
+  evidence:
+  - 'Test names: the twelve verification_parts use classname tests.test_com and test_<title
+    in snake case>; each matches the delta title exactly (COM-035 title ''There are
+    no followers, feed, search or messages'' -> test_there_are_no_followers_feed_search_or_messages).
+    None collides with the 11 existing T01 tests in tests/test_com.py. Migration test
+    name test_friend_requests_migration_keeps_existing_data and the two tests.test_dem
+    names are new and consistent with the existing naming pattern.'
+  - 'Alembic head: at base the only head is 0015_custom_exercises. Assertions on the
+    head found by grep at base: tests/test_migrations.py lines 496, 523, 551 (heads)
+    and 497 (down_revision of the head), tests/test_exc.py line 48 (head) and 121
+    (alembic_version after a failed downgrade). The plan lists exactly these and the
+    correct treatment (496/523/551/48 -> 0016_friend_requests, 497 -> down_revision
+    0015_custom_exercises; 49, 552 and 121 unchanged). I checked line 121 empirically:
+    in a scratch copy of base (scratchpad/14-T02-backend/sim) with a dummy 0016 migration
+    chained on 0015 and only line 48 changed, tests/test_exc.py passes (2 passed),
+    so the failed downgrade still leaves version 0015 and the unchanged assertion
+    holds. No other test asserts a head or table list (test_migrations line 113 compares
+    columns of named tables only; test_dem dump/sorted_tables adapt automatically).'
+  - 'Data change: schema creates two new empty tables (friend_requests, friendships)
+    with no read or rewrite of members, community_profiles or other rows; the plan
+    declares changes_data true with previous_states, transformation and a with-existing-data
+    test (upgrade from 0015 with member, session, routine and community_profiles rows,
+    identical rows after, empty new tables, partial unique index, downgrade -1 and
+    re-upgrade). The downgrade drops friend data and is declared dev-only. I found
+    no other persisted-data change: seed_demo.reset only gains deletes of demo-member
+    friend rows (declared; it is a dev/demo tool, not a migration), app/main.py unchanged.'
+  - 'Seed reset: reset() at base deletes children before Member and has no friend
+    tables; friend_requests and friendships use sender_id/recipient_id and member_low_id/member_high_id,
+    so test_reset_covers_every_table_with_a_member_id (checks tables with a member_id
+    column) does not require them, as the plan states, but FK order does, and the
+    plan adds the two deletes before the Member delete and a new test that fails without
+    them even with SQLite FKs off (checks no row refers to a demo member, ordinary-ordinary
+    rows survive). tests/test_dem.py populate() change is declared.'
+  - 'Contract pin: sha256 of fitos-docs contracts/community-api.md at b7232ea is f5af0f94...5765
+    (matches request); backend base copy/lock is 28c6796 (bb8153f4...); the diff is
+    a single line, the PUT /community/handle invalid_handle error text; the friend
+    section is unchanged. T01 code already returns {error:{code:''invalid_handle'',
+    reason}} (verified in app/community/service.py and tests), so no test changes.
+    test_contract_copies_match_the_lock checks the copy against contracts.lock; plan
+    updates both.'
+  - 'Case coverage vs delta: COM-024 (201 pending, to.handle, outgoing/incoming lists
+    with from.handle and no name), 025 (409 handle_required, nothing created), 026
+    (404 not_found and 422 self_request), 027 (request_exists/request_incoming with
+    id, already_friends, none created), 028 (200 handle+date, both friend lists, request
+    in neither list), 030 (204, incoming empty, accept 404), 031 (daily 11th; target
+    with 01-01/01-03/01-10 12:00 then 01-20 -> 429 target and 02-04 12:00 -> 201;
+    the rolling 30-day window and that refused attempts are not counted give exactly
+    this result), 032 (friend_limit on accept and on new request, count stays 100),
+    033 (bea, cris, dan with since, no rank/score/counts), 034 (204, no lists, second
+    delete 404, no request) all match the plan''s tests. Error codes and shapes (201/204
+    statuses, accept {handle,since}, rate_limited {scope, retry_after_s}, friends
+    ordered by handle) match the contract table.'
+  - 'Deferred clauses: COM-029 no-notification and COM-034 no-notification and 404
+    profile need T04/T03 routes; COM-035 exact route equality needs T03..T06. After
+    review 8cf0cf8 propose.yaml assigns COM-029 and COM-034 to T04, COM-033 to T03
+    and COM-035 to T06 (verified in propose.yaml), and the plan states T02 proves
+    only what is observable now (lists, absence of notification rows if a table exists,
+    subset of contract routes without follow/feed/rank/comment/message/search/directory/suggest
+    paths) and that later tasks extend the same-named tests. COM-033 as written in
+    the delta has no profile clause, so the T02 test covers its full text; GET /community/friends
+    returns profile {} fail-closed until T03, declared and now owned by T03. This
+    is an adequate, explicit, fail-safe handling of the recorded finding, not a silent
+    gap.'
+  - '60/min per IP on PUT /community/handle and POST /community/friend-requests: the
+    plan scopes it out explicitly, keeps the per-member daily/target 429 distinct,
+    and defers to T03''s shared limiter. No case in propose.yaml owns this limit even
+    after the review (T03 cases COM-012..023,033 cover profile lookups only), so POST
+    /friend-requests ships without the contract''s per-IP limit; this is the registered
+    non-blocking finding and I did not require T02 to build it.'
+  conclusion: 'The plan covers the reviewed scope: schema with a declared new-tables-only
+    data change and a with-existing-data test, seed reset deletes with FK order and
+    a dedicated test, friends routes following the contract (error codes, order of
+    checks, rolling windows, 100-friend limit), contract pin at b7232ea with lock
+    update, and twelve exactly named tests, with the Alembic head and every head/down_revision
+    assertion in tests/test_migrations.py and tests/test_exc.py identified and correctly
+    updated (head assertion change validated empirically against base). Deferred COM-029/033/034/035
+    clauses and the per-IP limit are declared and handled as non-blocking. Non-blocking
+    observations for the implementer, not findings: (1) COM-032''s Given says ''pending
+    request from a 101st member'' while its When says ''the 101st accepts it''; the
+    plan declares its reading (request to the 101st, who accepts) which fits the When,
+    and the contract''s friend_limit applies to either side. (2) populate() in tests/test_dem.py
+    also serves ordinary members; the auxiliary member for an ordinary member must
+    be an ordinary member (not demo-domain), otherwise reset deletes its friendship
+    and test_reset_removes_only_the_demo_data''s snapshot of ordinary rows breaks.
+    (3) com_tests test_links names only the COM-024 test while verification_parts
+    lists all twelve; verification_parts is the binding list. (4) The com_tests phase
+    reads the contract copy for COM-035 but does not review_depend on contract; harmless
+    because the friend and notification tables are identical in 28c6796 and b7232ea.
+    No blocking issue found.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: ab65fd595ab6211c454ee632668c85837e307bd2f14a440b1b59150aee50623e
+    review: *id001
+  seed_reset:
+    fingerprint: acc07ffcb85d72d002a8152e6223d66b8501eaf349307314b1323fe6ba81a1c1
+    review: *id001
+  friends_api:
+    fingerprint: 74c087b1606b88ce32f22922bee37c577a33b2251b2cd67f00617f2fccb32fda
+    review: *id001
+  contract:
+    fingerprint: 40f60ffc3fa5a89fdd9901cdfbe8eb666bd6b1fdb35bff0078bd2a476b4e9d83
+    review: *id001
+  com_tests:
+    fingerprint: 369200559668047221faba403c95ee54fa8e807fa71510e023ff68f6c971411e
+    review: *id001
+markdown_sha256: 253ca01bcb3e2e618f10c2196c7b4b9c19735cea0f839bac9e8623cacc7abc95
+completed_phases:
+- schema
+- seed_reset
+- friends_api
+- contract
+- com_tests
+plan_check:
+  tested: cdb047a01d5b195c267a20f86dd95b35588f7979
+  markdown_sha256: 253ca01bcb3e2e618f10c2196c7b4b9c19735cea0f839bac9e8623cacc7abc95
+  review:
+    examined:
+    - reviewed plan.md (sha 253ca01b...) and its phases schema, seed_reset, friends_api,
+      contract, com_tests
+    - diff base 7b87f57..cdb047a (migration 0016, models, community/friends.py, router,
+      schemas, seed_demo, contracts, tests)
+    - 'suite attempt 346d6042 junit: 396 tests, 0 failures, 0 errors'
+    evidence:
+    - 'schema: 0016_friend_requests chains on 0015_custom_exercises, creates friend_requests
+      and friendships with the pending partial unique index; test_friend_requests_migration_keeps_existing_data
+      (existing members, sessions, routines and a community profile preserved, downgrade
+      and upgrade round trip); head assertions in test_migrations (496, 497, 523,
+      551) and test_exc (48) updated; migration also run on PostgreSQL 17: upgrade
+      head, downgrade -1, upgrade head all succeeded'
+    - 'seed_reset: reset deletes FriendRequest and Friendship of demo members; new
+      test_reset_removes_demo_friend_requests_and_friendships keeps the rows between
+      ordinary members. Deviation: populate() was not extended (it builds a single
+      member per call and the new dedicated test builds the pairs)'
+    - 'friends_api: seven routes as the contract (send 201, list, accept, decline
+      204, cancel 204, friends by handle, remove 204), checks order handle_required,
+      self_request, not_found, already_friends, request_exists, request_incoming,
+      friend_limit, rate_limited daily then target with rolling windows and retry_after_s;
+      per-IP 60/min limiter deliberately not implemented (finding registered for T03);
+      friends profile is {} until T03'
+    - 'contract: community-api.md copied at b7232ea with lock updated; test_auth_contract
+      passes'
+    - 'com_tests: 12 tests tests.test_com with exact names; COM-029, COM-033, COM-034
+      and COM-035 cover only what is observable now (subset of contract routes, no
+      notification content, lists), as per the review split to T03, T04 and T06'
+    - 'local decision: a cancelled request answers 404 to the recipient and a declined
+      one 404 to the sender on accept/decline/cancel, so neither party learns the
+      outcome (COM-030 expects 404 for the accept after a cancel)'
+    conclusion: 'All five phases are implemented and covered by passing tests; no
+      missing work found against the reviewed plan. Limits: the suite runs only on
+      SQLite; PostgreSQL was exercised only for the migration; concurrency is protected
+      by the partial unique index but not stress tested.'
+    data_changes: []
+tested: cdb047a01d5b195c267a20f86dd95b35588f7979
+configuration_specs_sha: 113209d27fd7ad1a80012f8921f41b15235461f2
+local_attempts:
+- attempt: 346d60421a854965
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: cdb047a01d5b195c267a20f86dd95b35588f7979
+    contracts:
+      contracts:
+        community-api:
+          path: community-api.md
+          revision: b7232ea4ce8cbaa01fe524c0de6c1bfadca58f94
+          sha256: f5af0f9429e409bc318c94137a99de3ec066818693aa276ed223e81909df5765
+      points:
+        COM-024/task-part: 02ee3cc79bae2d50ce65ea760cf1d96a9c4335723fcb589f746b7ed2226881c9
+        COM-025/task-part: 04e1a1c58a87dabd57022145d6f81e74ee2f0985cae4c66a426008c844a7b387
+        COM-026/task-part: 69f5c87ab339293529bdec86a8e020e3f5d9aa4829d92068589da4c24f557478
+        COM-027/task-part: df65e6b81fa8d1f2d5bccd646c938c009f767b80bd0a4b605e0002e63d12bc97
+        COM-028/task-part: 4739c62b25466c771ab793dc6831cd76d02de64f48998ad88c4e27cd0e2360bc
+        COM-029/task-part: bb9cab8f0d37953a97f4d0b8d19904b067a724e3f3a6990c212826a5ec1aef5d
+        COM-030/task-part: a21a85602f40e5f979e85515db10a6265d66a09396fcefcd9092709889e6297f
+        COM-031/task-part: 816585af18f69d86a1f8075046699bcd3d649b6fc97296a192d5d19f1440eac0
+        COM-032/task-part: c8f404f7f7a7b978e429fef47e4b7af0341c8d601ac7ebac8d58597e439e164b
+        COM-033/task-part: 50b6cc85e07e3cc4e2dba2bbc547c01d7cc65fcf65218e84fe3b6ae43536062a
+        COM-034/task-part: d44cb1f175365c127469cbc7a69d05d1e195e33e84c74222055addf50805ed12
+        COM-035/task-part: 9ed3a10127fc25d07ff49b8cbec2d549934ab5343d09dfd9553c95154482c286
+        TASK/phase-schema: 084608e1ec5f188110fd0b5fb3c8e515d02615700ac5b2ec7a7b0fafe9cea983
+        TASK/phase-seed_reset: 5e5f8c846f0579358167df197a6e4b01af105458e7de1b4d0f7d4f8a7e46ab01
+        TASK/phase-com_tests: f9608e3c784d5d83bfc6354ed9d820f7d51f238c64607c1a0b7775d9928a2a60
+    environment: {}
+  reports:
+    junit-0.xml: f650ab8ed8ac3e04cfd6ac3f0860de6add742bece955fa28a83366818c59cf83
+  log: 4792c72958cb04b7d3a57030172f5f91ac2ec65eb18a6b591ae6446eff0553e4
+  specs_sha: 113209d27fd7ad1a80012f8921f41b15235461f2
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T02-fitos-backend/55487151904b2f7cddb0335a123c52146127b783e1628babdf10c7260e794c62/346d60421a854965

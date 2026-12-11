@@ -317,3 +317,31 @@ class CommunityAuditEvent(Base):
     event: Mapped[str] = mapped_column(String(32), nullable=False)
     at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
     actor: Mapped[str] = mapped_column(String(32), nullable=False)
+
+
+class FriendRequest(Base):
+    __tablename__ = 'friend_requests'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    sender_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    recipient_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False)
+    resolved_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    __table_args__ = (
+        Index('ix_friend_requests_sender_created', 'sender_id', 'created_at'),
+        Index('ix_friend_requests_recipient', 'recipient_id', 'status'),
+        Index('uq_friend_requests_pending', 'sender_id', 'recipient_id', unique=True,
+              sqlite_where=text("status = 'pending'"), postgresql_where=text("status = 'pending'")),
+    )
+
+
+class Friendship(Base):
+    __tablename__ = 'friendships'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_low_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    member_high_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    since: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        Index('uq_friendships_pair', 'member_low_id', 'member_high_id', unique=True),
+        Index('ix_friendships_high', 'member_high_id'),
+    )
