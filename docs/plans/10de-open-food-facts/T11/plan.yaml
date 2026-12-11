@@ -376,7 +376,7 @@ review:
     decision: adapt
   - finding: fitos-web-T10-F79b63127d4c24f2693af6846960424fe
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T10:
     repo: fitos-backend
@@ -439,4 +439,104 @@ phase_reviews:
     fingerprint: c4bc3306961764d96d9ba0c6923a15d4f47a6806620ea6216552a60abb7a9559
     review: *id001
 markdown_sha256: b653b5c794d6707b958a9716c41b7ade98c1a7f64f1b54ff147407a71e6c1e7f
-completed_phases: []
+completed_phases:
+- rules
+- contracts
+plan_check:
+  tested: eaad539d0534116753e2b189ef954029dcb87365
+  markdown_sha256: b653b5c794d6707b958a9716c41b7ade98c1a7f64f1b54ff147407a71e6c1e7f
+  review:
+    examined:
+    - reviewed plan.md
+    - git diff f668c48..eaad539
+    - app/off/product.py, app/off/router.py, tests/test_off.py
+    - contracts.lock
+    - suite attempt aad84278b67a46f2 junit-0.xml
+    evidence:
+    - Changed paths are exactly the planned ones plus the plan docs.
+    - product.py LIQUID now requires a digit before the unit; has_name added; router.load_raw
+      raises 404 product_not_found before cache.store and on a fresh cache entry,
+      covering lookup and POST /foods/off.
+    - New tests test_only_a_number_followed_by_ml_cl_or_l_is_a_liquid and test_a_product_with_no_name_is_not_found_and_cannot_be_saved
+      exist; the old nameless-save test was removed as planned; test_a_liquid_product_is_per_100_ml
+      kept.
+    - contracts.lock food-search-api pinned at 8700a035/201ebf85 by the helper; junit
+      tests=515 failures=0 errors=0 skipped=0.
+    conclusion: The change matches both phases and their tests; no missing work.
+tested: eaad539d0534116753e2b189ef954029dcb87365
+configuration_specs_sha: b4c50df14444dee00ef7567c5eaf124e0f191336
+local_attempts:
+- attempt: aad84278b67a46f2
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: eaad539d0534116753e2b189ef954029dcb87365
+    contracts:
+      contracts:
+        food-search-api:
+          path: food-search-api.md
+          revision: 8700a035e728798d45ed4ab4748b0bfc76e6d2e4
+          sha256: 201ebf8554a816d9bd5c91e8baa511595e8f6bad6f71fdf0ab05614e1ec4beec
+        nutrition-api:
+          path: nutrition-api.md
+          revision: 4fa861d6146c2bf0a74ab11de914810007ccd8c4
+          sha256: f2e5b4549a894d75efa1b778f80af089ad7c5677570d54ec2e62283a637b468c
+      points:
+        OFF-001/task-part: 3ed81e92abfc44f78a2c72c397e6cb872cd21ed0973211f8757271d245aa3d2c
+        OFF-002/task-part: dab0949a32a9a2a61321c051f42c12bb74d9026139312ea4dbbbbafbba16bbd9
+        OFF-003/task-part: a2f7ec4d614894f57d98e2a5b37da57760829a1edf70d370857c2acf7a3c9bed
+        OFF-004/task-part: 0225de5ed3a41c91c4b2762fcc7886bb787089cf8fb3c0ec7f0cc029a0aa9da1
+        OFF-005/task-part: 37bd32784fd79a202d8724bdbb83df6cd8d4ab311b84863849dffafcc089356f
+        OFF-009/task-part: af0bb192ededfdda0a92ea2f6d04493022cdf408168b0ac32b2fa50e4f60a9a4
+        OFF-010/task-part: 9b413d1c89e334ccc9cdcb2285dbce34787e45700a447ca6dbaae3ea66964d14
+        OFF-011/task-part: 6debd2e3c5d745aa24be08c288b505dd69e324f0add9e52416f35cf827015516
+        OFF-012/task-part: c110cfcfc732dcf0d1046db010de3574e3c1237736136943827d433fbe364a66
+        OFF-013/task-part: faade07b9ac4810df38e262979f1daa13db38fb1e768229e4fd6e6c59e936b11
+        OFF-022/task-part: 298dd397b3f262f9358cef280c62abbbb31e2e3f11e87039b9760479905eb61e
+        OFF-023/task-part: affc3fd64d060fdef5d8c69ca1250c39f42ad93f25d15ff7157398653e7d7c32
+        OFF-006/task-part: 9e0b199f817076256307b767fde5d1b320c780627821461e62e9413ea2cacfe5
+        OFF-007/task-part: 06bdf28b5704a134062febce41e1a3d4d0edba904e1539a2474dfc10d7adb6ab
+        OFF-008/task-part: 0b26fe31818808b4f804a19485b403768c663d32314fffea41b0bc8a1b29e6e7
+        OFF-015/task-part: 8e7f3662ee103ff2dc5d9a33e2a2099f93b2ac3465702f07dd740baf35ef1761
+        OFF-016/task-part: b39722bec9419f7aa4358a8d85ce0e8d453c0679b617fce6b3bb09cf016ee262
+        OFF-017/task-part: 7e5f6dda0c9cbadb84a73aaa64628c5dd73733b40298b4adcd4a6a7a23ade159
+        OFF-018/task-part: a30e2028d1698dd828e8a3b7b1c1224df3d36482d6f52fafb927bfb2403738cf
+        OFF-019/task-part: f05c747fe729834466c2175d210e3f328f48b69f290429331166824bd0327a44
+        OFF-020/task-part: f0d3715d54e8e287a49cf541bdd8ed838c89f00627a6393ccd4818578e0baa0c
+        OFF-021/task-part: 5faa5c6a1bf4b9bb5752ccea7086a2b2c68fe0ca6436df10aacd2a273eeb5569
+        OFF-024/task-part: aa35b582b3d2429182cdd0bfe47971d48dc75687e7bd8d031ecde10239848a08
+        OFF-025/task-part: 74b90ff42a8733d323a170cc2491e49d070ece7953dad135a72b345fbbcfd1d9
+        OFF-026/task-part: 9eb8e865cb64040062deeebef807679871c91dcb73c45df75c1cf7a0214254ae
+        OFF-027/task-part: c59232780b619547cd81b4fa6ec2992e8e6ccae48e902b2979aaa7df799f5c4b
+        OFF-028/task-part: 93a266128a4b5f5d1ed2e0a17ddd899e91851474158eb8ec9dc1041be70adb48
+        OFF-029/task-part: 6b0dd952ebefc9490c47e8a0c8f0eb49b04fd3047944f6c5137f948b74d8e0ee
+        OFF-030/task-part: 493ff81f9d02697ba4276ee7e9940a5f2530f9787f0a8c92a9ed82aa5f7d1b6b
+        OFF-031/task-part: 94aa649726693e644c5fa24acf3542d7f23f8e682acfbd0793ae05e2d0fe1d00
+        OFF-014/task-part: 5f73a9cec6c74cff4a3001ab8a98b547cf90953064106175a6052592ba9d6f63
+        OFF-053/task-part: ea0b0e845b98fe76fca4f97366eaa79e9575578647f02b8bb7a6fee6e604c4ae
+        TASK/phase-rules: c9f7b4ca8d35e59c29f1dfbc2f62b6cd0035f2a2124a956e64edc228fee458b5
+        TASK/phase-contracts: 88b65030e58b7fe7ac9b2843fcc4aaeafcd3ccb2ed0480fc7cad7e9415e788d3
+    environment: {}
+  reports:
+    junit-0.xml: 07df07000cf919fd40cf738937a674b0a32f8ba8eae426fe72ae1ab867e3175d
+  log: 9c23f56a941e3d8a3ed90662413449712cbe37ece1ed1fdf6acea100046c0d48
+  specs_sha: b4c50df14444dee00ef7567c5eaf124e0f191336
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10de-open-food-facts-T11-fitos-backend/cec6509728cf0c767382f6fd72f1aa5212e3c8a0212e53318541dab106f80ccf/aad84278b67a46f2
