@@ -1,0 +1,200 @@
+phases:
+- id: library
+  goal: Pin the library listing, ordering, filters and errors with a test; the endpoint
+    already exists
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - tests/test_exc.py
+  tests:
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_library_lists_the_catalog_and_the_own_exercises
+- id: detail
+  goal: Extend GET /exercises/{id} with used, routines and the history summary
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/catalog/service.py
+  - app/catalog/router.py
+  - app/catalog/schemas.py
+  - tests/test_exc.py
+  tests:
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_detail_summarizes_the_history_of_an_exercise
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_detail_of_an_exercise_never_performed_shows_nothing_not_zero
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_detail_of_a_catalog_exercise_hides_muscle_group_and_equipment
+verification_parts:
+- case: EXC-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_library_lists_the_catalog_and_the_own_exercises
+- case: EXC-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_detail_summarizes_the_history_of_an_exercise
+- case: EXC-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_detail_of_an_exercise_never_performed_shows_nothing_not_zero
+- case: EXC-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_detail_of_a_catalog_exercise_hides_muscle_group_and_equipment
+schema: 1
+repo: fitos-backend
+task: T04
+proposal: 04-03-exercises-free-session
+revision: 6ef03ce3d832fb5ec54d3f40488e6dde7c06b018
+base: a6f83e7eb7a7c36cae34835fa30e77e7d3ab8dfd
+agreement: a39e344843dfad2634e7e12a1944f418239bedc01e89dc6fca964b1dc07ea028
+task_definition:
+  id: T04
+  repo: fitos-backend
+  title: Exercise library list and exercise detail with history summary
+  depends_on:
+  - T03
+  cases:
+  - EXC-023
+  - EXC-024
+  - EXC-025
+  - EXC-026
+review:
+  reason: Link the decision adapt to the blocking finding of EXC-008
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: EXC-008 example data corrected
+    source: declared
+  - task: T03
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T04
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T05
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T06
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  decisions:
+  - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
+    decision: adapt
+state: planned
+dependencies:
+  T03:
+    repo: fitos-backend
+    commit: 319476224ea590209bd102393398f6047f4e52b3
+    tested: d2018b6d05a3e4386b6ea51e91272145f8b6858e
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md (fases library y detail, verification_parts, test_links)
+  - EXC-023, EXC-024, EXC-025, EXC-026 y EXC-R05 en la propose 04-03 (6ef03ce) via
+    show.py --at --propose
+  - contracts/exercises-api.md rev 877ed14 (secciones Picker and library y Detail)
+  - decisiones D08, D10, D15, D17, D22 de la propose
+  - 'fitos-backend a6f83e7: app/catalog/{service,router,schemas}.py, app/workouts/service.py::last_time/ordered_sets,
+    app/progress/records.py, app/history/service.py::visible, app/models.py, app/catalog/seed.py,
+    tests/test_exc.py'
+  evidence:
+  - 'Mapeo: EXC-023 -> fase library; EXC-024/025/026 -> fase detail; verification_parts
+    y test_links coinciden y los 4 casos de la tarea estan cubiertos, cada uno con
+    un test automatizado.'
+  - 'Nombres (D15): test_<titulo en snake case> coincide con los titulos de los casos
+    en los 4 tests; classname tests.test_exc; no existen aun en a6f83e7 (tests/test_exc.py
+    no tiene test_the_library* ni test_the_detail*), asi que los crea T04.'
+  - 'Fase library: GET /exercises/library ya existe en a6f83e7 (service.library: source
+    all|mine, archived true/false/None, 422 invalid_request, orden casefold+id, last_performed_at
+    via last_performed con finished_at no nulo, deleted_at nulo y serie completada,
+    muscle_group/equipment null en catalogo). El plan solo anade test; correcto y
+    coherente con el contrato. ''source=other'' -> 422 cubierto.'
+  - 'Fase detail: read() devuelve hoy ExerciseFull sin used/routines/summary; el plan
+    lo cambia a ExerciseDetail solo en GET (POST/PUT/restore intactos), paths service/router/schemas/test
+    correctos.'
+  - 'used: el plan reutiliza la definicion de is_referenced (routine_exercises o workout_session_exercises
+    sin filtrar borrados ni borradores), alineada con D08 y el contrato. Para ejercicios
+    de catalogo limita a filas del propio miembro: el contrato no lo precisa y la
+    decision queda declarada en el plan (evita filtrar uso ajeno).'
+  - 'routines: count distinct de rutinas del miembro con deleted_at nulo (activas
+    y archivadas; modelo Routine tiene archived_at/deleted_at): coincide con el contrato.'
+  - 'summary: sesiones del miembro terminadas y no borradas (history.visible), series
+    completed=true; borradores (finished_at nulo), series pendientes y sesiones borradas
+    excluidos; sessions = sesiones distintas, sets = series completadas; sin sesiones
+    -> 0/0/null/null (EXC-025).'
+  - 'last: el plan NO reutiliza last_time tal cual (last_time elige la sesion por
+    existencia de fila del ejercicio y ordered_sets devuelve todas las series, pendientes
+    incluidas, lo que daria 65 kg en EXC-024); decision 5 filtra sesion con serie
+    completada y series completadas, misma forma {performed_at, sets:[{weight_kg,reps}]}.
+    Correcto.'
+  - 'best: la serie completada mas pesada con carga > 0 mediante records.heavier sobre
+    set_rows en orden started_at, id, posicion: empate -> mas repeticiones (tupla)
+    y luego la primera (fecha mas temprana, comparacion estricta); date = fecha local
+    del inicio (local_zone del miembro) como progress/records; session_id. Cumple
+    la regla de empate del contrato. El plan prevé import local para evitar ciclo
+    records->catalog.service (verificado: records importa catalog.service.scope).'
+  - 'EXC-024: valores del plan (used true, routines 1, sessions 2, sets 4, last 9
+    dic 62,5x5 x2, best 62,5x5 2026-12-09 con id de sesion) consistentes con el caso:
+    60x8,60x6,62,5x5,62,5x5 = 4 series; 65 pendiente y 70x5 de sesion borrada excluidos.
+    EXC-026: Press banca existe en el seed (slug bench-press); custom false, muscle_group/equipment
+    null por serialize; resumen solo del miembro (set_rows filtra member_id).'
+  - 'EXC-008 (finding bloqueante de T02, decision adapt): solo cambia un nombre de
+    ejemplo de T02; no afecta a T04, que no crea ejercicios con ese nombre ni toca
+    duplicados.'
+  - 'Datos: changes_data false en ambas fases, plan solo lectura sin migracion ni
+    modelo nuevo; data_review.candidates vacio. Cambios de esquema: solo el modelo
+    de respuesta OpenAPI.'
+  conclusion: 'Las fases library y detail cubren EXC-023..EXC-026 y los puntos del
+    contrato exercises-api (used, routines, summary con sessions/sets/last/best, regla
+    de empate, exclusion de borradores, series pendientes y sesiones borradas) con
+    nombres de test correctos y sin cambios de datos persistidos. Sin findings. Observaciones
+    no bloqueantes para el implementador: (1) la regla de empate entre sesiones distintas
+    no la ejercita ningun caso (en EXC-024 el empate 62,5x5 ocurre dentro de la misma
+    sesion); sin tocar el caso, conviene aserciones o un test adicional opcional;
+    (2) para que EXC-024 pruebe de verdad la exclusion de la sesion borrada en last,
+    esa sesion deberia ser mas reciente que el 9 dic (best ya la prueba con 70 kg),
+    y conviene anadir una sesion borrador con serie completada para probar la exclusion
+    de borradores, que el caso no menciona; (3) el caso fija una sola rutina activa,
+    asi que archivada-cuenta/borrada-no-cuenta/count distinct no tienen test; el codigo
+    debe seguir el contrato aunque no haya caso que lo fije.'
+  data_changes: []
+phase_reviews:
+  library:
+    fingerprint: 3f41c12a7a908fd8ebfe159eec4f4ab2f6a1fb78b68e2fe7b3eeee1c68de40b7
+    review: *id001
+  detail:
+    fingerprint: d49248c9960e598c6ad9ff6cb16c31051df6f984b9b0140eccc79166fef4c7d4
+    review: *id001
+markdown_sha256: c7fddbea26b226ec6b1fd0c2978f8b001542f553fd3bb9cbcddfbca49eb71884
+completed_phases: []
