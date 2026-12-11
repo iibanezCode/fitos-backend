@@ -2,8 +2,8 @@ from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from app.auth.deps import current_member, optional_member
-from app.community import friends, profiles, service
-from app.community.schemas import Accepted, Friends, OwnProfile, Preview, Requests, SeenProfile, SentRequest
+from app.community import blocks, friends, profiles, service
+from app.community.schemas import Accepted, Blocks, Friends, OwnProfile, Preview, Requests, SeenProfile, SentRequest
 from app.errors import ApiError
 from app.security import throttle
 from app.db import get_db
@@ -50,7 +50,7 @@ def get_profile_of(handle: str, request: Request, response: Response, member=Dep
         raise lookup_error(429, 'rate_limited', retry_after_s=wait)
     row = profiles.by_handle(db, handle)
     rel = profiles.relation(db, member.id if member else None, row.member_id) if row is not None else 'none'
-    body = profiles.seen_by(db, row, rel)
+    body = profiles.seen_by(db, row, rel, member.id if member else None)
     if body is None:
         raise lookup_error(404, 'not_found')
     response.headers.update(NO_STORE)
@@ -114,4 +114,22 @@ def get_friends(member=Depends(current_member), db: Session = Depends(get_db)):
 @router.delete('/friends/{handle}', status_code=204, response_class=Response, responses={404: {'description': 'not_found'}})
 def delete_friend(handle: str, member=Depends(current_member), db: Session = Depends(get_db)):
     friends.remove_friend(db, member, handle)
+    return Response(status_code=204)
+
+
+@router.get('/blocks', response_model=Blocks)
+def get_blocks(member=Depends(current_member), db: Session = Depends(get_db)):
+    return blocks.list_blocks(db, member)
+
+
+@router.put('/blocks/{handle}', status_code=204, response_class=Response,
+            responses={404: {'description': 'not_found'}, 422: {'description': 'self_block'}})
+def put_block(handle: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    blocks.create(db, member, handle)
+    return Response(status_code=204)
+
+
+@router.delete('/blocks/{handle}', status_code=204, response_class=Response, responses={404: {'description': 'not_found'}})
+def delete_block(handle: str, member=Depends(current_member), db: Session = Depends(get_db)):
+    blocks.remove(db, member, handle)
     return Response(status_code=204)

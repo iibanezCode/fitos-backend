@@ -16,7 +16,7 @@ from sqlalchemy import delete, select
 
 from app import clock
 from app.models import (
-    AiAction, AiConversation, AiMessage, BodyMeasurement, CommunityProfile, EmailToken, FriendRequest, Friendship, Member, NutritionEntry, NutritionFood,
+    AiAction, AiConversation, AiMessage, BodyMeasurement, CommunityBlock, CommunityProfile, EmailToken, FriendRequest, Friendship, Member, Notification, NutritionEntry, NutritionFood,
     NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget, Routine,
     RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet,
 )
@@ -290,6 +290,8 @@ def reset(db):
         delete(AiMessage).where(AiMessage.conversation_id.in_(conversations)),
         delete(AiConversation).where(AiConversation.member_id.in_(ids)),
         delete(BodyMeasurement).where(BodyMeasurement.member_id.in_(ids)),
+        delete(Notification).where(Notification.member_id.in_(ids) | Notification.actor_id.in_(ids)),
+        delete(CommunityBlock).where(CommunityBlock.blocker_id.in_(ids) | CommunityBlock.blocked_id.in_(ids)),
         delete(FriendRequest).where(FriendRequest.sender_id.in_(ids) | FriendRequest.recipient_id.in_(ids)),
         delete(Friendship).where(Friendship.member_low_id.in_(ids) | Friendship.member_high_id.in_(ids)),
         delete(CommunityProfile).where(CommunityProfile.member_id.in_(ids)),

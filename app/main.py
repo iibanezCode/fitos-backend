@@ -63,3 +63,5 @@ from app.off.router import router as off_router
 app.include_router(off_router)
 from app.community.router import router as community_router
 app.include_router(community_router)
+from app.community.notifications_router import router as notifications_router
+app.include_router(notifications_router)

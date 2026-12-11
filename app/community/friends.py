@@ -6,6 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app import clock
+from app.community import blocks, notifications
 from app.community.service import find, iso
 from app.errors import ApiError
 from app.models import CommunityProfile, FriendRequest, Friendship
@@ -82,6 +83,10 @@ def send_request(db, member, raw):
     target = member_by_handle(db, handle)
     if target is None:
         raise not_found()
+    if blocks.blocked_by(db, target, member.id):
+        raise not_found()
+    if blocks.blocked_by(db, member.id, target):
+        raise ApiError(409, 'blocked')
     if are_friends(db, member.id, target):
         raise ApiError(409, 'already_friends')
     existing = pending(db, member.id, target)
@@ -96,6 +101,8 @@ def send_request(db, member, raw):
     row = FriendRequest(sender_id=member.id, recipient_id=target, status='pending', created_at=clock.now())
     db.add(row)
     try:
+        db.flush()
+        notifications.notify(db, target, member.id, 'friend_request_received', row.id)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -141,6 +148,7 @@ def accept(db, member, request_id):
     low, high = pair(row.sender_id, row.recipient_id)
     row.status, row.resolved_at = 'accepted', now
     db.add(Friendship(member_low_id=low, member_high_id=high, since=now))
+    notifications.notify(db, row.sender_id, member.id, 'friend_request_accepted', row.id)
     try:
         db.commit()
     except IntegrityError:

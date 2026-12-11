@@ -80,3 +80,31 @@ class Preview(BaseModel):
     profile: dict | None
 
     model_config = {'populate_by_name': True}
+
+
+class BlockItem(BaseModel):
+    handle: str | None
+    created_at: str
+
+
+class Blocks(BaseModel):
+    items: list[BlockItem]
+
+
+class Notification(BaseModel):
+    id: str
+    type: str
+    group: str
+    created_at: str
+    read: bool
+    payload: dict
+
+
+class NotificationPage(BaseModel):
+    items: list[Notification]
+    next_cursor: str | None
+    unread_count: int
+
+
+class UnreadCount(BaseModel):
+    unread_count: int
