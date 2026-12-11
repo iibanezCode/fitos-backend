@@ -246,7 +246,7 @@ review:
     reason: task added in review
     source: declared
   decisions: []
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -373,4 +373,103 @@ phase_reviews:
     fingerprint: 369200559668047221faba403c95ee54fa8e807fa71510e023ff68f6c971411e
     review: *id001
 markdown_sha256: 253ca01bcb3e2e618f10c2196c7b4b9c19735cea0f839bac9e8623cacc7abc95
-completed_phases: []
+completed_phases:
+- schema
+- seed_reset
+- friends_api
+- contract
+- com_tests
+plan_check:
+  tested: cdb047a01d5b195c267a20f86dd95b35588f7979
+  markdown_sha256: 253ca01bcb3e2e618f10c2196c7b4b9c19735cea0f839bac9e8623cacc7abc95
+  review:
+    examined:
+    - reviewed plan.md (sha 253ca01b...) and its phases schema, seed_reset, friends_api,
+      contract, com_tests
+    - diff base 7b87f57..cdb047a (migration 0016, models, community/friends.py, router,
+      schemas, seed_demo, contracts, tests)
+    - 'suite attempt 346d6042 junit: 396 tests, 0 failures, 0 errors'
+    evidence:
+    - 'schema: 0016_friend_requests chains on 0015_custom_exercises, creates friend_requests
+      and friendships with the pending partial unique index; test_friend_requests_migration_keeps_existing_data
+      (existing members, sessions, routines and a community profile preserved, downgrade
+      and upgrade round trip); head assertions in test_migrations (496, 497, 523,
+      551) and test_exc (48) updated; migration also run on PostgreSQL 17: upgrade
+      head, downgrade -1, upgrade head all succeeded'
+    - 'seed_reset: reset deletes FriendRequest and Friendship of demo members; new
+      test_reset_removes_demo_friend_requests_and_friendships keeps the rows between
+      ordinary members. Deviation: populate() was not extended (it builds a single
+      member per call and the new dedicated test builds the pairs)'
+    - 'friends_api: seven routes as the contract (send 201, list, accept, decline
+      204, cancel 204, friends by handle, remove 204), checks order handle_required,
+      self_request, not_found, already_friends, request_exists, request_incoming,
+      friend_limit, rate_limited daily then target with rolling windows and retry_after_s;
+      per-IP 60/min limiter deliberately not implemented (finding registered for T03);
+      friends profile is {} until T03'
+    - 'contract: community-api.md copied at b7232ea with lock updated; test_auth_contract
+      passes'
+    - 'com_tests: 12 tests tests.test_com with exact names; COM-029, COM-033, COM-034
+      and COM-035 cover only what is observable now (subset of contract routes, no
+      notification content, lists), as per the review split to T03, T04 and T06'
+    - 'local decision: a cancelled request answers 404 to the recipient and a declined
+      one 404 to the sender on accept/decline/cancel, so neither party learns the
+      outcome (COM-030 expects 404 for the accept after a cancel)'
+    conclusion: 'All five phases are implemented and covered by passing tests; no
+      missing work found against the reviewed plan. Limits: the suite runs only on
+      SQLite; PostgreSQL was exercised only for the migration; concurrency is protected
+      by the partial unique index but not stress tested.'
+    data_changes: []
+tested: cdb047a01d5b195c267a20f86dd95b35588f7979
+configuration_specs_sha: 113209d27fd7ad1a80012f8921f41b15235461f2
+local_attempts:
+- attempt: 346d60421a854965
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: cdb047a01d5b195c267a20f86dd95b35588f7979
+    contracts:
+      contracts:
+        community-api:
+          path: community-api.md
+          revision: b7232ea4ce8cbaa01fe524c0de6c1bfadca58f94
+          sha256: f5af0f9429e409bc318c94137a99de3ec066818693aa276ed223e81909df5765
+      points:
+        COM-024/task-part: 02ee3cc79bae2d50ce65ea760cf1d96a9c4335723fcb589f746b7ed2226881c9
+        COM-025/task-part: 04e1a1c58a87dabd57022145d6f81e74ee2f0985cae4c66a426008c844a7b387
+        COM-026/task-part: 69f5c87ab339293529bdec86a8e020e3f5d9aa4829d92068589da4c24f557478
+        COM-027/task-part: df65e6b81fa8d1f2d5bccd646c938c009f767b80bd0a4b605e0002e63d12bc97
+        COM-028/task-part: 4739c62b25466c771ab793dc6831cd76d02de64f48998ad88c4e27cd0e2360bc
+        COM-029/task-part: bb9cab8f0d37953a97f4d0b8d19904b067a724e3f3a6990c212826a5ec1aef5d
+        COM-030/task-part: a21a85602f40e5f979e85515db10a6265d66a09396fcefcd9092709889e6297f
+        COM-031/task-part: 816585af18f69d86a1f8075046699bcd3d649b6fc97296a192d5d19f1440eac0
+        COM-032/task-part: c8f404f7f7a7b978e429fef47e4b7af0341c8d601ac7ebac8d58597e439e164b
+        COM-033/task-part: 50b6cc85e07e3cc4e2dba2bbc547c01d7cc65fcf65218e84fe3b6ae43536062a
+        COM-034/task-part: d44cb1f175365c127469cbc7a69d05d1e195e33e84c74222055addf50805ed12
+        COM-035/task-part: 9ed3a10127fc25d07ff49b8cbec2d549934ab5343d09dfd9553c95154482c286
+        TASK/phase-schema: 084608e1ec5f188110fd0b5fb3c8e515d02615700ac5b2ec7a7b0fafe9cea983
+        TASK/phase-seed_reset: 5e5f8c846f0579358167df197a6e4b01af105458e7de1b4d0f7d4f8a7e46ab01
+        TASK/phase-com_tests: f9608e3c784d5d83bfc6354ed9d820f7d51f238c64607c1a0b7775d9928a2a60
+    environment: {}
+  reports:
+    junit-0.xml: f650ab8ed8ac3e04cfd6ac3f0860de6add742bece955fa28a83366818c59cf83
+  log: 4792c72958cb04b7d3a57030172f5f91ac2ec65eb18a6b591ae6446eff0553e4
+  specs_sha: 113209d27fd7ad1a80012f8921f41b15235461f2
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T02-fitos-backend/55487151904b2f7cddb0335a123c52146127b783e1628babdf10c7260e794c62/346d60421a854965
