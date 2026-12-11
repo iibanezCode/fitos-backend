@@ -1,0 +1,505 @@
+phases:
+- id: draft_start
+  goal: Draft shape (kind, entries, server_now), start of free cardio and from a cardio
+    routine, invalid starts, no last time for cardio
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/workouts/schemas.py
+  - app/workouts/service.py
+  - app/routines/snapshot.py
+  - tests/test_car.py
+  - tests/test_ses.py
+  - tests/test_ses_openapi.py
+  - contracts/session-api.md
+  - contracts.lock
+  tests:
+  - tests/test_car.py
+  - tests/test_ses.py
+  - tests/test_ses_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_member_starts_a_free_cardio_draft
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_routine_starts_a_draft_with_its_targets
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_one_draft_per_member_whatever_its_kind
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_an_invalid_start_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_there_is_no_last_time_for_a_cardio_exercise
+- id: draft_save
+  goal: Save of cardio drafts (entries, name, draft limits), wrong_kind and draft_kind_mismatch
+    in PUT
+  review_depends_on:
+  - draft_start
+  changes_data: false
+  paths:
+  - app/workouts/schemas.py
+  - app/workouts/service.py
+  - app/workouts/cardio.py
+  - tests/test_car.py
+  - tests/test_ses.py
+  tests:
+  - tests/test_car.py
+  - tests/test_ses.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_draft_saves_its_entries_and_name
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_name_of_a_free_cardio_draft_follows_the_name_rules
+- id: timer
+  goal: 'Stopwatch route: start, pause, resume, one running entry, version conflicts,
+    timer_running protection in PUT'
+  review_depends_on:
+  - draft_save
+  changes_data: false
+  paths:
+  - app/workouts/schemas.py
+  - app/workouts/router.py
+  - app/workouts/service.py
+  - app/workouts/cardio.py
+  - tests/test_car.py
+  - tests/test_ses_openapi.py
+  tests:
+  - tests/test_car.py
+  - tests/test_ses_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_stale_save_or_timer_action_of_a_cardio_draft_conflicts
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_stopwatch_starts_pauses_and_resumes_with_the_server_clock
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_starting_another_entry_pauses_the_running_one
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_timer_action_that_does_not_apply_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_running_entry_keeps_its_timer_when_the_draft_is_saved
+- id: finish_discard
+  goal: Finish of cardio drafts (summary, validation, conflict), strength summary
+    kind, discard of cardio drafts
+  review_depends_on:
+  - timer
+  changes_data: false
+  paths:
+  - app/workouts/schemas.py
+  - app/workouts/router.py
+  - app/workouts/service.py
+  - app/workouts/cardio.py
+  - tests/test_car.py
+  - tests/test_ses.py
+  - tests/test_ses_openapi.py
+  tests:
+  - tests/test_car.py
+  - tests/test_ses.py
+  - tests/test_ses_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_time_of_a_running_entry_comes_from_the_server_marks
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_duration_can_be_adjusted_by_hand_after_stopping
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_finishing_a_cardio_draft_returns_the_summary
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_draft_without_a_valid_entry_cannot_finish
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_finishing_a_stale_cardio_draft_conflicts
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_draft_can_be_discarded
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_strength_draft_stays_strength
+verification_parts:
+- case: CAR-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_member_starts_a_free_cardio_draft
+- case: CAR-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_routine_starts_a_draft_with_its_targets
+- case: CAR-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_draft_saves_its_entries_and_name
+- case: CAR-017
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_name_of_a_free_cardio_draft_follows_the_name_rules
+- case: CAR-018
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_stale_save_or_timer_action_of_a_cardio_draft_conflicts
+- case: CAR-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_stopwatch_starts_pauses_and_resumes_with_the_server_clock
+- case: CAR-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_time_of_a_running_entry_comes_from_the_server_marks
+- case: CAR-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_starting_another_entry_pauses_the_running_one
+- case: CAR-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_timer_action_that_does_not_apply_is_rejected
+- case: CAR-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_running_entry_keeps_its_timer_when_the_draft_is_saved
+- case: CAR-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_duration_can_be_adjusted_by_hand_after_stopping
+- case: CAR-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_finishing_a_cardio_draft_returns_the_summary
+- case: CAR-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_draft_without_a_valid_entry_cannot_finish
+- case: CAR-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_finishing_a_stale_cardio_draft_conflicts
+- case: CAR-028
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_a_cardio_draft_can_be_discarded
+- case: SES-042
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_one_draft_per_member_whatever_its_kind
+- case: SES-043
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_strength_draft_stays_strength
+- case: SES-044
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_an_invalid_start_is_rejected
+- case: SES-045
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_there_is_no_last_time_for_a_cardio_exercise
+schema: 1
+repo: fitos-backend
+task: T05
+proposal: 07-manual-cardio
+revision: 3a3402c5fa7651fd828ba70b405a61a0ba70cd61
+base: 162f92871799d744d3aa75b0736af23a20032c94
+agreement: f8c260df0320fc39fefcb6e2f4d990675ba039b573082f450589004cb24c9819
+task_definition:
+  id: T05
+  repo: fitos-backend
+  title: Cardio draft, stopwatch actions and finishing a cardio session
+  depends_on:
+  - T04
+  cases:
+  - CAR-014
+  - CAR-015
+  - CAR-016
+  - CAR-017
+  - CAR-018
+  - CAR-019
+  - CAR-020
+  - CAR-021
+  - CAR-022
+  - CAR-023
+  - CAR-024
+  - CAR-025
+  - CAR-026
+  - CAR-027
+  - CAR-028
+  - SES-042
+  - SES-043
+  - SES-044
+  - SES-045
+review: {}
+state: implemented
+dependencies:
+  T04:
+    repo: fitos-backend
+    commit: 60e7a10c6aa5cdfb3bf6a55b5546ae3fa1c78d98
+    tested: ec4f09648f39627deb3875e7ef327f03898a3949
+independent_review: &id001
+  examined:
+  - 'plan.yaml y plan.md (hashes de la solicitud) fase por fase: draft_start, draft_save,
+    timer, finish_discard'
+  - los 19 casos de T05 (show.py) y contracts/session-api.md
+  - los 4 hallazgos de T03/T04 de la solicitud
+  - 'codigo pinneado 162f928 de fitos-backend: app/workouts/{service,cardio,router,schemas}.py,
+    app/routines/snapshot.py, app/history/service.py (session_payload), app/models.py,
+    tests/{conftest,test_car,test_ses,test_his,test_ses_openapi}.py'
+  evidence:
+  - 'Enlaces de test: los 19 test_links y verification_parts usan tests.test_car (CAR)
+    o tests.test_ses (SES) y test_<titulo del caso en snake_case> exacto; cada caso
+    tiene un solo test y no hay duplicados ni casos sin enlace. Cada test esta enlazado
+    a la fase en la que su comportamiento ya existe: CAR-018 y CAR-023 en timer (guardado
+    y cronometro ya implementados), CAR-020 y CAR-024 en finish_discard (necesitan
+    terminar), SES-043 en finish_discard (termina el borrador de fuerza), SES-042/044/045
+    en draft_start.'
+  - 'Hallazgo T03 d1dc7e06 (wrong_kind con exercise_archived por delante en borradores
+    de fuerza): el servicio actual (service.save) comprueba unknown_exercise y luego
+    exercise_archived (solo ids que el borrador no tenia); el plan anade wrong_kind
+    despues de ambos. SES-043 prueba un ejercicio de cardio archivado en borrador
+    de fuerza -> exercise_archived. El orden coincide con el contrato (la lista de
+    errores de PUT) y no cambia EXC-041/RTN-028.'
+  - 'Hallazgo T03 91a1cef1 (start_from_routine con rutina de cardio): snapshot.start_from_routine
+    itera range(row.target_sets) con target_sets nulo (RoutineExercise.target_sets
+    es nullable) -> 500 hoy. El plan ramifica por routine.kind, crea una WorkoutCardioEntry
+    por item con target_duration_s/target_distance_km (columnas existentes en RoutineExercise
+    y WorkoutCardioEntry) y lo cubre CAR-015; seed_demo solo usa rutinas de fuerza.'
+  - Los hallazgos no bloqueantes de IA (read_tools, D11) quedan fuera de alcance y
+    no afectan al plan.
+  - 'Coherencia con el contrato: forma de borrador (kind, server_now, entries), rutas
+    PUT/timer/finish/DELETE, codigos de error, limites de borrador (0..86400 o nulo,
+    60 al terminar), regla de entrada en marcha en PUT (conserva duration_s y running_since,
+    timer_running si cambia longitud o ejercicio), acciones start/pause/resume y 409
+    invalid_timer_action, 422 invalid_entry_index, 422 draft_kind_mismatch en timer,
+    resumen cardio (duracion = suma de entradas, distancia, ritmo = duracion de entradas
+    con distancia / distancia; CAR-025: 1800+600=2400, 5.00 km, 1800/5=360 s/km con
+    entry_figures de T04), sin new_records, last-time 404 para cardio. Orden de errores
+    del plan coherente con los casos: en el timer, draft_kind_mismatch va antes de
+    version_conflict (CAR-022 exige que ninguna version cambie); en terminar, version_conflict
+    va antes de validar (CAR-027).'
+  - 'Concurrencia/atomicidad: UPDATE condicionado a base_version antes de modificar
+    entradas (mismo patron que save actual), nada se escribe antes de validar en finish
+    (CAR-026 exige borradores intactos).'
+  - 'Datos persistidos: sin migracion nueva (0021_cardio ya trae kind, workout_cardio_entries
+    y running_since); changes_data false correcto. delete_children pasa a borrar tambien
+    WorkoutCardioEntry (CAR-028). El terminar de cardio escribe duraciones y running_since
+    NULL en filas de entradas de borrador, sin cambiar el significado de datos existentes.'
+  - 'review_depends_on: cadena lineal draft_start <- draft_save <- timer <- finish_discard,
+    razonable (cada fase reutiliza el servicio de la anterior).'
+  - 'Nota menor (no bloqueante): el plan dice preparar los borradores de CAR-019/021/022/023/026
+    con tests.test_his.add_cardio(..., draft=True), pero esa funcion calcula sum(entry[1])
+    y falla con duracion None, y no admite running_since; tests/test_his.py no esta
+    en los paths. Las entradas con duracion nula o en marcha (CAR-019, 020, 021, 022,
+    023, 025, 026) requieren un helper propio en tests/test_car.py (o fijar running_since/duration_s
+    con una sesion de base de datos tras el alta); es realizable dentro de los paths
+    del plan.'
+  - 'Nota menor: en CAR-023 el ''otro ejercicio'' debe ser un ejercicio de cardio,
+    porque wrong_kind va antes que timer_running en el orden propuesto; de lo contrario
+    el test veria wrong_kind en vez de timer_running.'
+  - 'Nota menor: wrong_kind sobre ''todos los ids'' haria no guardable un borrador
+    de fuerza existente que ya contenga un ejercicio de cardio guardado entre T03
+    y T05; no corrompe datos (terminar de fuerza no cambia y se puede quitar el ejercicio).
+    Se puede documentar o dejar asi.'
+  - 'Nota menor: contracts/session-api.md y contracts.lock figuran en paths de draft_start
+    aunque el plan dice que no se editan (los sincroniza el helper); inocuo.'
+  conclusion: El plan cubre los 19 casos con el test correcto en la fase correcta,
+    cierra los dos hallazgos de T03 asignados a T05 (wrong_kind tras exercise_archived
+    en borradores de fuerza y start_from_routine con rutina de cardio) y es coherente
+    con el contrato y el codigo pinneado; las notas de evidencia son detalles de implementacion
+    mejorables, no bloquean.
+  data_changes: []
+phase_reviews:
+  draft_start:
+    fingerprint: f419042e87da4fe74e0ca94b10ed8ccbf86c8b5e86a60a8e2bdd6e3a8212f8d0
+    review: *id001
+  draft_save:
+    fingerprint: 213d1adb36f1b31484585a2d5dada3a64d2004fefd5b0aa6c7bef79d1b5d133a
+    review: *id001
+  timer:
+    fingerprint: 4225909f689c9b0c62ab582581cb4530268d7b55e05a7727aa29576059d16e98
+    review: *id001
+  finish_discard:
+    fingerprint: 2f2653347413263128787460caba8fa4de023b03b36a5896b100147af111e930
+    review: *id001
+markdown_sha256: 941cc045c640d07b1e0b834694d0339aa6ffbce28761156ed2eb5d155de97feb
+completed_phases:
+- draft_start
+- draft_save
+- timer
+- finish_discard
+plan_check:
+  tested: 4ef1fd40d9d37f5b35ecc2cfef443af8643121a4
+  markdown_sha256: 941cc045c640d07b1e0b834694d0339aa6ffbce28761156ed2eb5d155de97feb
+  review:
+    examined:
+    - plan.md phases draft_start, draft_save, timer, finish_discard
+    - git diff 162f928..4ef1fd4 (snapshot.py, cardio.py, service.py, schemas.py, router.py,
+      tests)
+    - junit-0.xml of suite attempt 79fd46fbc1714ac2
+    evidence:
+    - 'draft_start: StartDraft.kind, DraftResponse kind/server_now/entries, service.start
+      with invalid_start before any write, snapshot.start_from_routine branch for
+      cardio routines (no range(target_sets)), last_time 404 for cardio; tests CAR-014,
+      CAR-015, SES-042, SES-044, SES-045 pass in junit'
+    - 'draft_save: cardio.save_draft with draft limits, name rules, targets kept by
+      exercise, timer_running protection; strength save adds wrong_kind after unknown_exercise
+      and exercise_archived; tests CAR-016, CAR-017 and SES-043 (archived cardio exercise
+      answers exercise_archived before wrong_kind) pass'
+    - 'timer: POST /sessions/draft/timer with TimerRequest, version bump before entry
+      changes, invalid_timer_action and invalid_entry_index, one running entry; tests
+      CAR-018, 019, 021, 022, 023 pass'
+    - 'finish_discard: cardio.finish_draft stops running entries, validates before
+      writing, summary from entry_figures; strength summary gains kind; delete_children
+      removes cardio entries; tests CAR-020, 024, 025, 026, 027, 028 and SES-043 pass'
+    - 'Local deviation from the plan paths: none; the openapi name clash CardioSummary
+      (catalog vs workouts schemas, failing on the base) was fixed by renaming the
+      workouts schema to CardioFinishSummary and updating test_ses_openapi.py'
+    conclusion: 'All reviewed phases are implemented and each assigned case has its
+      own passing test with the planned name; no missing work found. Limit: assessment
+      is by the implementing session, not independent.'
+tested: 4ef1fd40d9d37f5b35ecc2cfef443af8643121a4
+configuration_specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+local_attempts:
+- attempt: 79fd46fbc1714ac2
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 4ef1fd40d9d37f5b35ecc2cfef443af8643121a4
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: dcfffa07b3365754cdd1ec7ed395f97c7be007fc
+          sha256: 5a2c0b23e8212a4979a9e586e217a45e6d922ca18439c34efc7e23b287ac5955
+      points:
+        CAR-014/task-part: ecd16e8906328cbf8b4f30ed9430cc112519645fd52ad5a98ec443b058de545c
+        CAR-015/task-part: 6a306d4965eb61dd5f520620c16a5384e562d2aed6e73f01747fcf14854b0633
+        CAR-016/task-part: 8221dbea75a83fc5a1243995f7e7a89552a1c34cb9b4279d11ec66a0130e4a22
+        CAR-017/task-part: c45dc10933cdf04116c0620fa343b3fd20cb4286bafa7649a2d806315f862fec
+        CAR-018/task-part: e71233b0389ae160f28a9ba672015cb0bc57838e0b672d94100eb9ce01f70b73
+        CAR-019/task-part: 03773af7d9bf23274018012416823811547178423c0d7b41bcdd8e139c52acbf
+        CAR-020/task-part: ac51acdb7bd238b282275455470adf7ba235589b51b104ba92b6f1862d348ecd
+        CAR-021/task-part: fb92dd596fef09211b457df30d0062c0bb76393f7739219cfce506238f7f592b
+        CAR-022/task-part: 5e3542ad9965dfde51c5043d97eabf5107139da6e66dc4f032ee58259c3f80cd
+        CAR-023/task-part: bb96426a44974d5efab5d0950e0cb39e59cf6476693d7be431697a7bb44d35c3
+        CAR-024/task-part: 5c4d6b76af901312bc796bd92a6800935e08c08437d43c0759f15d10521ef031
+        CAR-025/task-part: 57d6b8856799705881b39887359547369c223f2f9be13401d29954ee81c32da9
+        CAR-026/task-part: 3bea19a1284c1157ae57b4bf6e9d28917aedf2f2366c9f0e26bdedda8a953e3f
+        CAR-027/task-part: 2c389d2f81897ed02048b918d3469d8faf3278ba58840a775a48ec9bb51d01ff
+        CAR-028/task-part: 7d0c55c33f4c74875fb6f2f4d2f608933c70c0b5d9d0b758a0d10b71c153d3f8
+        SES-042/task-part: 328944ea92d07d61e99ad5e4782ae3114e6e4b77219591d5361b9151a1b7cffa
+        SES-043/task-part: 36522198af6378d19755b99f163795f4f7772db4631ec41774dfdcce4ec5e0fb
+        SES-044/task-part: 95e7e03cb007c573ecb354eeacb99127ae3fab6f8e9423b316b727dd6ce19b73
+        SES-045/task-part: 94cbf588671ed1fe9ba05b6b9434b552ad5bd35fdd66359acafceb4e55f06469
+        TASK/phase-draft_start: a79c25b00a8fe5e44d336c93440c3e128a3e8c7092b2005a1d5d766a4b0ea2ca
+        TASK/phase-draft_save: 28691d4dce607d105387c3e63ceaedede0a50d8fa79d03cbf1684bdb2fab7a0a
+        TASK/phase-timer: b7f4382a916117eadf7cffff0304b0626c18938c7d5d9c675b5cc6c97eb345cb
+        TASK/phase-finish_discard: 59d7a48187d4c3efd86e2290a8af88b0270bb22a4cd38bcdc25d0787c271c90c
+    environment: {}
+  reports:
+    junit-0.xml: d4408e1713e76c77a9fe802514c1a102f97675ffb0fe0619d70f2b89db22e657
+  log: 447d6eae0e7170d61a7047cf7d7bb83817e7250248fe14e80f2878b8156e9956
+  specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-07-manual-cardio-T05-fitos-backend/a216396f3887aab29b580bb6a41fffcb666d0a9f62998fd2850b6901b826e96c/79fd46fbc1714ac2

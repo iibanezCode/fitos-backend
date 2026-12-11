@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any, Literal
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
 from app.history.schemas import HistorySession
@@ -8,6 +9,7 @@ from pydantic import BaseModel, Field, field_validator
 class StartDraft(BaseModel):
     routine_id: UUID | None = None
     name: str | None = None
+    kind: Any = None
 
 
 class SetInput(BaseModel):
@@ -30,7 +32,14 @@ class ExerciseInput(BaseModel):
 class SaveDraft(BaseModel):
     base_version: int = Field(strict=True, ge=1)
     name: str | None = None
-    exercises: list[ExerciseInput] = Field(max_length=40)
+    exercises: list[ExerciseInput] | None = Field(default=None, max_length=40)
+    entries: list[dict[str, Any]] | None = Field(default=None, max_length=40)
+
+
+class TimerRequest(BaseModel):
+    base_version: int = Field(strict=True, ge=1)
+    action: Literal['start', 'pause', 'resume']
+    entry_index: int = Field(strict=True)
 
 
 class SetResponse(BaseModel):
@@ -50,14 +59,32 @@ class DraftExerciseResponse(BaseModel):
     sets: list[SetResponse]
 
 
+class DraftEntryResponse(BaseModel):
+    exercise_id: UUID
+    slug: str | None
+    name: str
+    custom: bool
+    archived: bool
+    duration_s: int | None
+    distance_km: float | None
+    avg_hr: int | None
+    notes: str | None
+    target_duration_s: int | None
+    target_distance_km: float | None
+    running_since: datetime | None
+
+
 class DraftResponse(BaseModel):
     id: UUID
+    kind: str
     routine_id: UUID | None
     routine_name: str
     free: bool
     started_at: datetime
     version: int
+    server_now: datetime
     exercises: list[DraftExerciseResponse]
+    entries: list[DraftEntryResponse]
 
 
 class DraftEnvelope(BaseModel):
@@ -100,6 +127,7 @@ class NewRecord(BaseModel):
 
 
 class SummaryResponse(BaseModel):
+    kind: str = 'strength'
     duration_s: int
     sets: int
     volume_kg: float
@@ -116,7 +144,7 @@ class LastTimeResponse(BaseModel):
     performed_at: datetime
 
 
-class CardioSummary(BaseModel):
+class CardioFinishSummary(BaseModel):
     kind: str
     duration_s: int
     distance_km: float | None
@@ -126,4 +154,4 @@ class CardioSummary(BaseModel):
 
 class CardioEnvelope(BaseModel):
     session: HistorySession
-    summary: CardioSummary
+    summary: CardioFinishSummary

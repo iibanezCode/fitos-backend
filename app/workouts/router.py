@@ -6,7 +6,7 @@ from app.db import get_db
 from app.security.csrf import csrf_dependency
 from app.progress.measurements import raw_body
 from app.workouts import service
-from app.workouts.schemas import DraftEnvelope, StartDraft, SaveDraft, FinishRequest, FinishEnvelope, LastTimeResponse, CardioEnvelope
+from app.workouts.schemas import DraftEnvelope, StartDraft, SaveDraft, FinishRequest, FinishEnvelope, LastTimeResponse, CardioEnvelope, TimerRequest
 
 router = APIRouter(prefix='/api', tags=['workouts'], dependencies=[Depends(csrf_dependency)])
 
@@ -40,10 +40,18 @@ def discard(member=Depends(current_member), db: Session = Depends(get_db)):
     return Response(status_code=204)
 
 
-@router.post('/sessions/draft/finish', response_model=FinishEnvelope, status_code=201,
+@router.post('/sessions/draft/timer', response_model=DraftEnvelope,
+             responses={404: {'description': 'Draft not found'},
+                        409: {'description': 'Version conflict or invalid timer action'},
+                        422: {'description': 'Invalid entry index or draft kind mismatch'}})
+def timer(data: TimerRequest, member=Depends(current_member), db: Session = Depends(get_db)):
+    return {'draft': service.timer(db, member, data)}
+
+
+@router.post('/sessions/draft/finish', response_model=FinishEnvelope | CardioEnvelope, status_code=201,
              responses={404: {'description': 'Draft not found'},
                         409: {'description': 'Version conflict'},
-                        422: {'description': 'Invalid completed set'}})
+                        422: {'description': 'Invalid completed set, no entries or invalid entry'}})
 def finish(data: FinishRequest, member=Depends(current_member), db: Session = Depends(get_db)):
     return service.finish(db, member, data)
 
