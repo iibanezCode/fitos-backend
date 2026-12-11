@@ -1,0 +1,15 @@
+findings:
+- id: fitos-backend-T03-Ff6ab4ee4cbfd46e9b80261901786c6b1
+  summary: El asistente de IA sigue ofreciendo ejercicios de cardio (no bloqueante;
+    D11 deja la IA fuera)
+  evidence: app/ai/read_tools.py ~146 (find_exercise) y app/ai/action_proposals.py
+    ~75 no filtran por kind. Una propuesta aplicada con POST /routines la rechaza
+    wrong_kind desde T03. Sin cambios por D11.
+  repo: fitos-backend
+  task: T03
+  source: 7ba0fff23ff5918f3386c576f4547b9650e6d846
+  affected:
+  - - T03
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez
