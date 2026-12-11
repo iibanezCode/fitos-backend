@@ -1,0 +1,169 @@
+phases:
+- id: migration
+  goal: Migration 0021_cardio, the model and the six seeded cardio exercises
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0020_reports. exercises holds 60 strength catalog rows plus any custom strength
+    exercises of members, with kind strength (a custom exercise may already be named
+    Correr, Caminar, Bicicleta, Remo, Eliptica or Natacion, in its own member scope);
+    routine_exercises and workout_session_exercises reference only strength exercises
+    today, though no service check yet stops a reference to a cardio one; routines
+    has no kind and routine_exercises has target_sets and target_reps not null; workout_sessions
+    has no kind and holds finished sessions and drafts (draft_of not null), all strength;
+    members, sets and the other tables may reference them.
+  transformation: Upgrade to 0021_cardio adds workout_sessions.kind and routines.kind
+    (String(16), not null, server default strength, so every existing row reads as
+    strength); adds routine_exercises.target_duration_s (integer) and target_distance_km
+    (numeric 6,2), both nullable, and makes target_sets and target_reps nullable (batch_alter_table
+    so SQLite recreates the table); creates workout_cardio_entries (id, session_id
+    FK to workout_sessions, position, exercise_id FK to exercises, duration_s, distance_km
+    numeric 6,2, avg_hr, notes, target_duration_s, target_distance_km, running_since,
+    with indexes on session_id and exercise_id and a unique index on session_id and
+    position); inserts the six cardio catalog exercises (running, walking, cycling,
+    rowing, elliptical, swimming; names Correr, Caminar, Bicicleta, Remo, Eliptica,
+    Natacion with their accents; kind cardio, muscle_group, equipment, member_id,
+    archived_at, created_at and updated_at null like the other catalog rows, name_key
+    computed, ids uuid5 of the catalog namespace and the slug). No existing row is
+    rewritten; a custom exercise with the same name as a new catalog one is kept as
+    is (catalog and member scopes are separate in the unique indexes) and the duplicate
+    is accepted. Downgrade raises before changing anything when a cardio exercise
+    of a member, a routine of kind cardio (deleted included), a session of kind cardio
+    (draft included), a routine item or session exercise that references one of the
+    six catalog cardio exercises, or a routine item with null target_sets or target_reps
+    exists, with a message that names the counts; otherwise it deletes the six catalog
+    exercises, drops the entries table, restores target_sets and target_reps not null
+    (existing_type given) and drops the new columns with batch_alter_table.
+  paths:
+  - alembic/versions/0021_cardio.py
+  - app/models.py
+  - app/catalog/seed.py
+  - tests/test_car.py
+  - tests/test_exc.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_car.py
+  - tests/test_exc.py
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_migration_keeps_existing_data_and_prepares_cardio
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_migration_can_be_downgraded_and_upgraded_again
+verification_parts:
+- case: CAR-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_migration_keeps_existing_data_and_prepares_cardio
+- case: CAR-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_car
+    name: test_the_migration_can_be_downgraded_and_upgraded_again
+regression:
+- CAR-001
+- CAR-002
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: 07-manual-cardio
+revision: 3a3402c5fa7651fd828ba70b405a61a0ba70cd61
+base: 267422d92348a25f5a0d72b0138e604320a50f1b
+agreement: f7f74fd69129401ac17683bf7771e179c4accb8b64e901d181f7d2d12d0889cd
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: 'Migration 0021: cardio kind, cardio entries, routine targets and the six
+    catalog cardio exercises'
+  cases:
+  - CAR-001
+  - CAR-002
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md inmutables (fase migration, decisiones locales 1 a 10, impacto
+    y regresion)
+  - casos CAR-001, CAR-002 y requisito CAR-R01 (show.py)
+  - decisions.md de 07-manual-cardio (D04, D05, D06, D12, D14, D16, D17, D22, D27)
+  - alembic/versions/0015_custom_exercises.py y 0004_session_drafts.py en 267422d
+  - app/models.py (Exercise, Routine, RoutineExercise, WorkoutSession y FKs a exercises),
+    app/catalog/seed.py (SEED, NAMESPACE, load) y app/catalog/service.py
+  - tests/test_migrations.py, tests/test_exc.py, tests/test_rtn.py, tests/test_dem.py
+    y tests/conftest.py en 267422d
+  evidence:
+  - 'Cobertura: CAR-001 (filas previas intactas, kind strength, seis ejercicios cardio,
+    rutina/sesion/borrador de cardio, una sola cabeza) lo cubre test_the_migration_keeps_existing_data_and_prepares_cardio;
+    CAR-002 (bajar/subir sin cardio, rechazo con recuentos y filas intactas) lo cubre
+    test_the_migration_can_be_downgraded_and_upgraded_again. Los nombres cumplen D26
+    (tests.test_car, test_<titulo en snake case>, un test por caso).'
+  - 'CAR-R01: columnas de la entrada coinciden con D16 (duration_s, distance_km, avg_hr,
+    notes, target_*, running_since) y el ritmo no se guarda (D19); el test comprueba
+    que no es columna.'
+  - 'Datos persistidos: el plan declara changes_data true, estados previos (60 de
+    catalogo mas ejercicios propios, posible Remo/Correr propio, routine_exercises
+    NOT NULL, sesiones y borradores de fuerza), transformacion y tests. No encontre
+    cambios de datos no declarados: ninguna fila existente se reescribe (kind con
+    server_default, columnas nuevas nulables).'
+  - 'Colision de nombres: indices unicos uq_exercises_catalog_name_key (member_id
+    IS NULL) y uq_exercises_member_name_key separan ambitos en 0015, y ix_exercises_name
+    es no unico, asi que un Remo propio convive con el Remo de catalogo; ningun nombre
+    de SEED coincide con los seis (Remo con barra, etc.). Los slugs de miembro son
+    null, sin choque con la unicidad de slug.'
+  - 'Determinismo del ciclo: ids uuid5(NAMESPACE, slug) como seed_demo y la migracion
+    de catalogo; created_at/updated_at/archived_at/muscle_group/equipment/member_id
+    nulos como el resto del catalogo (0015 los deja null y muscle_group/equipment
+    ya son nulables); el downgrade borra solo esos seis ids y el upgrade los reinserta
+    identicos.'
+  - 'Guardias del downgrade: las unicas FK a exercises son routine_exercises, workout_session_exercises
+    y la nueva tabla de entradas (models.py); el plan rechaza antes de tocar nada
+    por ejercicios cardio de miembros (archivados incluidos), rutinas y sesiones cardio
+    (borradas y borradores incluidos), referencias a los seis ejercicios desde routine_exercises
+    y workout_session_exercises e items con target_sets/target_reps nulos. Orden correcto:
+    comprobacion, drop de entradas, borrado de los seis, NOT NULL. Es consistente
+    con el patron de 0015 (RuntimeError con recuentos antes de cambiar nada).'
+  - 'batch_alter_table: en SQLite recrea routine_exercises; el indice unico ix_routine_exercises_position
+    se refleja y el plan lo verifica; nada referencia routine_exercises. Los drops
+    de kind en workout_sessions/routines solo tienen indices completos (uq_workout_sessions_draft_of
+    no es parcial) y 0015 ya hace batch sobre workout_sessions. En PostgreSQL batch
+    emite ALTER directos; alter_column con existing_type (Integer) es valido en ambos
+    sentidos. El plan prevé la verificacion con PostgreSQL 17 efimero.'
+  - 'Tests existentes: los que dependen de 60 ejercicios o de la cabeza son test_migrations.py
+    lineas 102, 136 (66) y las aserciones de cabeza 0020_reports (503, 530, 558, 590,
+    626, 670, 704, 738; la de 671 sobre down_revision de 0020 no cambia), test_exc.py
+    48, 55 y 61, y el test de coincidencia con el seed (112-121); todos estan cubiertos
+    por el plan. tests/test_rtn.py:53 (== 60) y test_dem.py usan load()/create_all,
+    que no incorpora CARDIO, por lo que no cambian. Los `select id from exercises
+    limit 1` de test_migrations (145, 212, 462) siguen devolviendo una fila de fuerza
+    porque los seis se insertan al final (riesgo bajo).'
+  - 'Ventana de exposicion: es razonable declararla. picker/library (catalog/service.py),
+    app/ai (read_tools, action_proposals) y los servicios de rutinas y sesiones no
+    filtran por kind hoy y los filtros pertenecen a T02/T03/T05 segun D22/D05; develop
+    no se entrega hasta cerrar la cadena (D27) y ninguna ruta de T01 crea filas cardio.
+    Observacion menor no bloqueante: app/progress/records.py (selector y progresion
+    por ejercicio, D20/T06) no esta en la lista de la decision 8; conviene que T06
+    lo cubra.'
+  - 'Limites de la inspeccion: no ejecute las migraciones ni las suites (solo lectura
+    de codigo fijado); la semantica de batch en SQLite y PostgreSQL se razona por
+    precedentes del repo (0004, 0015) y queda respaldada por la verificacion con PostgreSQL
+    17 que el plan exige en la evidencia de implementacion.'
+  conclusion: La fase migration cubre CAR-001, CAR-002 y CAR-R01 con tests nombrados
+    segun D26, declara los datos persistidos, protege el downgrade con guardias completas
+    y mantiene el ciclo bajar/subir determinista y coherente con 0015_custom_exercises.
+    Sin hallazgos que bloqueen el cierre del plan.
+phase_reviews:
+  migration:
+    fingerprint: 45c10ef28eb7c18ef8451588148b8fc9114f0e3cbc1912e05fec403795575ba2
+    review: *id001
+markdown_sha256: 7a7196d01043f194d3ee856c0aed098120d5ca263b1b25d94f80ab9dad78e71f
+completed_phases: []
