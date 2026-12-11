@@ -25,12 +25,12 @@ Código leído: `app/workouts/{schemas,service,router}.py`, `app/routines/{snaps
 4. `PUT /sessions/draft` admite `name`: ausente o null = sin cambio; en borrador de rutina cualquier `name` → `422 name_not_editable`; en libre, blanco o > 80 → `422 invalid_name`. Se validan antes de la comprobación de versión; el cambio de nombre se aplica en el mismo `UPDATE` atómico que sube la versión, de modo que un guardado obsoleto (`409`) no lo cambia.
 5. Ejercicios del borrador libre: misma validación que el de rutina (`unknown_exercise`, `exercise_archived`); los repetidos se conservan en orden (ya soportado por `save`).
 6. Terminar: sin cambios de regla; un borrador libre sin ejercicios o sin series completadas da `422 no_completed_set` y se conserva. La sesión terminada conserva `routine_id` null y `routine_name` = nombre del borrador (el `finish` ya no toca esos campos).
-7. Historial: `HistoryItem.free`, `HistorySession.routine_id` nullable y `free`. `FinishedSessionResponse.routine_id` nullable (el contrato de `finish` no añade `free` a `session`; no se inventa).
+7. Historial (incluye adaptar dos asserts exactos de `tests/test_his.py`): `HistoryItem.free`, `HistorySession.routine_id` nullable y `free`. `FinishedSessionResponse.routine_id` nullable (el contrato de `finish` no añade `free` a `session`; no se inventa).
 8. Un caso = un test sin parametrizar, nombres exactos de D15 en `tests/test_ses.py` (classname `tests.test_ses`). Las sesiones con fecha fija se crean por API con `fake_clock` o se insertan en base de datos cuando hace falta (borrado, semana completa).
 
 ## Impacto y regresión
 
-Toca `app/workouts/*`, `app/history/{schemas,service}.py`, `tests/test_ses.py`, `tests/test_ses_openapi.py`, `tests/test_his_openapi.py`, y `contracts.lock` y `contracts/session-api.md` por el helper. El OpenAPI cambia: cuerpo opcional y 422 en el inicio, `free`, `name`, `routine_id` nullable. Regresión: suite completa (`test_ses*`, `test_his*`, `test_trp`, `test_progress*`, `test_rtn*`, `test_exc`, `test_ai_read_tools`, `test_dem`, `test_migrations`, `test_auth_contract`) y SES-001 a SES-018.
+Toca `app/workouts/*`, `app/history/{schemas,service}.py`, `tests/test_ses.py`, `tests/test_ses_openapi.py`, `tests/test_his_openapi.py`, `tests/test_his.py` (los asserts exactos del helper `finished` y del detalle ganan el campo `free`, cambio de contrato obligatorio), y `contracts.lock` y `contracts/session-api.md` por el helper. El OpenAPI cambia: cuerpo opcional y 422 en el inicio, `free`, `name`, `routine_id` nullable. Regresión: suite completa (`test_ses*`, `test_his*`, `test_trp`, `test_progress*`, `test_rtn*`, `test_exc`, `test_ai_read_tools`, `test_dem`, `test_migrations`, `test_auth_contract`) y SES-001 a SES-018.
 
 ## Phase free_draft
 

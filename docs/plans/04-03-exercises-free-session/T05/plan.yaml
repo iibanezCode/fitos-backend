@@ -61,10 +61,12 @@ phases:
   - tests/test_ses.py
   - tests/test_ses_openapi.py
   - tests/test_his_openapi.py
+  - tests/test_his.py
   tests:
   - tests/test_ses.py
   - tests/test_ses_openapi.py
   - tests/test_his_openapi.py
+  - tests/test_his.py
   test_links:
   - repo: fitos-backend
     suite: default
@@ -289,7 +291,7 @@ review:
   decisions:
   - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
     decision: adapt
-state: implementing
+state: planned
 dependencies:
   T04:
     repo: fitos-backend
@@ -297,70 +299,85 @@ dependencies:
     tested: f3d588b359d33a39e41e037e6578d60e00f96c1d
 independent_review: &id001
   examined:
-  - 'plan.md y plan.yaml inmutables (hashes de la request): fases free_draft y free_finish_and_counting,
-    verification_parts, test_links'
-  - propose.yaml @6ef03ce (puntos SES-019..SES-034, tests backend) y show.py de T05
-  - contratos congelados session-api.md y history-api.md @6ef03ce (rutas, shape de
-    draft, reglas de Free sessions)
-  - 'codigo fijado fitos-backend @3b80ae2: app/workouts/{service,schemas,router}.py,
-    app/history/{service,schemas}.py, app/routines/{service,snapshot}.py, app/progress/*,
-    app/catalog/service.py, app/ai/read_tools.py, app/seed_demo.py, app/models.py,
-    contracts.lock, tests/test_his_openapi.py'
-  - busqueda de routine_id y WorkoutSession en todo app/ en 3b80ae2
+  - plan.yaml and plan.md (immutable artifacts), phases free_draft and free_finish_and_counting
+  - propose.yaml and delta_SES.md at 6ef03ce for SES-019..SES-034 (steps, expected,
+    backend test_links)
+  - contracts session-api.md and history-api.md at fitos-docs 877ed14
+  - 'fitos-backend at 3b80ae2: app/models.py, app/workouts/{schemas,service,router}.py,
+    app/history/{schemas,service}.py, app/progress/{service,records,streak}.py, app/catalog/service.py,
+    app/routines/{service,snapshot}.py, app/ai/read_tools.py, app/seed_demo.py, alembic
+    0015, tests/test_his.py, test_ses*.py, test_his_openapi.py, test_progress.py'
   evidence:
-  - 'Cobertura: cada caso SES-019..SES-034 aparece una vez en verification_parts (modo
-    automated) y en test_links de la fase que le corresponde (SES-019..024, 027, 028
-    en free_draft; SES-025, 026, 029..034 en free_finish_and_counting). Las 16 combinaciones
-    repo/suite/classname/name coinciden literalmente con propose.yaml (classname tests.test_ses,
-    suite default); nombres del plan.md identicos. test_a_free_session_is_saved_as_a_routine
-    (SES-035) queda fuera de T05, correcto.'
-  - 'Cifras de los casos recalculadas: SES-025 = 80x5x2 + 60x8 + 50x10 = 1780 kg,
-    4 series; SES-029 = 500 + 1780 = 2280 kg y 2 sesiones. Coinciden con el plan.'
-  - 'session-api: el plan implementa cuerpo opcional {routine_id?, name?}, 422 invalid_start/invalid_name,
-    409 draft_exists con el borrador existente de cualquier tipo, name en PUT con
-    422 invalid_name/name_not_editable, nombre por defecto ''Entreno <d> <mon>'' con
-    abreviaturas fijas y zona del miembro, no_completed_set en libre vacio, routine_id
-    null y routine_name = nombre al terminar. `free` derivado (routine_id is None)
-    en DraftResponse. No inventa `free` en la respuesta de finish: el contrato no
-    lo incluye en `session`. Rename aplicado en el mismo UPDATE atomico que sube la
-    version, de modo que un 409 no cambia el nombre (SES-027, coherente con el save
-    actual que hace el UPDATE condicionado por version).'
-  - 'history-api: HistoryItem.free, HistorySession.routine_id nullable y free, coherentes
-    con el contrato (GET /sessions items con free; detalle con routine_id null). Hoy
-    HistorySession.routine_id es UUID no nulo (app/history/schemas.py:38) y HistoryItem
-    no tiene free: el plan los cubre.'
-  - 'Auditoria de consumidores de routine_id en 3b80ae2: los unicos usos de WorkoutSession.routine_id
-    son routines/service.py::last_performed (IN (ids), groupby: NULL no coincide,
-    correcto), routines/snapshot.py (escritura al iniciar desde rutina), history/service.py:100
-    (devuelve routine_id: cubierto), workouts/schemas.py lineas 8, 52, 84 y workouts/service.py
-    lineas 35, 43-44, 125 (cubiertos). progress/{service,records,streak}.py, catalog/service.py,
-    ai/read_tools.py y seed_demo.py solo usan member_id, started_at, finished_at,
-    deleted_at, routine_name (str no nulo) o borran por member; no leen routine_id.
-    models.py ya tiene routine_id nullable. La auditoria del plan es completa y correcta;
-    no hay consumidor omitido.'
-  - 'Datos persistidos: changes_data false en ambas fases es correcto. No hay migracion;
-    workout_sessions.routine_id ya es nullable en el modelo base y routine_name String(255)
-    admite nombres de 80. Las fases solo escriben filas nuevas por la API (borradores/sesiones
-    libres) y renombran borradores libres via PUT; no transforman estados previos.'
-  - 'Observacion no bloqueante: el plan.md dice que history-api ''no se vendoriza'',
-    pero backend ya tiene contracts/history-api.md y entrada en contracts.lock (rev
-    b8d757e). Como SES-019..034 solo declaran contract point en session-api (propose.yaml
-    linea 613), el helper no sincronizara history-api y la copia vendorizada quedara
-    en la revision anterior; test_contract_copies_match_the_lock sigue pasando y test_his_openapi
-    solo comprueba codigos de respuesta, asi que no afecta a los tests. El implementador
-    no debe editar esa copia a mano.'
-  conclusion: El plan cubre los 16 casos SES-019..SES-034 con los nombres de test
-    exactos de propose.yaml, respeta session-api e history-api congelados, y la auditoria
-    de consumidores de routine_id no nulo es correcta y completa contra develop 3b80ae2.
-    No se detectan cambios de datos persistidos sin declarar (changes_data false es
-    correcto). Sin hallazgos bloqueantes; solo la observacion menor sobre la copia
-    vendorizada de history-api.
+  - 'Cobertura: the 16 verification_parts cover SES-019..SES-034 one to one (SES-019
+    to 028 in the matching phase split: 019-024,027,028 in free_draft; 025,026,029-034
+    in free_finish_and_counting). Each case has exactly one automated backend test;
+    no case is missing or duplicated.'
+  - 'Nombres exactos: the 16 classname tests.test_ses / name pairs in plan.yaml (test_a_member_starts_a_free_session
+    ... test_deleting_a_free_session_removes_its_figures, including test_ltima_vez_uses_free_sessions)
+    match character by character the fitos-backend entries in propose.yaml. SES-019
+    also lists a fitos-web test in propose.yaml; it belongs to another repo and is
+    correctly not in this plan.'
+  - 'session-api (frozen): plan decisions 2-7 match the contract: body {routine_id?,
+    name?} or {}, 422 invalid_start when both are sent, 422 invalid_name (trim, 1..80,
+    blank -> default), default name ''Entreno <d> <mon>'' with fixed Spanish abbreviations
+    in the member''s timezone, draft_exists for any pair of draft kinds with the race
+    resolved by the existing unique index uq_workout_sessions_draft_of, PUT name rules
+    (omitted = unchanged, name_not_editable for routine drafts, invalid_name), repeated
+    exercises kept in order (save() already rebuilds by position and keeps per-occurrence
+    target_reps through a deque), finish unchanged with 422 no_completed_set and routine_id
+    null / routine_name = draft name. The finished-session response in the contract
+    has no `free`, and the plan correctly does not add it.'
+  - 'history-api (frozen): items gain `free`, detail gains `routine_id` nullable and
+    `free`; progress-api shapes (today, records) stay unchanged, as the contract states.
+    Matches plan decision 7. The code at 3b80ae2 has HistoryItem without free and
+    HistorySession.routine_id: UUID non-null, so the planned change is necessary and
+    sufficient.'
+  - 'Auditoria de consumidores de routine_id: git grep at 3b80ae2 over app/ finds
+    routine_id only in routines/{router,service,snapshot}, catalog/service (RoutineExercise
+    joins, not sessions), workouts/{schemas,service,router}, history/{schemas,service},
+    models, seed_demo (RoutineExercise). Of those, the only readers of WorkoutSession.routine_id
+    are routines/service.py::last_performed (IN (ids) GROUP BY; NULL rows never match,
+    correct as the plan says), history/service.py::session_detail, workouts/service.py::detail
+    and finished_detail, and the Pydantic schemas with `routine_id: UUID` (workouts
+    DraftResponse, FinishedSessionResponse, history HistorySession): exactly the code
+    changes the plan lists. progress/{service,streak,records}, catalog last_performed/detail
+    and workouts.last_time filter by member, started_at, finished_at, deleted_at or
+    exercise and read routine_name (non-null str) only. ai/read_tools.py workout_summary
+    and context() use routine_name only (a free-session name is simply added to the
+    ''routines'' names list, no failure). No audited consumer was omitted.'
+  - 'Datos persistidos: models.py already has routine_id nullable and alembic 0015
+    made the column nullable (tests/test_exc.py already inserts null rows). T05 only
+    writes rows in the existing schema (routine_id null, routine_name = name); `free`
+    is derived, no new column, index, backfill or transformation. changes_data: false
+    is correct. Previous states are all valid: existing rows have non-null routine_id
+    and non-empty routine_name.'
+  - 'Tests existentes afectados: tests/test_his.py:121 set(session) exact keys and
+    the helper `finished` item dict (no ''free'' key, compared with == to list items)
+    both break when `free` is added; the plan declares both. test_progress.py:111
+    (today items keys) is unaffected because progress-api does not change. test_ses
+    draft_exists comparisons (== draft) stay consistent since both sides come from
+    the same serializer.'
+  - 'Limits of this inspection: I read the code and tests at the pinned base 3b80ae2
+    and the plan text, not an implementation (none exists yet in the worktree). I
+    did not run the suite.'
+  conclusion: 'The plan covers SES-019..SES-034 for both requested phases with exact
+    test names, respects the frozen session-api and history-api, and its routine_id
+    consumer audit is correct and complete against the pinned code. No undeclared
+    persisted-data change. Non-blocking notes for the implementer: (1) contracts.lock
+    at 3b80ae2 holds a stale history-api.md (revision b8d757e); since no case of this
+    task carries contract: history-api, the helper will not sync it, so the vendored
+    copy will lack `free` while the code follows the frozen 877ed14 text; (2) the
+    plan wording for PUT is slightly ambiguous between ''name null = unchanged'' and
+    ''any name on a routine draft -> name_not_editable'': treat only a non-null name
+    as name_not_editable; (3) SES-023 and SES-022 need two members because one member
+    has one draft at a time.'
+  data_changes: []
 phase_reviews:
   free_draft:
-    fingerprint: c01462d86e1cb6e543ce0e522efe7564d52635b019b8762db679afb03a8a0623
+    fingerprint: a6a673e1ee1bad49278440b11f342f0575c18acba6996a23a480f37578551c44
     review: *id001
   free_finish_and_counting:
-    fingerprint: f67e8ac7e86614a41fecfa01a50de5e1934554cb7741d036e1092f3992dc4971
+    fingerprint: 8424b3302355d4e52023570e8eb24e69419650b6a427ebbde3288b8c26e19500
     review: *id001
-markdown_sha256: 5449c2724da59723e09876d2e02f9b79fee802ea505c5b3671742bc1046dd022
+markdown_sha256: 4d434ae6f250da245d2dcb421981fb8fd00236cfea664d89bf826a23b1d7f9a9
 completed_phases: []
