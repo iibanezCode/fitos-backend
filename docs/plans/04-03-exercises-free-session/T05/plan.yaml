@@ -291,7 +291,7 @@ review:
   decisions:
   - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
     decision: adapt
-state: planned
+state: implementing
 dependencies:
   T04:
     repo: fitos-backend
