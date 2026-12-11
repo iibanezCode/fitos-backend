@@ -37,3 +37,8 @@ def current_member(row: Session = Depends(current_session), db: DBSession = Depe
 
 def member_data(member):
     return {'id':str(member.id), 'email':member.email, 'display_name':member.display_name, 'onboarded':member.display_name is not None}
+
+
+def optional_member(request: Request, db: DBSession = Depends(get_db)):
+    row = find_session(db, request.cookies.get('fitos_session'))
+    return db.get(Member, row.member_id) if row else None

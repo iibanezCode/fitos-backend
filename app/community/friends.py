@@ -156,12 +156,15 @@ def resolve(db, member, request_id, role, status):
 
 
 def list_friends(db, member):
+    from app.community import profiles
     found = db.execute(select(Friendship).where(
         or_(Friendship.member_low_id == member.id, Friendship.member_high_id == member.id))).scalars()
     items = []
     for f in found:
         other = f.member_high_id if f.member_low_id == member.id else f.member_low_id
-        items.append({'handle': handle_of(db, other), 'since': iso(f.since), 'profile': {}})
+        row = db.scalar(select(CommunityProfile).where(CommunityProfile.member_id == other))
+        shared = profiles.project(db, row, 'friend') if row is not None else None
+        items.append({'handle': row.handle if row else None, 'since': iso(f.since), 'profile': shared or {}})
     return {'items': sorted(items, key=lambda i: i['handle'] or '')}
 
 
