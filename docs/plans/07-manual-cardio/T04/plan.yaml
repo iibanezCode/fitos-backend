@@ -317,7 +317,7 @@ task_definition:
   - HIS-016
   - HIS-017
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T03:
     repo: fitos-backend
@@ -414,4 +414,103 @@ phase_reviews:
     fingerprint: 85866c51538a5ac15279c0bc3f46e487ceaec4181934af8db70789a1eca2b626
     review: *id001
 markdown_sha256: 943f2c6403ed0435a6c6b7acbf2d67259c6c454493675043828356061c6074d9
-completed_phases: []
+completed_phases:
+- history_figures
+- week_today
+- manual_logging
+plan_check:
+  tested: ec4f09648f39627deb3875e7ef327f03898a3949
+  markdown_sha256: 943f2c6403ed0435a6c6b7acbf2d67259c6c454493675043828356061c6074d9
+  review:
+    examined:
+    - git show ec4f096 diff against base 388379f
+    - reviewed plan.md phases history_figures, week_today, manual_logging
+    - app/workouts/cardio.py, app/history/{schemas,service}.py, app/progress/{schemas,service}.py,
+      app/workouts/{router,schemas,service}.py
+    - tests/test_car.py, tests/test_his.py, tests/test_progress.py, tests/test_ses_openapi.py
+    - synced contracts session-api and history-api
+    evidence:
+    - Each of the 19 cases has one non-parameterized test with the names and classnames
+      of plan.yaml (tests.test_car for CAR-003..013, 029, 030, 031; tests.test_his
+      for HIS-013..017).
+    - 'history_figures: cardio_figures/entries_detail/pace (half up) in app/workouts/cardio.py;
+      HistoryItem and HistorySession gain kind, distance_km, pace_s_per_km, entries
+      with sets/volume_kg nullable for cardio; CAR-029 asserts 300/333/null, 313 s/km,
+      no column named pace.'
+    - 'week_today: TodaySession gains kind and distance_km, durations from entries;
+      HIS-015 week 3 sessions 1800 kg, HIS-016 and HIS-017 and CAR-030 cover Hoy,
+      delete and km with units lb; exact-key assertion of tests/test_progress.py updated.'
+    - 'manual_logging: POST /sessions/cardio with raw_body validation, error order
+      no_entries, invalid_entry, unknown_exercise, exercise_archived, wrong_kind,
+      invalid_name, invalid_started_at; default name from started_at; never reads
+      the draft (CAR-013 keeps version 3); OpenAPI test added.'
+    - 'Plan paths: all edited files are within the plan paths; tests/test_his_openapi.py
+      and tests/test_trp.py needed no change. No migration; changes_data false holds.
+      Out-of-scope AI consumer gap recorded as non-blocking finding F9a80454.'
+    conclusion: The tested changes cover every reviewed phase and its linked tests;
+      no missing work found.
+tested: ec4f09648f39627deb3875e7ef327f03898a3949
+configuration_specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+local_attempts:
+- attempt: 5835d818a0b64142
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: ec4f09648f39627deb3875e7ef327f03898a3949
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: dcfffa07b3365754cdd1ec7ed395f97c7be007fc
+          sha256: 5a2c0b23e8212a4979a9e586e217a45e6d922ca18439c34efc7e23b287ac5955
+        history-api:
+          path: history-api.md
+          revision: 2a1b0928c45809de9ffe3207060304ffecc4f0b5
+          sha256: bbb72c675b598753e9e7b79068345378d3a710e6008041964755a87295c2667b
+      points:
+        CAR-003/task-part: 9c8b7271ae54d456da5de2820428924f1810f6e9b35c85036bd2704565d2ad3a
+        CAR-004/task-part: e3c8711a58bddfeffdfc2749d8d845f64a8dc3782b5e72f470de21f3ecbdd0d7
+        CAR-005/task-part: a23ec49415c98c0edac9443479c0f5d915caf0dcfd4f623fb1aa76625132fc7b
+        CAR-006/task-part: dccf7b0cdd19636d779fc1227541e5944dbf75672bd9b928a7c6a300f39c6674
+        CAR-007/task-part: 28603996c04911f5be10918e06f72af1fa84f7e6fbcae859658ab6af4d453a37
+        CAR-008/task-part: 83d5fe8a4d5a625cfe222faf921b40283f77cf50aeb1808b3b24146c0bca4113
+        CAR-009/task-part: afa09d4d87c82cc21034cc8b407cc46c7c8bdaf0f7b22d93cf902d288f1e8b66
+        CAR-010/task-part: deb3c4984f845a3eee27b7dccd62d3250db9e24ee016a4076520085c7fb02c69
+        CAR-011/task-part: 81400f734add30a5f3bbe037a06cafd6880c5e0167524a01e58580b8fd11df9a
+        CAR-012/task-part: 0c6f37acae1691dbe69668807abc295e7d5497f2c3b2a23884786da9a61f61ef
+        CAR-013/task-part: 723d06c2c052d9d1d0741d40efe483d935a0c07a6d4afc9df3f2a9112f25498f
+        CAR-029/task-part: e72905d7b90a6764bf9f51a66933962cfecae09eaffaa4850c278db465739e8d
+        CAR-030/task-part: e7b75ce39979b22d64ceaed47a6a590061844f7152a87779232aa90546f7f9e4
+        CAR-031/task-part: f208df331aef035364573accd9e6956f3998e385345a37723bd0d63fbdb7024f
+        HIS-013/task-part: 87eb571459acbe347b66c44a0472f5785d349aa7f28580e11cc36368eaa3c4ee
+        HIS-014/task-part: 96b14ff19b3f675deab87c554f39c61e811733ad5b63d0a468d89cafa1f05947
+        HIS-015/task-part: 58a6cca9f300bf74cc7e5111d612d935a779a27e52d3532cdb0b48a315993217
+        HIS-016/task-part: c35c3b51840e81c75693a0ef11f903d23399fdf9a1264f301cac7039862075e9
+        HIS-017/task-part: df4e59f9de1886200ae920a5793605ad01901d1c03ef4de19363aa5607a88c31
+        TASK/phase-history_figures: 282a137442699ec9ec49f2fe03971defbba4ec6b43f68ee8551a078f0521ba8a
+        TASK/phase-week_today: 30bb0aa14467b54a6d87b6a7cf9261d562307a90abf300b655bd0889acdca73b
+        TASK/phase-manual_logging: 14374968b37d610a04b9651f5214f7f9df2f95313ae06816e207f8d8646fe888
+    environment: {}
+  reports:
+    junit-0.xml: acb290917011c6626f6b62f7fdf5a7fd881180815dc949a8f6b28dc9c7d39a5e
+  log: d8f9a5cf2a8964149870b2e22bb2baa6e29ccb8a83f02d26f6c05e0e71ef94a7
+  specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-07-manual-cardio-T04-fitos-backend/536b11ca8bc00babf385d0fc123b9b86927ebc307d15f5252f5944833a4b0aeb/5835d818a0b64142
