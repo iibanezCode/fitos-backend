@@ -206,7 +206,7 @@ review:
     decision: adapt
   - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T03:
     repo: fitos-backend
@@ -290,4 +290,93 @@ phase_reviews:
     fingerprint: cebb9b5d901d328b1d3ff9f326815c16f1aa83abecda23ddaa8ad21bade68afb
     review: *id001
 markdown_sha256: 275e09d38dbef5deff13d56c178dea9990a9c83621aac052e5e9365b61528e2c
-completed_phases: []
+completed_phases:
+- schema
+- seed_reset
+- notifications
+- blocks
+- com_tests
+plan_check:
+  tested: bf90ce4d80c6ee86093ed587417900113d7a73f4
+  markdown_sha256: 275e09d38dbef5deff13d56c178dea9990a9c83621aac052e5e9365b61528e2c
+  review:
+    examined:
+    - plan.md phases schema, seed_reset, notifications, blocks, com_tests
+    - changed_paths of tested commit bf90ce4 against base bd12cda
+    - suite attempt 89ed57e88ecb4e3b (468 tests, 0 failures)
+    - app/community/{blocks,notifications,notifications_router,friends,profiles,router,schemas}.py,
+      app/models.py, alembic/versions/0019_blocks_notifications.py, app/seed_demo.py,
+      tests
+    evidence:
+    - 'schema: models CommunityBlock and Notification and migration 0019 on 0018 (single
+      head); test_blocks_and_notifications_migration_keeps_existing_data keeps existing
+      members, profiles, requests and friendships across upgrade, downgrade and re-upgrade;
+      head assertions of older migration tests updated; also upgraded, downgraded
+      and upgraded on PostgreSQL 17'
+    - 'seed_reset: reset deletes Notification and CommunityBlock; test_reset_covers_every_table_with_a_member_id
+      and test_reset_removes_demo_blocks_and_notifications pass'
+    - 'notifications: notify on request and acceptance, three /api/notifications routes
+      with cursor paging, all-or-nothing read; COM-053..056 tests pass'
+    - 'blocks: bidirectional check in profiles.seen_by and send_request (404 for the
+      blocked sender, 409 blocked for the blocker), pending requests cancelled, friendship
+      and pair notifications deleted; COM-036..040 tests pass'
+    - 'com_tests: COM-029 and COM-034 extended with the same names; each assigned
+      case has one unparametrized test'
+    - 'Not done by design: block audit events (T05 COM-048) and per-IP limit of the
+      write routes (T08)'
+    conclusion: The tested changes cover every reviewed phase and its tests; no missing
+      work found within T04 scope.
+    data_changes: []
+tested: bf90ce4d80c6ee86093ed587417900113d7a73f4
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: 89ed57e88ecb4e3b
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: bf90ce4d80c6ee86093ed587417900113d7a73f4
+    contracts:
+      contracts:
+        community-api:
+          path: community-api.md
+          revision: b7232ea4ce8cbaa01fe524c0de6c1bfadca58f94
+          sha256: f5af0f9429e409bc318c94137a99de3ec066818693aa276ed223e81909df5765
+      points:
+        COM-036/task-part: 8e7e858b2eba3ab74876809a3d158a0f676cb06b09efff3986b1bddd3df733cd
+        COM-037/task-part: 831775ea57d02b2bc8cc4a250dc118b8912f4c7c6fbb5a4d5950ddbb08ec3a5f
+        COM-038/task-part: 37363619cbc6120566e876155bb53d0b7848ca1862b35415e22e2db786917b9a
+        COM-039/task-part: 2a3db254e645c9e853de5a56a8d69d54fae1ca342fe01027e6d3b693f6c5cd2e
+        COM-040/task-part: 8d6d5a8fccf63d780a3aa7490931543b8ef1f478a0b32027cd3d1bca1596eeed
+        COM-053/task-part: d42040b276a93953c4dbd656f7122732426d71c51453250b7731e82d14ad7ec0
+        COM-054/task-part: 9137fb20e0e39f57558f5ae3a9338ed4f34654c2dc553abb2bab0286c221743c
+        COM-055/task-part: 81ef465ac5651be1cc23dab2bf78d4899e15b25617f68409d0322a50fc12fc57
+        COM-056/task-part: 77fcae4f57ab0a575c323b8ab4970e971fe269fb5de6cee72b6ce5f774a78aff
+        COM-029/task-part: 6132d47a43ed089be507ad866181d768c091c12f29c6f0a454f8cfc230fa67c4
+        COM-034/task-part: c8492bb0041bf8dc9f47a7dca4a17e1a5ecede4160b863ac3032fa15b2fc54ab
+        TASK/phase-schema: c79fe81d07922c037ffc002beb7707507af02a11265879f8a13f2c6e53478aae
+        TASK/phase-seed_reset: 96dfc2899912ce7d6a22f1469fa7cd320274b9436f7cb22841ab41f69afe4870
+        TASK/phase-com_tests: 362bc5a75de9dd69705204894f6c5c4eaa5efd404486ecc08b0bd5ec434665cd
+    environment: {}
+  reports:
+    junit-0.xml: e90bcebdbc3d3c5cf6848e630e29f6292afee61ee3b29c9951aad40e57f7a97f
+  log: 46225a56d5fa517de11b7523d0463955a2bf2b5144d0417845e12dfe7d12da93
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T04-fitos-backend/081716d01db2df908838f8844c83401bc9ec05bbcd443433ece4607985c72453/89ed57e88ecb4e3b
