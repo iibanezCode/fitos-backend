@@ -78,7 +78,7 @@ task_definition:
   - DEM-011
   - DEM-012
 review: {}
-state: planned
+state: implementing
 dependencies:
   T06:
     repo: fitos-backend
