@@ -20,13 +20,15 @@ def read(member=Depends(current_member), db: Session = Depends(get_db)):
 
 @router.post('/sessions/draft', response_model=DraftEnvelope, status_code=201,
              responses={404: {'description': 'Routine not found'},
-                        409: {'description': 'Draft exists or routine archived'}})
-def start(data: StartDraft, member=Depends(current_member), db: Session = Depends(get_db)):
-    return {'draft': service.start(db, member, data.routine_id)}
+                        409: {'description': 'Draft exists or routine archived'},
+                        422: {'description': 'Invalid start or name'}})
+def start(data: StartDraft | None = None, member=Depends(current_member), db: Session = Depends(get_db)):
+    return {'draft': service.start(db, member, data or StartDraft())}
 
 
 @router.put('/sessions/draft', response_model=DraftEnvelope,
-            responses={404: {'description': 'Draft not found'}, 409: {'description': 'Version conflict'}})
+            responses={404: {'description': 'Draft not found'}, 409: {'description': 'Version conflict'},
+                       422: {'description': 'Unknown or archived exercise, invalid or fixed name'}})
 def save(data: SaveDraft, member=Depends(current_member), db: Session = Depends(get_db)):
     return {'draft': service.save(db, member, data)}
 

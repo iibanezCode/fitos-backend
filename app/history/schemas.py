@@ -7,6 +7,7 @@ class HistoryItem(BaseModel):
     id: UUID
     started_at: datetime
     routine_name: str
+    free: bool
     duration_s: int
     sets: int
     volume_kg: float
@@ -35,8 +36,9 @@ class HistoryExercise(BaseModel):
 
 class HistorySession(BaseModel):
     id: UUID
-    routine_id: UUID
+    routine_id: UUID | None
     routine_name: str
+    free: bool
     started_at: datetime
     finished_at: datetime
     duration_s: int

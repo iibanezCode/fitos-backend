@@ -69,6 +69,7 @@ def list_sessions(db, member, cursor):
     next_cursor = encode_cursor(page[-1]) if len(rows) > PAGE_SIZE else None
     totals = figures(db, [row.id for row in page])
     items = [dict(id=row.id, started_at=clock.aware(row.started_at), routine_name=row.routine_name,
+                  free=row.routine_id is None,
                   duration_s=duration(row), sets=totals.get(row.id, (0, 0.0))[0],
                   volume_kg=totals.get(row.id, (0, 0.0))[1]) for row in page]
     return dict(items=items, next_cursor=next_cursor)
@@ -99,6 +100,7 @@ def session_detail(db, member, session_id):
                                     for item in stored]))
     return dict(session=dict(id=session.id, routine_id=session.routine_id,
                              routine_name=session.routine_name,
+                             free=session.routine_id is None,
                              started_at=clock.aware(session.started_at),
                              finished_at=clock.aware(session.finished_at),
                              duration_s=duration(session), sets=count, volume_kg=rounded(volume),

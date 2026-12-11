@@ -1,0 +1,467 @@
+phases:
+- id: free_draft
+  goal: Start a free draft, name it and rename it, keep the draft rules
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/workouts/schemas.py
+  - app/workouts/service.py
+  - app/workouts/router.py
+  - tests/test_ses.py
+  - tests/test_ses_openapi.py
+  - contracts.lock
+  - contracts/session-api.md
+  tests:
+  - tests/test_ses.py
+  - tests/test_ses_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_member_starts_a_free_session
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_session_takes_the_given_name
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_starting_from_a_routine_and_with_a_name_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_starting_a_free_session_with_a_draft_conflicts
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_the_name_of_a_free_draft_can_be_edited
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_draft_takes_exercises_repeated_ones_included
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_stale_save_of_a_free_draft_conflicts
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_draft_can_be_discarded
+- id: free_finish_and_counting
+  goal: Finish free sessions and make History, progress, records, last-time and the
+    assistant read them
+  review_depends_on:
+  - free_draft
+  changes_data: false
+  paths:
+  - app/workouts/schemas.py
+  - app/workouts/service.py
+  - app/history/schemas.py
+  - app/history/service.py
+  - tests/test_ses.py
+  - tests/test_ses_openapi.py
+  - tests/test_his_openapi.py
+  - tests/test_his.py
+  tests:
+  - tests/test_ses.py
+  - tests/test_ses_openapi.py
+  - tests/test_his_openapi.py
+  - tests/test_his.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_session_finishes_with_its_summary
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_draft_without_completed_sets_cannot_finish
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_free_sessions_count_in_the_week_and_the_volume
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_free_sessions_count_towards_the_streak
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_free_sessions_take_part_in_records
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_history_lists_a_free_session_with_its_name
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_ltima_vez_uses_free_sessions
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_deleting_a_free_session_removes_its_figures
+verification_parts:
+- case: SES-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_member_starts_a_free_session
+- case: SES-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_session_takes_the_given_name
+- case: SES-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_starting_from_a_routine_and_with_a_name_is_rejected
+- case: SES-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_starting_a_free_session_with_a_draft_conflicts
+- case: SES-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_the_name_of_a_free_draft_can_be_edited
+- case: SES-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_draft_takes_exercises_repeated_ones_included
+- case: SES-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_session_finishes_with_its_summary
+- case: SES-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_draft_without_completed_sets_cannot_finish
+- case: SES-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_stale_save_of_a_free_draft_conflicts
+- case: SES-028
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_draft_can_be_discarded
+- case: SES-029
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_free_sessions_count_in_the_week_and_the_volume
+- case: SES-030
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_free_sessions_count_towards_the_streak
+- case: SES-031
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_free_sessions_take_part_in_records
+- case: SES-032
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_history_lists_a_free_session_with_its_name
+- case: SES-033
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_ltima_vez_uses_free_sessions
+- case: SES-034
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_deleting_a_free_session_removes_its_figures
+regression:
+- SES-001
+- SES-002
+- SES-003
+- SES-004
+- SES-005
+- SES-006
+- SES-007
+- SES-008
+- SES-009
+- SES-010
+- SES-011
+- SES-012
+- SES-013
+- SES-014
+- SES-015
+- SES-016
+- SES-017
+- SES-018
+schema: 1
+repo: fitos-backend
+task: T05
+proposal: 04-03-exercises-free-session
+revision: 6ef03ce3d832fb5ec54d3f40488e6dde7c06b018
+base: 3b80ae2eca4affba4135fccdcd867ca1f9fd32ba
+agreement: 541a750228d829a5fa26e49f8e9f8a4e0ddd6764750261f53b5f3108b1e5f792
+task_definition:
+  id: T05
+  repo: fitos-backend
+  title: 'Free session: start, name, draft rules, finish and counting in progress
+    and History'
+  depends_on:
+  - T04
+  cases:
+  - SES-019
+  - SES-020
+  - SES-021
+  - SES-022
+  - SES-023
+  - SES-024
+  - SES-025
+  - SES-026
+  - SES-027
+  - SES-028
+  - SES-029
+  - SES-030
+  - SES-031
+  - SES-032
+  - SES-033
+  - SES-034
+review:
+  reason: Link the decision adapt to the blocking finding of EXC-008
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: EXC-008 example data corrected
+    source: declared
+  - task: T03
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T04
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T05
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T06
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  decisions:
+  - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
+    decision: adapt
+state: implemented
+dependencies:
+  T04:
+    repo: fitos-backend
+    commit: 628e9584eacc452b50612ad5234314ad6b8849f9
+    tested: f3d588b359d33a39e41e037e6578d60e00f96c1d
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (immutable artifacts), phases free_draft and free_finish_and_counting
+  - propose.yaml and delta_SES.md at 6ef03ce for SES-019..SES-034 (steps, expected,
+    backend test_links)
+  - contracts session-api.md and history-api.md at fitos-docs 877ed14
+  - 'fitos-backend at 3b80ae2: app/models.py, app/workouts/{schemas,service,router}.py,
+    app/history/{schemas,service}.py, app/progress/{service,records,streak}.py, app/catalog/service.py,
+    app/routines/{service,snapshot}.py, app/ai/read_tools.py, app/seed_demo.py, alembic
+    0015, tests/test_his.py, test_ses*.py, test_his_openapi.py, test_progress.py'
+  evidence:
+  - 'Cobertura: the 16 verification_parts cover SES-019..SES-034 one to one (SES-019
+    to 028 in the matching phase split: 019-024,027,028 in free_draft; 025,026,029-034
+    in free_finish_and_counting). Each case has exactly one automated backend test;
+    no case is missing or duplicated.'
+  - 'Nombres exactos: the 16 classname tests.test_ses / name pairs in plan.yaml (test_a_member_starts_a_free_session
+    ... test_deleting_a_free_session_removes_its_figures, including test_ltima_vez_uses_free_sessions)
+    match character by character the fitos-backend entries in propose.yaml. SES-019
+    also lists a fitos-web test in propose.yaml; it belongs to another repo and is
+    correctly not in this plan.'
+  - 'session-api (frozen): plan decisions 2-7 match the contract: body {routine_id?,
+    name?} or {}, 422 invalid_start when both are sent, 422 invalid_name (trim, 1..80,
+    blank -> default), default name ''Entreno <d> <mon>'' with fixed Spanish abbreviations
+    in the member''s timezone, draft_exists for any pair of draft kinds with the race
+    resolved by the existing unique index uq_workout_sessions_draft_of, PUT name rules
+    (omitted = unchanged, name_not_editable for routine drafts, invalid_name), repeated
+    exercises kept in order (save() already rebuilds by position and keeps per-occurrence
+    target_reps through a deque), finish unchanged with 422 no_completed_set and routine_id
+    null / routine_name = draft name. The finished-session response in the contract
+    has no `free`, and the plan correctly does not add it.'
+  - 'history-api (frozen): items gain `free`, detail gains `routine_id` nullable and
+    `free`; progress-api shapes (today, records) stay unchanged, as the contract states.
+    Matches plan decision 7. The code at 3b80ae2 has HistoryItem without free and
+    HistorySession.routine_id: UUID non-null, so the planned change is necessary and
+    sufficient.'
+  - 'Auditoria de consumidores de routine_id: git grep at 3b80ae2 over app/ finds
+    routine_id only in routines/{router,service,snapshot}, catalog/service (RoutineExercise
+    joins, not sessions), workouts/{schemas,service,router}, history/{schemas,service},
+    models, seed_demo (RoutineExercise). Of those, the only readers of WorkoutSession.routine_id
+    are routines/service.py::last_performed (IN (ids) GROUP BY; NULL rows never match,
+    correct as the plan says), history/service.py::session_detail, workouts/service.py::detail
+    and finished_detail, and the Pydantic schemas with `routine_id: UUID` (workouts
+    DraftResponse, FinishedSessionResponse, history HistorySession): exactly the code
+    changes the plan lists. progress/{service,streak,records}, catalog last_performed/detail
+    and workouts.last_time filter by member, started_at, finished_at, deleted_at or
+    exercise and read routine_name (non-null str) only. ai/read_tools.py workout_summary
+    and context() use routine_name only (a free-session name is simply added to the
+    ''routines'' names list, no failure). No audited consumer was omitted.'
+  - 'Datos persistidos: models.py already has routine_id nullable and alembic 0015
+    made the column nullable (tests/test_exc.py already inserts null rows). T05 only
+    writes rows in the existing schema (routine_id null, routine_name = name); `free`
+    is derived, no new column, index, backfill or transformation. changes_data: false
+    is correct. Previous states are all valid: existing rows have non-null routine_id
+    and non-empty routine_name.'
+  - 'Tests existentes afectados: tests/test_his.py:121 set(session) exact keys and
+    the helper `finished` item dict (no ''free'' key, compared with == to list items)
+    both break when `free` is added; the plan declares both. test_progress.py:111
+    (today items keys) is unaffected because progress-api does not change. test_ses
+    draft_exists comparisons (== draft) stay consistent since both sides come from
+    the same serializer.'
+  - 'Limits of this inspection: I read the code and tests at the pinned base 3b80ae2
+    and the plan text, not an implementation (none exists yet in the worktree). I
+    did not run the suite.'
+  conclusion: 'The plan covers SES-019..SES-034 for both requested phases with exact
+    test names, respects the frozen session-api and history-api, and its routine_id
+    consumer audit is correct and complete against the pinned code. No undeclared
+    persisted-data change. Non-blocking notes for the implementer: (1) contracts.lock
+    at 3b80ae2 holds a stale history-api.md (revision b8d757e); since no case of this
+    task carries contract: history-api, the helper will not sync it, so the vendored
+    copy will lack `free` while the code follows the frozen 877ed14 text; (2) the
+    plan wording for PUT is slightly ambiguous between ''name null = unchanged'' and
+    ''any name on a routine draft -> name_not_editable'': treat only a non-null name
+    as name_not_editable; (3) SES-023 and SES-022 need two members because one member
+    has one draft at a time.'
+  data_changes: []
+phase_reviews:
+  free_draft:
+    fingerprint: a6a673e1ee1bad49278440b11f342f0575c18acba6996a23a480f37578551c44
+    review: *id001
+  free_finish_and_counting:
+    fingerprint: 8424b3302355d4e52023570e8eb24e69419650b6a427ebbde3288b8c26e19500
+    review: *id001
+markdown_sha256: 4d434ae6f250da245d2dcb421981fb8fd00236cfea664d89bf826a23b1d7f9a9
+completed_phases:
+- free_draft
+- free_finish_and_counting
+plan_check:
+  tested: 14f7ea39cb0a4f644c7c19e13bd37f1698fd0ef8
+  markdown_sha256: 4d434ae6f250da245d2dcb421981fb8fd00236cfea664d89bf826a23b1d7f9a9
+  review:
+    examined:
+    - tested commit 14f7ea39 diff against base 3b80ae2
+    - reviewed plan.md phases free_draft and free_finish_and_counting
+    - tests/test_ses.py new free tests, test_ses_openapi.py, test_his_openapi.py,
+      test_his.py
+    - 'local suite attempt: 491 passed'
+    evidence:
+    - 'free_draft: StartDraft optional body with name, DraftResponse free/routine_id
+      nullable, service.start/save implement invalid_start, invalid_name, name_not_editable,
+      default name Entreno <d> <mon> in member timezone, rename in the atomic versioned
+      UPDATE; 8 linked tests present and passing'
+    - 'free_finish_and_counting: HistoryItem.free, HistorySession free and nullable
+      routine_id, FinishedSessionResponse.routine_id nullable; 8 linked tests (SES-025,026,029-034)
+      present with exact names and passing'
+    - 'consumer audit confirmed by tests: week, today, streak, records/new_records,
+      last-time, delete, routines list and assistant workout_summary read free sessions;
+      no change needed in progress, catalog, ai, routines or seed_demo'
+    - test_his.py exact asserts adapted for the new free field; no persisted-data
+      change (changes_data false)
+    conclusion: All planned work for both phases is present and covered by the linked
+      automated tests; no missing work found.
+tested: 14f7ea39cb0a4f644c7c19e13bd37f1698fd0ef8
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: a14ea70162034414
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 14f7ea39cb0a4f644c7c19e13bd37f1698fd0ef8
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: 877ed140cb5cca1624d38586fec707a289180a89
+          sha256: f583c988a94be468706f8e9879af27486e22b64a674e2c8100b62f8588c2723d
+      points:
+        SES-019/task-part: 759a6c48fa7158975a5c9aba80ffc283b093464b51eab36ca87487c3c2fe126e
+        SES-020/task-part: 33f135a0fc14f94c5005ab06fc59179ff0ecb1d2fb5a78086e97129211539b94
+        SES-021/task-part: 792449eedc9c6c8e70321680f1436598b700b784ae193a058e91fcdd0b0d93d3
+        SES-022/task-part: 964cd6b364e2e44315cef080864bea3429cb54992ce34ddff1aa9a50ac2ab392
+        SES-023/task-part: b49ed8109d2a4a1624adfa02cd8a71c4562d5848e7049c5748b9976e1609c2bd
+        SES-024/task-part: 6d3891fc8cca20ce986d55d269a7fa55dd0aa8c3c5513d209dd4fc1f14d73729
+        SES-025/task-part: cac59136ab5cd58fbd2cbff0df2d1f72e5804d4cf36ff68941c533c6bda5ec38
+        SES-026/task-part: a673916c859a09171ac0bf2a0ee53e503336f1473c4cd4e3634892a2fd79fd2a
+        SES-027/task-part: 95007d1d5fd1ff9ed92ff6c2d036e8d4e448882301ea2d997edab45dd5ede118
+        SES-028/task-part: 3a24652a0f68b49191563949a494483cac1cdd6e59374ac8371a7c2531d66c1e
+        SES-029/task-part: 4d196f4786990eb596e32ec0dd0cd4cd4d507646a69aa2f816bacd880c761172
+        SES-030/task-part: f89cd1267fe713d1b59369c9035d61bc8db8ba91050a02e0812a04634eec6b11
+        SES-031/task-part: 304122e66602bb93e2c731d80a46f415ab7d6abd05678c64eee0d5d0c0814b7b
+        SES-032/task-part: 33c0e2711997bfdc3c8fa056dae68a348742e6c61e807fd5938510f44a781d47
+        SES-033/task-part: 8c60431ad1c6d2a9dea2005e8e46211166c866041aa9d273429efdc9873d9437
+        SES-034/task-part: 8a1ea2130c5283e8a4c3dba5483dfd184448db625fb2b41b5dbea5214dbf8e73
+        TASK/phase-free_draft: 2a78e8a6fb39672ce310ebfd136bffd5dc7978afb413d0b80ac97f0a4a7d458b
+        TASK/phase-free_finish_and_counting: abb192e3077a32a2f43717e20f9eb190cda58b67f20e867c0f4abb1681fff84c
+    environment: {}
+  reports:
+    junit-0.xml: 2dc6baefe6690ca0a3d1b8a308f06676714f5c1ad8320142e136a49550d7e9fe
+  log: 1ad4242a5f85f0b526bbcffd680bd92f02bc59a0549a20360bd4addb3dc30eeb
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-04-03-exercises-free-session-T05-fitos-backend/00de533d14604114680fd62a18a6fa4bc34ce1d2469775e7ffe34e2c2e437514/a14ea70162034414

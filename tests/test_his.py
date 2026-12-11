@@ -28,7 +28,7 @@ def finished(client, fake_clock, routine=None, weight=10, reps=5, seconds=60):
     session = response.json()['session']
     return dict(session=session, started_at=started_at, item={
         'id': session['id'], 'started_at': session['started_at'],
-        'routine_name': session['routine_name'], 'duration_s': seconds,
+        'routine_name': session['routine_name'], 'free': False, 'duration_s': seconds,
         'sets': 1, 'volume_kg': float(weight * reps)})
 
 
@@ -118,7 +118,7 @@ def test_the_detail_shows_exercises_and_sets(member_client, fake_clock):
     result = member_client.get(LIST + '/' + draft['id'])
     assert result.status_code == 200
     session = result.json()['session']
-    assert set(session) == {'id', 'routine_id', 'routine_name', 'started_at', 'finished_at',
+    assert set(session) == {'id', 'routine_id', 'routine_name', 'free', 'started_at', 'finished_at',
                             'duration_s', 'sets', 'volume_kg', 'exercises'}
     assert session['id'] == draft['id']
     assert session['routine_id'] == routine['id'] and session['routine_name'] == 'Pierna'
