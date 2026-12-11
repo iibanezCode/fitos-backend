@@ -61,3 +61,5 @@ app.include_router(ai_assistant_router)
 
 from app.off.router import router as off_router
 app.include_router(off_router)
+from app.community.router import router as community_router
+app.include_router(community_router)

@@ -18,7 +18,7 @@ from app.nutrition.calc import MACROS, compute, recipe_values
 from app.nutrition.recipes import recipe_items
 from app.config import settings
 from app.models import (
-    AiAction, AiConversation, AiMessage, Base, BodyMeasurement, EmailToken, Exercise, Member, NutritionEntry,
+    AiAction, AiConversation, AiMessage, Base, BodyMeasurement, CommunityProfile, EmailToken, Exercise, Member, NutritionEntry,
     NutritionFood, NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget,
     Routine, RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise,
     WorkoutSessionSet,
@@ -68,9 +68,10 @@ def populate(db, email):
     login = Session(member_id=member.id, token_hash=uuid.uuid4().hex, expires_at=NOW)
     measurement = BodyMeasurement(member_id=member.id, date=date(2026, 1, 1), weight_kg=Decimal('80.0'))
     weekly = WeeklySessionTarget(member_id=member.id, effective_from=date(2025, 12, 29), sessions_per_week=4)
-    db.add_all([action, token, login, measurement, weekly]); db.flush()
+    community = CommunityProfile(member_id=member.id, pseudonym=uuid.uuid4().hex)
+    db.add_all([action, token, login, measurement, weekly, community]); db.flush()
     rows = [member, routine, routine_exercise, workout, session_exercise, workout_set, food, recipe, meal, target,
-            ingredient, entry, conversation, message, action, token, login, measurement, weekly]
+            ingredient, entry, conversation, message, action, token, login, measurement, weekly, community]
     return member, [(type(r), r.id) for r in rows]
 
 
