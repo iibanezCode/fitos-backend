@@ -4,6 +4,7 @@ from sqlalchemy import select, update, delete
 from sqlalchemy.exc import IntegrityError
 from app import clock
 from app.errors import ApiError
+from app.catalog.service import scope, flags, get_visible
 from app.models import Exercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
 from app.routines.service import owned
 from app.routines.snapshot import start_from_routine
@@ -28,7 +29,7 @@ def detail(db, draft):
     exercises = []
     for row in ordered_exercises(db, draft):
         catalog = db.get(Exercise, row.exercise_id)
-        exercises.append(dict(exercise_id=row.exercise_id, slug=catalog.slug, name=catalog.name,
+        exercises.append(dict(exercise_id=row.exercise_id, slug=catalog.slug, name=catalog.name, **flags(catalog),
                               notes=row.notes, sets=[dict(weight_kg=s.weight_kg, reps=s.reps,
                               target_reps=s.target_reps, completed=s.completed) for s in ordered_sets(db, row)]))
     return DraftResponse(id=draft.id, routine_id=draft.routine_id, routine_name=draft.routine_name,
@@ -78,7 +79,7 @@ def save(db, member, data):
     if draft is None:
         raise ApiError(404, 'not_found')
     ids = {row.exercise_id for row in data.exercises}
-    found = set(db.scalars(select(Exercise.id).where(Exercise.id.in_(ids))))
+    found = set(db.scalars(select(Exercise.id).where(Exercise.id.in_(ids), scope(member))))
     if found != ids:
         raise ApiError(422, 'unknown_exercise')
     result = db.execute(update(WorkoutSession).where(
@@ -114,7 +115,7 @@ def finished_detail(db, session):
     exercises = []
     for row in ordered_exercises(db, session):
         catalog = db.get(Exercise, row.exercise_id)
-        exercises.append(dict(exercise_id=row.exercise_id, slug=catalog.slug, name=catalog.name,
+        exercises.append(dict(exercise_id=row.exercise_id, slug=catalog.slug, name=catalog.name, **flags(catalog),
                               notes=row.notes, sets=[dict(weight_kg=float(s.weight_kg), reps=s.reps)
                               for s in ordered_sets(db, row)]))
     return dict(id=session.id, routine_id=session.routine_id, routine_name=session.routine_name,
@@ -184,6 +185,7 @@ def finish(db, member, data):
 
 
 def last_time(db, member, exercise_id):
+    exercise_id = get_visible(db, member, exercise_id).id
     session = db.scalar(select(WorkoutSession).join(WorkoutSessionExercise,
         WorkoutSessionExercise.session_id == WorkoutSession.id).where(
         WorkoutSession.member_id == member.id, WorkoutSession.finished_at.is_not(None),

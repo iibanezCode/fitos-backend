@@ -24,8 +24,10 @@ class HistorySet(BaseModel):
 
 class HistoryExercise(BaseModel):
     exercise_id: UUID
-    slug: str
+    slug: str | None
     name: str
+    custom: bool
+    archived: bool
     notes: str | None
     volume_kg: float
     sets: list[HistorySet]

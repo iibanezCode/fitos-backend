@@ -120,3 +120,256 @@ def test_the_migration_can_be_downgraded_and_upgraded_again(tmp_path, monkeypatc
         assert rows(conn) == held
         assert conn.execute(text('select version_num from alembic_version')).scalar_one() == '0015_custom_exercises'
     engine.dispose()
+
+
+# ---- T02: custom exercises through the API ----
+from datetime import datetime, timezone
+from uuid import UUID, uuid4
+
+from sqlalchemy.orm import Session
+
+from app.models import Exercise
+from tests.test_rtn import member_client, headers, create
+from tests.test_ses import start, payload, save, finish_request, other_member, read as read_draft
+
+EX = '/api/exercises'
+
+
+def make(client, name='Remo Pendlay', **extra):
+    return client.post(EX, json={'name': name, **extra}, headers=headers(client))
+
+
+def archive_in_db(engine, identity):
+    with Session(engine) as db:
+        db.get(Exercise, UUID(identity)).archived_at = datetime(2026, 1, 2, tzinfo=timezone.utc)
+        db.commit()
+
+
+def picker_names(client, q=''):
+    return [e['name'] for e in client.get(EX, params={'q': q}).json()]
+
+
+def library_names(client, **params):
+    return [e['name'] for e in client.get(EX + '/library', params=params).json()['items']]
+
+
+def test_a_member_creates_a_custom_exercise(member_client, engine):
+    result = make(member_client, muscle_group='back', equipment='barbell')
+    assert result.status_code == 201, result.text
+    body = result.json()
+    assert body['slug'] is None and body['kind'] == 'strength' and body['custom'] is True
+    assert body['archived'] is False and body['muscle_group'] == 'back' and body['equipment'] == 'barbell'
+    assert body['name'] == 'Remo Pendlay' and body['last_performed_at'] is None
+    assert 'Remo Pendlay' in picker_names(member_client)
+    assert 'Remo Pendlay' in library_names(member_client)
+    assert library_names(member_client, source='mine') == ['Remo Pendlay']
+    # the library: archived view, ordering, last performance and bad parameters
+    other = make(member_client, 'archivo zeta').json()
+    archive_in_db(engine, other['id'])
+    assert library_names(member_client, archived='true') == ['archivo zeta']
+    assert 'archivo zeta' not in library_names(member_client)
+    names = library_names(member_client)
+    assert names == sorted(names, key=str.casefold) and len(names) == 61
+    items = member_client.get(EX + '/library').json()['items']
+    assert all(i['muscle_group'] is None and i['equipment'] is None for i in items if not i['custom'])
+    assert member_client.get(EX + '/library', params={'source': 'other'}).status_code == 422
+    assert member_client.get(EX + '/library', params={'archived': 'maybe'}).json() == {'error': {'code': 'invalid_request'}}
+    routine = member_client.post('/api/routines', headers=headers(member_client), json={
+        'name': 'R', 'exercises': [{'exercise_id': body['id'], 'target_sets': 1, 'target_reps': 5}]}).json()
+    draft = start(member_client, routine)
+    data = payload(draft)
+    data['exercises'][0]['sets'][0] = {'weight_kg': 20, 'reps': 5, 'completed': True}
+    assert save(member_client, data).status_code == 200
+    finished = finish_request(member_client, read_draft(member_client)['version']).json()['session']
+    mine = [i for i in member_client.get(EX + '/library', params={'source': 'mine'}).json()['items']]
+    assert mine[0]['last_performed_at'] == finished['finished_at']
+    assert member_client.get(f"{EX}/{body['id']}").json()['name'] == 'Remo Pendlay'
+    assert member_client.get(f'{EX}/not-a-uuid').status_code == 404
+
+
+def test_a_custom_exercise_needs_only_a_name(member_client):
+    result = make(member_client, 'Hip thrust a una pierna')
+    assert result.status_code == 201
+    assert result.json()['muscle_group'] is None and result.json()['equipment'] is None
+
+
+def test_an_invalid_custom_exercise_is_rejected(member_client):
+    cases = [({'name': ''}, 'name', 'required'), ({'name': '   '}, 'name', 'required'),
+             ({'name': 5}, 'name', 'required'), ({}, 'name', 'required'),
+             ({'name': 'x' * 81}, 'name', 'too_long'),
+             ({'name': 'Ok', 'muscle_group': 'wings'}, 'muscle_group', 'invalid_value'),
+             ({'name': 'Ok', 'equipment': 'rope'}, 'equipment', 'invalid_value'),
+             ({'name': 'Ok', 'equipment': 3}, 'equipment', 'invalid_value'),
+             ({'name': 'Ok', 'kind': 'cardio'}, 'kind', 'invalid_value')]
+    for data, field, code in cases:
+        result = member_client.post(EX, json=data, headers=headers(member_client))
+        assert result.status_code == 422, data
+        assert result.json() == {'error': {'code': 'invalid_exercise', 'fields': [{'field': field, 'code': code}]}}
+    assert make(member_client, 'x' * 80).status_code == 201
+    assert library_names(member_client, source='mine') == ['x' * 80]
+
+
+def test_a_duplicate_of_an_own_exercise_is_rejected(member_client):
+    first = make(member_client).json()
+    for name in (' remo  pendlay ', 'Rémo Pendlay'):
+        result = make(member_client, name)
+        assert result.status_code == 409
+        assert result.json() == {'error': {'code': 'duplicate_name', 'existing': {
+            'id': first['id'], 'name': 'Remo Pendlay', 'custom': True, 'archived': False}}}
+    assert library_names(member_client, source='mine') == ['Remo Pendlay']
+
+
+def test_a_duplicate_of_a_catalog_exercise_is_rejected(member_client):
+    for name, expected in (('PRESS BANCA', 'Press banca'), ('Extension de triceps', 'Extensión de tríceps')):
+        result = make(member_client, name)
+        assert result.status_code == 409
+        existing = result.json()['error']['existing']
+        assert existing['name'] == expected and existing['custom'] is False and existing['archived'] is False
+    assert library_names(member_client, source='mine') == []
+    assert 'Extensión de tríceps' not in picker_names(member_client, 'triceps')
+
+
+def test_a_near_duplicate_is_accepted(member_client):
+    assert make(member_client, 'Press de banca').status_code == 201
+    assert make(member_client, 'Press banca con pausa').status_code == 201
+
+
+def test_two_members_can_own_the_same_name(member_client, client_factory, outbox):
+    mine = make(member_client).json()
+    other = other_member(client_factory, outbox)
+    theirs = make(other)
+    assert theirs.status_code == 201 and theirs.json()['id'] != mine['id']
+    assert library_names(member_client, source='mine') == ['Remo Pendlay']
+    assert [e['id'] for e in other.get(EX + '/library', params={'source': 'mine'}).json()['items']] == [theirs.json()['id']]
+
+
+def test_another_member_cannot_reach_a_custom_exercise(member_client, client_factory, outbox, engine):
+    mine = make(member_client).json()
+    identity = mine['id']
+    other = other_member(client_factory, outbox)
+    assert other.get(f'{EX}/{identity}').status_code == 404
+    assert other.put(f'{EX}/{identity}', json={'name': 'Hack'}, headers=headers(other)).status_code == 404
+    assert other.delete(f'{EX}/{identity}', headers=headers(other)).status_code == 404
+    assert other.post(f'{EX}/{identity}/restore', headers=headers(other)).status_code == 404
+    assert 'Remo Pendlay' not in library_names(other) and 'Remo Pendlay' not in picker_names(other)
+    assert other.get(f'{EX}/{identity}/last-time').status_code == 404
+    assert other.get(f'/api/progress/exercises/{identity}').status_code == 404
+    routine = {'name': 'R', 'exercises': [{'exercise_id': identity, 'target_sets': 1, 'target_reps': 5}]}
+    result = other.post('/api/routines', json=routine, headers=headers(other))
+    assert result.status_code == 422 and result.json() == {'error': {'code': 'unknown_exercise'}}
+    own = other.post('/api/routines', headers=headers(other), json={'name': 'Own', 'exercises': [
+        {'exercise_id': other.get(EX).json()[0]['id'], 'target_sets': 1, 'target_reps': 5}]}).json()
+    draft = start(other, own)
+    data = payload(draft)
+    data['exercises'][0]['exercise_id'] = identity
+    result = save(other, data)
+    assert result.status_code == 422 and result.json() == {'error': {'code': 'unknown_exercise'}}
+    assert member_client.get(f'{EX}/{identity}').json()['name'] == 'Remo Pendlay'
+    # the owner's delete and restore are not implemented yet and change nothing
+    assert member_client.delete(f'{EX}/{identity}', headers=headers(member_client)).status_code == 501
+    assert member_client.post(f'{EX}/{identity}/restore', headers=headers(member_client)).status_code == 501
+    assert member_client.get(f'{EX}/{identity}').json() == mine
+    # the assistant never resolves another member's exercise, nor an archived one
+    from app.ai.action_proposals import _routine
+    from app.models import Member
+    raw = {'name': 'Plan', 'exercises': [{'name': 'Remo Pendlay', 'sets': 3, 'reps': 8}]}
+    with Session(engine) as db:
+        members = {m.email: m for m in db.query(Member)}
+        assert _routine(db, members['b@example.com'], raw) is None
+        assert _routine(db, members['a@example.com'], raw)['payload']['exercises'][0]['exercise_id'] == identity
+    archive_in_db(engine, identity)
+    with Session(engine) as db:
+        assert _routine(db, {m.email: m for m in db.query(Member)}['a@example.com'], raw) is None
+
+
+def test_the_owner_edits_a_custom_exercise(member_client):
+    created = make(member_client).json()
+    path = f"{EX}/{created['id']}"
+    first = member_client.put(path, json={'name': 'Remo Pendlay estricto', 'muscle_group': 'back',
+                                          'equipment': 'barbell'}, headers=headers(member_client))
+    assert first.status_code == 200 and first.json()['id'] == created['id']
+    assert first.json()['muscle_group'] == 'back' and first.json()['equipment'] == 'barbell'
+    second = member_client.put(path, json={'name': 'REMO PENDLAY ESTRICTO'}, headers=headers(member_client))
+    assert second.status_code == 200 and second.json()['id'] == created['id']
+    assert second.json()['name'] == 'REMO PENDLAY ESTRICTO' and second.json()['muscle_group'] is None
+    third = member_client.put(path, json={'name': 'Press banca'}, headers=headers(member_client))
+    assert third.status_code == 409 and third.json()['error']['code'] == 'duplicate_name'
+    assert member_client.get(path).json()['name'] == 'REMO PENDLAY ESTRICTO'
+    assert member_client.put(path, json={'name': 'Ok', 'kind': 'cardio'}, headers=headers(member_client)).json()[
+        'error']['fields'] == [{'field': 'kind', 'code': 'invalid_value'}]
+    assert member_client.put(path, json={'name': ''}, headers=headers(member_client)).status_code == 422
+    # the comparison key follows the rename: the old name is free, the new one is taken
+    assert make(member_client, 'Remo Pendlay').status_code == 201
+    assert make(member_client, 'remo pendlay estricto').status_code == 409
+
+
+def test_a_catalog_exercise_cannot_be_changed(member_client):
+    press = next(e for e in member_client.get(EX).json() if e['name'] == 'Press banca')
+    path = f"{EX}/{press['id']}"
+    for call in (lambda: member_client.put(path, json={'name': 'Otro'}, headers=headers(member_client)),
+                 lambda: member_client.delete(path, headers=headers(member_client)),
+                 lambda: member_client.post(path + '/restore', headers=headers(member_client))):
+        result = call()
+        assert result.status_code == 409 and result.json() == {'error': {'code': 'catalog_exercise'}}
+    assert member_client.get(path).json()['name'] == 'Press banca'
+
+
+def test_an_archived_exercise_must_be_restored_before_editing(member_client, engine):
+    created = make(member_client).json()
+    archive_in_db(engine, created['id'])
+    result = member_client.put(f"{EX}/{created['id']}", json={'name': 'Nuevo'}, headers=headers(member_client))
+    assert result.status_code == 409 and result.json() == {'error': {'code': 'exercise_archived'}}
+    assert member_client.get(f"{EX}/{created['id']}").json()['name'] == 'Remo Pendlay'
+
+
+def test_a_rename_shows_everywhere_without_changing_the_figures(member_client):
+    created = make(member_client).json()
+    identity = created['id']
+    routine = member_client.post('/api/routines', headers=headers(member_client), json={
+        'name': 'Pecho y espalda', 'exercises': [{'exercise_id': identity, 'target_sets': 1, 'target_reps': 10}]}).json()
+    first = routine['exercises'][0]
+    assert first['slug'] is None and first['custom'] is True and first['archived'] is False
+    draft = start(member_client, routine)
+    data = payload(draft)
+    data['exercises'][0]['sets'][0] = {'weight_kg': 50, 'reps': 10, 'completed': True}
+    assert save(member_client, data).status_code == 200
+    finished = finish_request(member_client, read_draft(member_client)['version']).json()['session']
+    assert finished['exercises'][0]['custom'] is True and finished['exercises'][0]['slug'] is None
+    routine_again = start(member_client, routine)
+    assert routine_again['exercises'][0]['slug'] is None and routine_again['exercises'][0]['custom'] is True
+    records_before = member_client.get('/api/progress/records').json()['exercises']
+    points_before = member_client.get(f'/api/progress/exercises/{identity}').json()['points']
+    renamed = member_client.put(f'{EX}/{identity}', json={'name': 'Remo Pendlay estricto'}, headers=headers(member_client))
+    assert renamed.status_code == 200 and renamed.json()['id'] == identity
+    name = 'Remo Pendlay estricto'
+    assert member_client.get(f"/api/routines/{routine['id']}").json()['exercises'][0]['name'] == name
+    detail = member_client.get(f"/api/sessions/{finished['id']}").json()['session']['exercises'][0]
+    assert detail['name'] == name and detail['exercise_id'] == identity
+    assert detail['slug'] is None and detail['custom'] is True and detail['archived'] is False
+    assert read_draft(member_client)['exercises'][0]['name'] == name
+    records = member_client.get('/api/progress/records').json()['exercises']
+    assert [(r['exercise_id'], r['name'], r['weight_kg'], r['reps']) for r in records] == [
+        (identity, name, 50.0, 10)]
+    assert [{k: v for k, v in r.items() if k != 'name'} for r in records] == [
+        {k: v for k, v in r.items() if k != 'name'} for r in records_before]
+    progression = member_client.get(f'/api/progress/exercises/{identity}').json()
+    assert progression['name'] == name and progression['points'] == points_before and len(points_before) == 1
+    history = member_client.get('/api/sessions').json()['items']
+    assert [i['routine_name'] for i in history] == ['Pecho y espalda']
+
+
+def test_the_picker_offers_the_catalog_and_the_own_exercises(member_client, client_factory, outbox, engine):
+    mine = make(member_client).json()
+    archived = make(member_client, 'Remo archivado').json()
+    archive_in_db(engine, archived['id'])
+    other = other_member(client_factory, outbox)
+    assert make(other, 'Remo Zancada').status_code == 201
+    rows = member_client.get(EX, params={'q': 'remo'}).json()
+    names = [r['name'] for r in rows]
+    assert names == sorted(names, key=str.casefold)
+    assert names.index('Remo con barra') < names.index('Remo Pendlay')
+    assert 'Remo archivado' not in names and 'Remo Zancada' not in names
+    by_name = {r['name']: r for r in rows}
+    assert by_name['Remo con barra']['custom'] is False
+    assert by_name['Remo Pendlay'] == {'id': mine['id'], 'slug': None, 'name': 'Remo Pendlay', 'custom': True}
+    assert all(set(r) == {'id', 'slug', 'name', 'custom'} for r in rows)

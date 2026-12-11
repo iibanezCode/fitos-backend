@@ -335,7 +335,7 @@ def test_finishing_a_stale_draft_conflicts(member_client, client_factory):
 
 def test_ltima_vez_uses_the_latest_finished_session(member_client, fake_clock):
     from datetime import timedelta
-    assert member_client.get(f'/api/exercises/{uuid4()}/last-time').status_code == 204
+    assert member_client.get(f'/api/exercises/{uuid4()}/last-time').status_code == 404
     first = completed_draft(member_client, 5, 5)
     exercise_id = first['exercises'][0]['exercise_id']
     assert finish_request(member_client, first['version']).status_code == 201
@@ -449,7 +449,7 @@ def test_last_time_ignores_deleted_drafts_other_members_and_other_exercises(memb
         row.deleted_at = clock.now()
         db.commit()
     assert member_client.get(f'/api/exercises/{exercise_id}/last-time').status_code == 204
-    assert member_client.get(f'/api/exercises/{uuid4()}/last-time').status_code == 204
+    assert member_client.get(f'/api/exercises/{uuid4()}/last-time').status_code == 404
 
 
 def test_last_time_needs_a_session(client):

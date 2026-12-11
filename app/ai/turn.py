@@ -24,7 +24,7 @@ ANSWERING_INSTRUCTIONS = (
     '{"type": "log_meal", "date": "YYYY-MM-DD", "meal": "member meal name", '
     '"entries": [{"name": "member food name", "quantity": 100, "unit": "g"}], '
     '"unmatched": ["text"]} or {"type": "create_routine", "name": "routine name", '
-    '"exercises": [{"name": "catalog exercise name", "sets": 3, "reps": 10}]}}. '
+    '"exercises": [{"name": "catalog or own exercise name", "sets": 3, "reps": 10}]}}. '
     'Actions are proposals only. Never invent foods or exercises; omit action if unsure. '
     'Ask for the meal or day when missing. Never propose a future day. '
     'Never invent numbers: every number in the text must appear in the figures or the range. '

@@ -8,6 +8,7 @@ from sqlalchemy import func, or_, select, update
 
 from app import clock
 from app.errors import ApiError
+from app.catalog.service import flags
 from app.models import Exercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
 from app.workouts.service import ordered_exercises, ordered_sets
 
@@ -92,7 +93,7 @@ def session_detail(db, member, session_id):
         load = sum((item.weight_kg or 0) * (item.reps or 0) for item in stored)
         count += len(stored)
         volume += load
-        exercises.append(dict(exercise_id=row.exercise_id, slug=catalog.slug, name=catalog.name,
+        exercises.append(dict(exercise_id=row.exercise_id, slug=catalog.slug, name=catalog.name, **flags(catalog),
                               notes=row.notes, volume_kg=rounded(load),
                               sets=[dict(weight_kg=float(item.weight_kg), reps=item.reps)
                                     for item in stored]))
