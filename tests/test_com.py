@@ -10,6 +10,7 @@ from app.config import flag_from_env, settings
 from app.main import app
 from app.community import reports as report_rules
 from app.community.purge import purge_member_community
+from app.security import throttle
 from app.mail import SmtpMailer, get_mailer
 from app.models import CommunityAuditEvent, CommunityBlock, CommunityProfile, CommunityReport, FriendRequest, Friendship, Member, Notification
 from tests.test_acc_profile import profile as set_display_name
@@ -642,6 +643,7 @@ def test_the_owner_sees_all_fields_of_their_own_profile(client_factory, outbox):
 
 def test_profile_lookups_are_rate_limited_per_ip(client_factory, outbox, fake_clock):
     ana = named(client_factory, outbox, 'ana')
+    throttle.reset()
     for i in range(60):
         assert lookup(ana, 'nadie').status_code == 404, i
     limited = lookup(ana, 'nadie')
@@ -650,6 +652,26 @@ def test_profile_lookups_are_rate_limited_per_ip(client_factory, outbox, fake_cl
     assert limited.headers['cache-control'] == 'private, no-store'
     fake_clock.advance(timedelta(seconds=61))
     assert lookup(ana, 'nadie').status_code == 404
+
+
+def test_handle_changes_and_friend_requests_are_rate_limited_per_ip(client_factory, outbox, fake_clock, engine):
+    ana = named(client_factory, outbox, 'ana')
+    throttle.reset()
+    for i in range(30):
+        assert put_handle(ana, 'ana').status_code == 200, i
+        assert send(ana, 'nadie').status_code == 404, i
+    for call in (lambda: put_handle(ana, 'ana'), lambda: send(ana, 'nadie')):
+        limited = call()
+        assert limited.status_code == 429
+        error = limited.json()['error']
+        assert error['code'] == 'rate_limited' and error['retry_after_s'] > 0 and 'scope' not in error
+    assert put_handle(ana, 'ana_fit').status_code == 429
+    assert ana.get(PROFILE).json()['handle'] == 'ana'
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(FriendRequest)) == 0
+    fake_clock.advance(timedelta(seconds=61))
+    assert put_handle(ana, 'ana').status_code == 200
+    assert send(ana, 'nadie').status_code == 404
 
 
 def test_a_released_handle_is_not_found(client_factory, outbox, fake_clock, monkeypatch):

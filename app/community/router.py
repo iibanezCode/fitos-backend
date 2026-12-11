@@ -42,13 +42,17 @@ def lookup_error(status, code, **extra):
     return error
 
 
+def ip_limit(request, make_error=ApiError):
+    wait = throttle.ip_wait(request.client.host if request.client else '')
+    if wait:
+        raise make_error(429, 'rate_limited', retry_after_s=wait)
+
+
 @router.get('/profiles/{handle}', response_model=SeenProfile, response_model_exclude_unset=True,
             responses={404: {'description': 'not_found'}, 429: {'description': 'rate_limited'}})
 def get_profile_of(handle: str, request: Request, response: Response, member=Depends(optional_member),
                    db: Session = Depends(get_db)):
-    wait = throttle.ip_wait(request.client.host if request.client else '')
-    if wait:
-        raise lookup_error(429, 'rate_limited', retry_after_s=wait)
+    ip_limit(request, lookup_error)
     row = profiles.by_handle(db, handle)
     rel = profiles.relation(db, member.id if member else None, row.member_id) if row is not None else 'none'
     body = profiles.seen_by(db, row, rel, member.id if member else None)
@@ -66,8 +70,9 @@ def put_profile(raw=Body(...), member=Depends(current_member), db: Session = Dep
 
 @router.put('/handle', response_model=OwnProfile,
             responses={409: {'description': 'handle_taken'}, 422: {'description': 'invalid_handle'},
-                       429: {'description': 'handle_change_too_soon'}})
-def put_handle(body: HandleBody, member=Depends(current_member), db: Session = Depends(get_db)):
+                       429: {'description': 'handle_change_too_soon or rate_limited'}})
+def put_handle(body: HandleBody, request: Request, member=Depends(current_member), db: Session = Depends(get_db)):
+    ip_limit(request)
     return service.set_handle(db, member, body.handle)
 
 
@@ -78,7 +83,8 @@ class RequestBody(BaseModel):
 @router.post('/friend-requests', status_code=201, response_model=SentRequest,
              responses={404: {'description': 'not_found'}, 409: {'description': 'handle_required, request_exists, request_incoming, already_friends or friend_limit'},
                         422: {'description': 'self_request'}, 429: {'description': 'rate_limited'}})
-def post_friend_request(body: RequestBody, member=Depends(current_member), db: Session = Depends(get_db)):
+def post_friend_request(body: RequestBody, request: Request, member=Depends(current_member), db: Session = Depends(get_db)):
+    ip_limit(request)
     return friends.send_request(db, member, body.handle)
 
 
