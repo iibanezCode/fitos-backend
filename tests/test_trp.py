@@ -321,12 +321,12 @@ def test_deleting_a_cardio_session_recomputes_the_streak(member_client, engine):
 
 def test_cardio_days_are_active_days(member_client, engine, fake_clock):
     fake_clock.value = datetime(2026, 1, 16, 12, 0, tzinfo=timezone.utc)
-    sessions(member_client, engine, 0, 1)
+    lifted(member_client, engine, week_monday(0), {bench_id(member_client): [(100, 5)]})
     cardio_on(member_client, engine, week_monday(0), [('running', 1800, 5)], hour=18)
     cardio_on(member_client, engine, week_monday(0) + timedelta(days=2), [('walking', 1800, 3)])
     body = member_client.get(TRAINING).json()
     assert (body['sessions'], body['active_days']) == (3, 2)
-    assert body['volume_kg'] == 0.0
+    assert body['volume_kg'] == 500.0
 
 
 def test_cardio_makes_no_records_and_no_progression(member_client, engine):
