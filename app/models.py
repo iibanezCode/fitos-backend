@@ -345,3 +345,11 @@ class Friendship(Base):
         Index('uq_friendships_pair', 'member_low_id', 'member_high_id', unique=True),
         Index('ix_friendships_high', 'member_high_id'),
     )
+
+
+class OffProductCache(Base):
+    """Public Open Food Facts products shared by all members; holds no member data."""
+    __tablename__ = 'off_product_cache'
+    code: Mapped[str] = mapped_column(String(14), primary_key=True)
+    product: Mapped[dict] = mapped_column(JSON, nullable=False)
+    fetched_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False)

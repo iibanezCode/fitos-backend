@@ -5,6 +5,7 @@ import pytest
 
 from app.off import client as off_client
 from app.off import config as off_config
+from app.models import OffProductCache
 from tests.test_rtn import member_client
 
 AVENA = '8410000001013'
@@ -153,6 +154,7 @@ def test_repeated_failures_back_off_at_5_10_and_20_seconds(member_client, simula
     mode['up'] = True
     assert lookup(member_client).status_code == 200
     assert off.count == 7
+    fake_clock.advance(timedelta(hours=25))  # the cached product has expired
     mode['up'] = False
     failing(5, 9)
 
@@ -269,3 +271,177 @@ def test_an_attempt_that_exceeds_its_total_time_is_a_timeout(member_client, simu
     body = lookup(member_client).json()['error']
     assert body['reason'] == 'timeout'
     assert off.count == 2
+
+
+def search_answer(products, count=None):
+    return httpx.Response(200, json={'count': len(products) if count is None else count, 'page': 1,
+                                     'page_size': 20, 'products': products})
+
+
+def find(client, q='avena', page=None):
+    params = {'q': q} if page is None else {'q': q, 'page': page}
+    return client.get('/api/nutrition/off/search', params=params)
+
+
+def cached_rows(engine):
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+    with Session(engine) as db:
+        return list(db.scalars(select(OffProductCache)))
+
+
+def test_a_found_product_is_cached_for_24_hours(member_client, simulated_off, fake_clock):
+    off = simulated_off(lambda request: found(AVENA))
+    first = lookup(member_client)
+    assert first.status_code == 200 and first.json()['cached'] is False
+    assert off.count == 1
+    fake_clock.advance(timedelta(hours=23, minutes=59))
+    second = lookup(member_client)
+    assert second.status_code == 200 and second.json()['cached'] is True
+    assert {**second.json(), 'cached': False} == first.json()
+    assert off.count == 1
+    fake_clock.advance(timedelta(minutes=2))
+    third = lookup(member_client)
+    assert third.json()['cached'] is False
+    assert off.count == 2
+    assert lookup(member_client).json()['cached'] is True
+    assert off.count == 2
+
+
+def test_an_old_cached_product_is_not_served_when_the_service_fails(member_client, simulated_off, fake_clock):
+    simulated_off(lambda request: found(AVENA))
+    assert lookup(member_client).status_code == 200
+    fake_clock.advance(timedelta(hours=25))
+    off = simulated_off(lambda request: httpx.Response(500))
+    response = lookup(member_client)
+    assert response.status_code == 503
+    assert response.json() == {'error': {'code': 'off_unavailable', 'reason': 'error', 'retry_after_s': 5}}
+    assert 'name' not in response.text and AVENA not in response.text
+    assert off.count == 2
+
+
+def test_searches_are_never_cached(member_client, simulated_off, engine):
+    off = simulated_off(lambda request: search_answer([PRODUCTS[AVENA], PRODUCTS[BEBIDA]]) if request.url.path == '/cgi/search.pl'
+                        else found(AVENA))
+    assert find(member_client).status_code == 200
+    assert find(member_client).status_code == 200
+    assert off.count == 2
+    assert cached_rows(engine) == []
+    response = lookup(member_client, AVENA)
+    assert response.status_code == 200 and response.json()['cached'] is False
+    assert off.count == 3
+    assert off.calls[-1][1].url.path == f'/api/v2/product/{AVENA}.json'
+
+
+def test_a_search_returns_products_in_the_service_order(member_client, simulated_off):
+    order = [PRODUCTS[AVENA], PRODUCTS[BEBIDA], PRODUCTS[GALLETAS]]
+    simulated_off(lambda request: search_answer(order))
+    response = find(member_client)
+    assert response.status_code == 200
+    body = response.json()
+    assert (body['query'], body['page'], body['page_size'], body['total'], body['has_more']) == ('avena', 1, 20, 3, False)
+    assert [item['name'] for item in body['items']] == ['Avena integral', 'Bebida de avena', 'Galletas de avena']
+    assert [item['code'] for item in body['items']] == [AVENA, BEBIDA, GALLETAS]
+    assert body['items'][-1]['complete'] is False
+    assert body['items'][0]['saved_food_id'] is None
+
+
+def test_a_search_matches_the_brand(member_client, simulated_off):
+    off = simulated_off(lambda request: search_answer([PRODUCTS[AVENA], PRODUCTS[GALLETAS]]))
+    response = find(member_client, '  Marca Ejemplo ')
+    assert response.status_code == 200
+    params = off.calls[0][1].url.params
+    assert off.calls[0][1].url.path == '/cgi/search.pl'
+    assert params['search_terms'] == 'Marca Ejemplo'
+    assert params['page_size'] == '20' and params['page'] == '1'
+    assert params['json'] == '1' and params['search_simple'] == '1' and params['action'] == 'process'
+    assert [item['brand'] for item in response.json()['items']] == ['Marca Ejemplo', 'Marca Ejemplo']
+    assert response.json()['query'] == 'Marca Ejemplo'
+
+
+def test_a_search_is_paged_by_20(member_client, simulated_off):
+    def handler(request):
+        page = int(request.url.params['page'])
+        size = {1: 20, 2: 20, 3: 5}[page]
+        return search_answer([{**PRODUCTS[AVENA], 'code': f'84100000{page}{n:04d}'} for n in range(size)], count=45)
+
+    off = simulated_off(handler)
+    first = find(member_client, page=1).json()
+    assert len(first['items']) == 20 and first['has_more'] is True and first['total'] == 45 and first['page'] == 1
+    third = find(member_client, page=3).json()
+    assert len(third['items']) == 5 and third['has_more'] is False and third['page'] == 3
+    assert off.calls[1][1].url.params['page'] == '3'
+    for page in ('0', 'x'):
+        response = find(member_client, page=page)
+        assert response.status_code == 422
+        assert response.json() == {'error': {'code': 'invalid_page'}}
+    assert off.count == 2
+
+
+def test_a_query_shorter_than_2_or_longer_than_100_characters_is_rejected(member_client, simulated_off):
+    off = simulated_off(lambda request: search_answer([]))
+    for text in ('   ', 'a', 'a' * 101):
+        response = find(member_client, text)
+        assert response.status_code == 422
+        assert response.json() == {'error': {'code': 'invalid_query'}}
+    assert member_client.get('/api/nutrition/off/search').status_code == 422
+    assert off.count == 0
+    assert find(member_client, 'a' * 100).status_code == 200
+    assert off.count == 1
+
+
+def test_a_search_with_no_products_is_empty_and_not_unavailable(member_client, simulated_off):
+    simulated_off(lambda request: search_answer([]))
+    response = find(member_client, 'zzzxq')
+    assert response.status_code == 200
+    body = response.json()
+    assert body['items'] == [] and body['total'] == 0 and body['has_more'] is False
+
+
+def test_products_with_no_name_or_code_are_left_out(member_client, simulated_off):
+    nameless = {k: v for k, v in PRODUCTS[GALLETAS].items() if k != 'product_name'}
+    codeless = {k: v for k, v in PRODUCTS[BEBIDA].items() if k != 'code'}
+    simulated_off(lambda request: search_answer([PRODUCTS[AVENA], nameless, codeless, PRODUCTS[INCOHERENT]]))
+    body = find(member_client).json()
+    assert [item['code'] for item in body['items']] == [AVENA, INCOHERENT]
+    assert body['total'] == 4
+
+
+def test_an_unavailable_service_is_never_an_empty_search(member_client, simulated_off):
+    off = simulated_off(lambda request: httpx.ReadTimeout('slow'))
+    response = find(member_client)
+    assert response.status_code == 503
+    assert response.json() == {'error': {'code': 'off_unavailable', 'reason': 'timeout', 'retry_after_s': 5}}
+    assert response.headers['retry-after'] == '5'
+    assert off.count == 2
+
+
+def test_an_unreadable_search_answer_is_unavailable_and_backs_off(member_client, simulated_off, fake_clock):
+    answers = [{'count': 'x', 'products': []}, {'count': 1.5, 'products': []}, {'count': True, 'products': []},
+               {'count': 2, 'products': 'no'}, {'count': -1, 'products': []}]
+    off = simulated_off(lambda request: httpx.Response(200, json=answers[0]))
+    first = find(member_client)
+    assert first.status_code == 503 and first.json()['error']['reason'] == 'error'
+    assert first.json()['error']['retry_after_s'] == 5
+    assert off.count == 1
+    fake_clock.advance(timedelta(seconds=5))
+    second = find(member_client)
+    assert second.json()['error']['retry_after_s'] == 10
+    for answer in answers[1:]:
+        fake_clock.advance(timedelta(seconds=60))
+        off.handler = lambda request, answer=answer: httpx.Response(200, json=answer)
+        assert find(member_client).status_code == 503
+
+
+def test_search_items_that_are_not_products_are_left_out(member_client, simulated_off):
+    odd = [PRODUCTS[AVENA], 'text', None, {**PRODUCTS[BEBIDA], 'code': 8410000001037}, {**PRODUCTS[BEBIDA], 'code': '  '}]
+    simulated_off(lambda request: search_answer(odd, count='5'))
+    body = find(member_client).json()
+    assert [item['code'] for item in body['items']] == [AVENA]
+    assert body['total'] == 5
+
+
+def test_the_search_does_not_write_the_product_cache(member_client, simulated_off, engine):
+    simulated_off(lambda request: search_answer([PRODUCTS[AVENA]]))
+    assert find(member_client).status_code == 200
+    assert cached_rows(engine) == []
