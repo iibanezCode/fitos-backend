@@ -317,7 +317,7 @@ task_definition:
   - HIS-016
   - HIS-017
 review: {}
-state: planned
+state: implementing
 dependencies:
   T03:
     repo: fitos-backend
