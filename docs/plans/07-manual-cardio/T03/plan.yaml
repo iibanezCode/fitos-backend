@@ -109,7 +109,7 @@ task_definition:
   - RTN-029
   - RTN-030
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T02:
     repo: fitos-backend
@@ -184,4 +184,76 @@ phase_reviews:
     fingerprint: e4fd67647200afa08fc78edf7435ac53227d4fe2df08d54765f9d236b4eaa900
     review: *id001
 markdown_sha256: 54996e3362662d7564fcca7d9766f0bb413be20cc82c59946b30f56c75dd5d8a
-completed_phases: []
+completed_phases:
+- routine_kind
+- session_to_routine
+plan_check:
+  tested: a6545a6dcf96371ac5b01e4064933675989e0e63
+  markdown_sha256: 54996e3362662d7564fcca7d9766f0bb413be20cc82c59946b30f56c75dd5d8a
+  review:
+    examined:
+    - plan.md revisado (fases routine_kind y session_to_routine, decisiones 1 a 10)
+    - diff 3a2c488..a6545a6 de app/routines/{schemas,service}.py, tests/test_rtn.py
+      y contratos sincronizados
+    - intento de suite default (junit) sobre a6545a6
+    evidence:
+    - 'routine_kind: kind en alta/edicion/listado/detalle; invalid_kind y kind_not_editable
+      primero; invalid_target por item con required/range/decimals; orden unknown_exercise,
+      exercise_archived, wrong_kind (comprobado en RTN-028 con un ejercicio de cardio
+      archivado en rutina de fuerza); duplicado copia kind y objetivos; tests RTN-026..029
+      con los nombres del plan'
+    - 'session_to_routine: from_session responde 422 unsupported_kind para sesiones
+      de cardio tras el 404 y antes de invalid_name; test RTN-030 con sesion y entrada
+      insertadas por modelo'
+    - 'Suite completa verde en local: 529 pruebas pasan (524 previas mas 5 nuevas);
+      contratos routines-api 9363ee2 y contracts.lock sincronizados por el helper'
+    - Hallazgos (IA, borrador desde rutina de cardio, borradores de fuerza) registrados
+      como no bloqueantes antes de integrar
+    conclusion: El codigo probado cubre las dos fases y los cinco casos del plan sin
+      trabajo pendiente en el alcance de T03.
+tested: a6545a6dcf96371ac5b01e4064933675989e0e63
+configuration_specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+local_attempts:
+- attempt: 229919cf7b994b60
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: a6545a6dcf96371ac5b01e4064933675989e0e63
+    contracts:
+      contracts:
+        routines-api:
+          path: routines-api.md
+          revision: 9363ee2301ab1efa220ed3f993ae0f1c0f5cd658
+          sha256: 50ef150ed7836e7364461d3a3565183a0723dab0b6c2e3d02291d3e31bd59765
+      points:
+        RTN-026/task-part: 6629299d51e784f102b3caf4330d621b233bc55d2ce1b13eed76dc247bf81924
+        RTN-027/task-part: 5b4f747c831c736a2f02cc6f2c24ed1487af859008c98048796c566a727bb02e
+        RTN-028/task-part: 03a33237088e2f0487e29a9d9474e1633216f4829e43bd9cbfdf4f184e9d3b2d
+        RTN-029/task-part: b7962454b8094a46421b2981c4e38af3902f0865bee933f484e4fcba12c82d83
+        RTN-030/task-part: 81a3f46fa4689ab72feba949fa480cc1b9ff15deb9fd875532b0b1b48c848d5e
+        TASK/phase-routine_kind: 8d2db52ed00d810eea6c14d373ad7eebbee6937ae57034c29019af9ad2a6a320
+        TASK/phase-session_to_routine: 9d094a31e681f8449285be212633b2e22e0471728b1350225bc06fe6d6285981
+    environment: {}
+  reports:
+    junit-0.xml: 5b73d47e5aa7d01e186bb1ea65aca008030445478ddea4b55c1df774ce163a70
+  log: a8b744c78401e6255f409b2776029c52e1543892e5b997abc1822b28d0d7c4b9
+  specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-07-manual-cardio-T03-fitos-backend/3a3c3868bfb2615a65901198e7432d880a407e79e679ab84a4c7f41ca1cc95c3/229919cf7b994b60
