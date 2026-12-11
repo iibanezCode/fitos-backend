@@ -38,8 +38,8 @@ The same shape is returned by the lookup and in the search items.
 `{code, name, brand, basis, kcal, protein, carbs, fat, fiber, serving_size, complete, missing, coherence_warning, source_url, attribution, saved_food_id}` where:
 
 - `code`: the barcode digits.
-- `name`: `product_name` trimmed and cut to 120 characters. `brand`: the first entry of `brands`, trimmed and cut to 120, or `null`.
-- `basis`: `ml` when the product `quantity` text ends in ml, cl or l (any letter case, optional spaces), otherwise `g`. Values are per 100 of the basis.
+- `name`: `product_name` trimmed and cut to 120 characters, never empty (see Products without a name). `brand`: the first entry of `brands`, trimmed and cut to 120, or `null`.
+- `basis`: `ml` only when the product `quantity` text ends in a number followed by `ml`, `cl` or `l` (any letter case; the number may be separated from the unit by spaces and may use a comma or a point as decimal separator, such as `330 ml`, `1 l`, `33 cl` or `1,5L`); any other text, such as a word ending in `l`, a unit with no number or an absent `quantity`, gives `g`. Values are per 100 of the basis.
 - `kcal`, `protein`, `carbs`, `fat`, `fiber`: `energy-kcal_100g`, `proteins_100g`, `carbohydrates_100g`, `fat_100g` and `fiber_100g`, each a number of zero or more, or `null` when absent or not a valid number. There is no conversion from kJ.
 - `serving_size`: `serving_quantity` when above zero, otherwise `null`.
 - `complete`: true when `kcal`, `protein`, `carbs` and `fat` are all present; `missing` lists the absent ones among `kcal`, `protein`, `carbs`, `fat` in that order and is empty when complete. `fiber` and `serving_size` never make a product incomplete.
@@ -56,7 +56,7 @@ The same shape is returned by the lookup and in the search items.
 | `GET /nutrition/off/search?q=&page=` | `q` trimmed, 2 to 100 characters; `page` an integer from 1, default 1 | `200 {query, page, page_size, total, has_more, items: [product]}` where `page_size` is 20, `total` is the count OFF reports, `has_more` is `page × 20 < total` and `items` keeps OFF's order and may be empty | `422 invalid_query`, `422 invalid_page`, each with no OFF request; `503 off_unavailable` |
 | `POST /nutrition/foods/off` | `{code, overrides?}` where `overrides` may hold `name`, `basis`, `kcal`, `protein`, `carbs`, `fat`, `fiber`, `serving_size` | `201` the food as in `nutrition-api` with `source: off`, `brand` and `barcode` | `422 invalid_barcode`; `404 product_not_found`; `409 food_exists {id}`; `422 invalid_food {fields}`; `503 off_unavailable` |
 
-Search items omit a product with no code or no `product_name`; `total` is still OFF's count.
+Products without a name: a product whose `product_name` is absent or blank after trimming is treated as not found, with the same answer as an unknown code: the lookup answers `404 product_not_found`, it is not cached, it is not offered and it cannot be saved (`POST /nutrition/foods/off` answers `404 product_not_found`, even when `overrides` carry a `name`). Search items omit a product with no code or no `product_name`; `total` is still OFF's count.
 
 `503` body, in the common error envelope: `{"error": {"code": "off_unavailable", "reason", "retry_after_s"}}`, with the same value in the `Retry-After` header, where `reason` is `timeout` (no answer in time or no connection), `rate_limited` (OFF answered `429`) or `error` (`5xx` or an unreadable answer) and `retry_after_s` is the whole seconds left of the wait, at least 1.
 

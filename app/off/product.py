@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 FIELDS = 'code,product_name,brands,quantity,serving_quantity,nutriments'
 ATTRIBUTION = 'Datos de Open Food Facts (ODbL)'
-LIQUID = re.compile(r'(ml|cl|l)\s*$', re.IGNORECASE)
+LIQUID = re.compile(r'\d\s*(ml|cl|l)\s*$', re.IGNORECASE)
 FOUR = Decimal('0.0001')
 
 
@@ -27,6 +27,10 @@ def number(value):
 
 def _text(value, limit=120):
     return value.strip()[:limit] if isinstance(value, str) else ''
+
+
+def has_name(raw):
+    return bool(_text(raw.get('product_name')))
 
 
 def to_product(code, raw):
