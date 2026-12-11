@@ -62,3 +62,21 @@ class Friend(BaseModel):
 
 class Friends(BaseModel):
     items: list[Friend]
+
+
+class SeenProfile(BaseModel):
+    handle: str
+    relation: str
+    display_name: str | None = None
+    initials: str | None = None
+    bio: str | None = None
+    streak_weeks: int | None = None
+    sessions_this_week: int | None = None
+
+
+class Preview(BaseModel):
+    as_: str = Field(alias='as')
+    visible: bool
+    profile: dict | None
+
+    model_config = {'populate_by_name': True}

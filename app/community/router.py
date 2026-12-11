@@ -1,9 +1,11 @@
-from fastapi import APIRouter, Body, Depends, Response
+from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
-from app.auth.deps import current_member
-from app.community import friends, service
-from app.community.schemas import Accepted, Friends, OwnProfile, Requests, SentRequest
+from app.auth.deps import current_member, optional_member
+from app.community import friends, profiles, service
+from app.community.schemas import Accepted, Friends, OwnProfile, Preview, Requests, SeenProfile, SentRequest
+from app.errors import ApiError
+from app.security import throttle
 from app.db import get_db
 from app.security.csrf import csrf_dependency
 
@@ -17,6 +19,42 @@ class HandleBody(BaseModel):
 @router.get('/profile', response_model=OwnProfile)
 def get_profile(member=Depends(current_member), db: Session = Depends(get_db)):
     return service.serialize(member, service.find(db, member))
+
+
+@router.get('/profile/preview', response_model=Preview, response_model_by_alias=True, responses={422: {'description': 'invalid_request'}})
+def get_preview(as_: str | None = Query(None, alias='as'), member=Depends(current_member), db: Session = Depends(get_db)):
+    if as_ not in ('friend', 'public'):
+        raise ApiError(422, 'invalid_request')
+    row = service.find(db, member)
+    body = profiles.seen_by(db, row, 'friend' if as_ == 'friend' else 'none') if row is not None else None
+    if body is not None:
+        body.pop('relation')
+    return {'as': as_, 'visible': body is not None, 'profile': body}
+
+
+NO_STORE = {'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow'}
+
+
+def lookup_error(status, code, **extra):
+    error = ApiError(status, code, **extra)
+    error.headers = NO_STORE
+    return error
+
+
+@router.get('/profiles/{handle}', response_model=SeenProfile, response_model_exclude_unset=True,
+            responses={404: {'description': 'not_found'}, 429: {'description': 'rate_limited'}})
+def get_profile_of(handle: str, request: Request, response: Response, member=Depends(optional_member),
+                   db: Session = Depends(get_db)):
+    wait = throttle.ip_wait(request.client.host if request.client else '')
+    if wait:
+        raise lookup_error(429, 'rate_limited', retry_after_s=wait)
+    row = profiles.by_handle(db, handle)
+    rel = profiles.relation(db, member.id if member else None, row.member_id) if row is not None else 'none'
+    body = profiles.seen_by(db, row, rel)
+    if body is None:
+        raise lookup_error(404, 'not_found')
+    response.headers.update(NO_STORE)
+    return body
 
 
 @router.put('/profile', response_model=OwnProfile,

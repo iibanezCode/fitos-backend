@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -10,7 +10,8 @@ from app.main import app
 from app.models import CommunityAuditEvent, CommunityProfile, FriendRequest, Friendship, Member
 from tests.test_acc_profile import profile as set_display_name
 from tests.test_auth_session import login
-from tests.test_rtn import headers
+from app.models import AiConversation, NutritionTarget, WorkoutSession
+from tests.test_rtn import create as create_routine, headers
 
 HANDLE = '/api/community/handle'
 PROFILE = '/api/community/profile'
@@ -356,9 +357,10 @@ def test_a_member_has_at_most_100_friends(client_factory, outbox, engine):
 
 def test_friends_are_listed_by_handle_without_ranking(client_factory, outbox):
     ana = named(client_factory, outbox, 'ana')
+    others = {}
     for handle in ('dan', 'bea', 'cris'):
-        other = named(client_factory, outbox, handle)
-        befriend(other, ana, 'ana')
+        others[handle] = named(client_factory, outbox, handle)
+        befriend(others[handle], ana, 'ana')
     result = ana.get(FRIENDS)
     assert result.status_code == 200
     items = result.json()['items']
@@ -367,8 +369,13 @@ def test_friends_are_listed_by_handle_without_ranking(client_factory, outbox):
     assert set(result.json()) == {'items'}
     for item in items:
         assert set(item) == {'handle', 'since', 'profile'}
+        assert item['profile'] == {}
     text = result.text.lower()
     assert not any(word in text for word in ('rank', 'score', 'follower'))
+    assert set_display_name(others['bea'], display_name='Bea Lopez').status_code == 200
+    assert put_profile(others['bea'], visibility={'display_name': 'friends'}).status_code == 200
+    shared = {i['handle']: i['profile'] for i in ana.get(FRIENDS).json()['items']}
+    assert shared == {'bea': {'display_name': 'Bea Lopez', 'initials': 'BL'}, 'cris': {}, 'dan': {}}
 
 
 def test_a_friend_is_removed_for_both(client_factory, outbox):
@@ -391,6 +398,9 @@ def test_there_are_no_followers_feed_search_or_messages(client_factory, outbox):
     allowed = set()
     for method, path in re.findall(r'^\| `(GET|POST|PUT|DELETE) (/[^`]*)`', contract, flags=re.M):
         allowed.add((method, re.sub(r'\{[^}]*\}', '{}', path.split('?')[0].replace('\\|', '|'))))
+    # The profile lookup is specified in prose (its own section), not in a route table.
+    assert '`GET /community/profiles/{handle}`' in contract
+    allowed.add(('GET', '/community/profiles/{}'))
     assert ('POST', '/community/friend-requests') in allowed and ('GET', '/notifications') in allowed
     spec = app.openapi()
     found = set()
@@ -403,3 +413,236 @@ def test_there_are_no_followers_feed_search_or_messages(client_factory, outbox):
     assert found <= allowed, found - allowed
     forbidden = ('follow', 'feed', 'rank', 'comment', 'message', 'search', 'director', 'suggest')
     assert not [p for _, p in found if any(word in p for word in forbidden)]
+
+
+PROFILES = '/api/community/profiles'
+PREVIEW = '/api/community/profile/preview'
+ALLOWED = {'handle', 'relation', 'display_name', 'initials', 'bio', 'streak_weeks', 'sessions_this_week'}
+NOW = datetime(2026, 1, 8, 12, 0, tzinfo=timezone.utc)
+
+
+def share(client, name=None, **visibility):
+    if name:
+        assert set_display_name(client, display_name=name).status_code == 200
+    assert put_profile(client, visibility=visibility).status_code == 200
+
+
+def lookup(client, handle):
+    return client.get(f'{PROFILES}/{handle}')
+
+
+def member_id(engine, handle):
+    with Session(engine) as db:
+        return db.scalar(select(CommunityProfile.member_id).where(CommunityProfile.handle == handle))
+
+
+def train(engine, handle, days):
+    with Session(engine) as db:
+        owner = db.scalar(select(CommunityProfile.member_id).where(CommunityProfile.handle == handle))
+        for day in days:
+            start = datetime.combine(day, time(10, 0), tzinfo=timezone.utc)
+            db.add(WorkoutSession(member_id=owner, routine_name='Fuerza', started_at=start,
+                                  finished_at=start + timedelta(minutes=45)))
+        db.commit()
+
+
+def weeks(*mondays):
+    return [date.fromisoformat(m) + timedelta(days=d) for m in mondays for d in (0, 2, 4)]
+
+
+def flag(monkeypatch, value):
+    monkeypatch.setattr(settings, 'public_profile_enabled', value)
+
+
+def test_a_friend_sees_the_friends_fields(client_factory, outbox, engine, fake_clock):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    befriend(bea, ana, 'ana')
+    assert put_profile(ana, bio='Entreno por las mañanas').status_code == 200
+    share(ana, 'Ana', display_name='friends', streak='friends', weekly_sessions='friends')
+    train(engine, 'ana', weeks('2025-12-08', '2025-12-15', '2025-12-22', '2025-12-29')
+          + [date(2026, 1, 5), date(2026, 1, 7)])
+    fake_clock.value = NOW
+    result = lookup(bea, 'ana')
+    assert result.status_code == 200, result.text
+    assert result.json() == {'handle': 'ana', 'relation': 'friend', 'display_name': 'Ana', 'initials': 'A',
+                             'streak_weeks': 4, 'sessions_this_week': 2}
+    assert 'bio' not in result.json()
+
+
+def test_a_private_profile_is_invisible_to_a_friend(client_factory, outbox):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    befriend(bea, ana, 'ana')
+    known, unknown = lookup(bea, 'ana'), lookup(bea, 'nadie')
+    assert known.status_code == unknown.status_code == 404
+    assert known.json() == unknown.json() == {'error': {'code': 'not_found'}}
+    assert known.content == unknown.content
+    assert dict(known.headers) == dict(unknown.headers)
+    assert known.headers['cache-control'] == 'private, no-store'
+
+
+def test_a_non_friend_sees_only_public_fields(client_factory, outbox, monkeypatch):
+    flag(monkeypatch, True)
+    ana = named(client_factory, outbox, 'ana')
+    cris = named(client_factory, outbox, 'cris')
+    assert put_profile(ana, bio='Privada').status_code == 200
+    share(ana, 'Ana', display_name='public', streak='friends')
+    result = lookup(cris, 'ana')
+    assert result.status_code == 200
+    assert result.json() == {'handle': 'ana', 'relation': 'none', 'display_name': 'Ana', 'initials': 'A'}
+
+
+def test_an_anonymous_visitor_sees_public_fields_and_noindex(client_factory, outbox, engine, fake_clock, monkeypatch):
+    flag(monkeypatch, True)
+    ana = named(client_factory, outbox, 'ana')
+    share(ana, 'Ana', display_name='public', weekly_sessions='public')
+    train(engine, 'ana', [date(2026, 1, 5), date(2026, 1, 6), date(2026, 1, 7)])
+    fake_clock.value = NOW
+    visitor = client_factory()
+    assert not visitor.cookies
+    result = lookup(visitor, 'ana')
+    assert result.status_code == 200
+    assert result.json() == {'handle': 'ana', 'relation': 'none', 'display_name': 'Ana', 'initials': 'A',
+                             'sessions_this_week': 3}
+    assert result.headers['x-robots-tag'] == 'noindex, nofollow'
+    assert result.headers['cache-control'] == 'private, no-store'
+
+
+def test_with_the_flag_off_public_means_friends(client_factory, outbox, monkeypatch):
+    flag(monkeypatch, True)
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    cris = named(client_factory, outbox, 'cris')
+    befriend(bea, ana, 'ana')
+    share(ana, 'Ana', display_name='public')
+    assert lookup(client_factory(), 'ana').status_code == 200
+    flag(monkeypatch, False)
+    for stranger in (client_factory(), cris):
+        refused = lookup(stranger, 'ana')
+        assert refused.status_code == 404 and refused.json() == {'error': {'code': 'not_found'}}
+    seen = lookup(bea, 'ana')
+    assert seen.status_code == 200 and seen.json()['display_name'] == 'Ana' and seen.json()['relation'] == 'friend'
+
+
+def test_the_profile_never_exposes_health_data(client_factory, outbox, engine, seeded):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    befriend(bea, ana, 'ana')
+    assert put_profile(ana, bio='Hola').status_code == 200
+    share(ana, 'Ana', display_name='friends', bio='friends', streak='friends', weekly_sessions='friends')
+    for body in ({'weight_kg': 78.4, 'waist_cm': 84.0},):
+        assert ana.post('/api/measurements', json={'date': '2026-01-01', **body}, headers=headers(ana)).status_code == 201
+    create_routine(ana, 'Rutina secreta')
+    owner = member_id(engine, 'ana')
+    with Session(engine) as db:
+        db.add(NutritionTarget(member_id=owner, kcal=2200, protein=150, carbs=250, fat=70,
+                               effective_from=date(2026, 1, 1)))
+        db.add(AiConversation(member_id=owner, title='Dieta de 2200'))
+        db.commit()
+    # bea reads the real profile and the list; the preview is the owner's own, so ana reads it
+    bodies = [lookup(bea, 'ana'), bea.get(FRIENDS), ana.get(PREVIEW + '?as=friend')]
+    assert all(b.status_code == 200 for b in bodies)
+    assert set(bodies[0].json()) == ALLOWED
+    assert set(bodies[1].json()['items'][0]['profile']) == ALLOWED - {'handle', 'relation'}
+    assert set(bodies[2].json()['profile']) == ALLOWED - {'relation'}
+    for body in bodies:
+        for secret in ('78.4', '84.0', '2200', 'Rutina secreta', 'Dieta'):
+            assert secret not in body.text, secret
+
+
+def test_the_streak_and_the_week_sessions_come_from_training(client_factory, outbox, engine, fake_clock):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    zed = named(client_factory, outbox, 'zed')
+    for owner in (ana, zed):
+        befriend(bea, owner, 'ana' if owner is ana else 'zed')
+        share(owner, streak='friends', weekly_sessions='friends')
+    train(engine, 'ana', weeks('2025-12-08', '2025-12-15', '2025-12-22') + [date(2025, 12, 29), date(2025, 12, 31),
+          date(2026, 1, 4), date(2026, 1, 5), date(2026, 1, 7)])
+    fake_clock.value = NOW
+    with Session(engine) as db:
+        deleted = db.scalars(select(WorkoutSession).where(WorkoutSession.started_at ==
+                             datetime(2026, 1, 7, 10, 0, tzinfo=timezone.utc))).one()
+        deleted.deleted_at = NOW
+        db.add(WorkoutSession(member_id=member_id(engine, 'ana'), routine_name='Borrador',
+                              started_at=datetime(2026, 1, 6, 10, 0, tzinfo=timezone.utc)))
+        db.commit()
+    train(engine, 'ana', [date(2026, 1, 7)])
+    seen = lookup(bea, 'ana').json()
+    assert seen['sessions_this_week'] == 2 and seen['streak_weeks'] == 4
+    assert seen['streak_weeks'] == ana.get('/api/progress/training').json()['streak']['current_weeks']
+    empty = lookup(bea, 'zed').json()
+    assert empty['streak_weeks'] == 0 and empty['sessions_this_week'] == 0
+
+
+def test_the_friend_list_shows_what_each_friend_shares(client_factory, outbox, engine, fake_clock):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    cris = named(client_factory, outbox, 'cris')
+    befriend(bea, ana, 'ana')
+    befriend(cris, ana, 'ana')
+    assert put_profile(bea, bio='Oculta').status_code == 200
+    share(bea, streak='friends')
+    train(engine, 'bea', weeks('2025-12-22', '2025-12-29'))
+    fake_clock.value = NOW
+    items = ana.get(FRIENDS).json()['items']
+    assert [i['handle'] for i in items] == ['bea', 'cris']
+    assert items[0]['profile'] == {'streak_weeks': 2}
+    assert items[1]['profile'] == {}
+
+
+def test_the_preview_shows_exactly_what_a_visitor_sees(client_factory, outbox, monkeypatch):
+    flag(monkeypatch, True)
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    cris = named(client_factory, outbox, 'cris')
+    befriend(bea, ana, 'ana')
+    share(ana, 'Ana', display_name='public', streak='friends')
+    stranger, friend = lookup(cris, 'ana').json(), lookup(bea, 'ana').json()
+    public, friends_view = ana.get(PREVIEW + '?as=public'), ana.get(PREVIEW + '?as=friend')
+    assert public.status_code == friends_view.status_code == 200
+    assert public.json() == {'as': 'public', 'visible': True,
+                             'profile': {k: v for k, v in stranger.items() if k != 'relation'}}
+    assert friends_view.json() == {'as': 'friend', 'visible': True,
+                                   'profile': {k: v for k, v in friend.items() if k != 'relation'}}
+    assert 'streak_weeks' in friends_view.json()['profile'] and 'streak_weeks' not in public.json()['profile']
+    quiet = named(client_factory, outbox, 'quiet')
+    for kind in ('public', 'friend'):
+        assert quiet.get(f'{PREVIEW}?as={kind}').json() == {'as': kind, 'visible': False, 'profile': None}
+    assert ana.get(PREVIEW + '?as=other').status_code == 422
+    assert ana.get(PREVIEW).json() == {'error': {'code': 'invalid_request'}}
+
+
+def test_the_owner_sees_all_fields_of_their_own_profile(client_factory, outbox):
+    ana = named(client_factory, outbox, 'ana')
+    assert put_profile(ana, bio='Mi bio').status_code == 200
+    assert set_display_name(ana, display_name='Ana').status_code == 200
+    result = lookup(ana, 'ana')
+    assert result.status_code == 200
+    assert result.json() == {'handle': 'ana', 'relation': 'self', 'display_name': 'Ana', 'initials': 'A',
+                             'bio': 'Mi bio', 'streak_weeks': 0, 'sessions_this_week': 0}
+
+
+def test_profile_lookups_are_rate_limited_per_ip(client_factory, outbox, fake_clock):
+    ana = named(client_factory, outbox, 'ana')
+    for i in range(60):
+        assert lookup(ana, 'nadie').status_code == 404, i
+    limited = lookup(ana, 'nadie')
+    assert limited.status_code == 429
+    assert limited.json()['error']['code'] == 'rate_limited' and limited.json()['error']['retry_after_s'] > 0
+    assert limited.headers['cache-control'] == 'private, no-store'
+    fake_clock.advance(timedelta(seconds=61))
+    assert lookup(ana, 'nadie').status_code == 404
+
+
+def test_a_released_handle_is_not_found(client_factory, outbox, fake_clock, monkeypatch):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    befriend(bea, ana, 'ana')
+    share(ana, 'Ana', display_name='friends')
+    assert lookup(bea, 'ana').status_code == 200
+    assert put_handle(ana, 'ana_fit').status_code == 200
+    old = lookup(bea, 'ana')
+    assert old.status_code == 404 and old.json() == {'error': {'code': 'not_found'}} and 'location' not in old.headers
+    assert lookup(bea, 'ana_fit').status_code == 200
