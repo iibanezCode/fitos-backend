@@ -1,0 +1,238 @@
+phases:
+- id: operator_email
+  goal: Send the operator email when a report is created, with a local default address,
+    recording a failed send
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/config.py
+  - app/mail.py
+  - app/community/reports.py
+  - app/community/router.py
+  tests:
+  - tests/test_com.py
+- id: purge
+  goal: purge_member_community(db, member_id) deleting the community data and anonymizing
+    reports
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - A member with a profile, friend requests, friendships, blocks, notifications,
+    and reports as reporter or reported (with reported_handle, snapshot and note),
+    plus unrelated rows of other members and audit events under pseudonyms.
+  transformation: The function runs only when called (no migration, no route, no schema
+    change). It deletes the member's profile, requests, friendships, blocks made and
+    received and notifications (as owner or actor), updates every report where the
+    member is reporter or reported to null reporter_id, reported_id, reported_handle,
+    snapshot and note keeping id, reason, state and created_at, runs the 12-month
+    report sweep, and leaves audit events and other members' unrelated rows untouched.
+  paths:
+  - app/community/purge.py
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_purge_removes_the_community_data
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_purge_anonymizes_the_reports
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_purge_leaves_others_untouched
+- id: com_tests
+  goal: The case tests against the real routes and the purge function
+  review_depends_on:
+  - operator_email
+  - purge
+  changes_data: false
+  paths:
+  - tests/test_com.py
+  - tests/conftest.py
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_there_are_no_followers_feed_search_or_messages
+verification_parts:
+- case: COM-035
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_there_are_no_followers_feed_search_or_messages
+- case: COM-049
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_operator_receives_the_report
+- case: COM-050
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_operator_address_has_a_local_default
+- case: COM-051
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_failed_email_does_not_lose_the_report
+- case: COM-052
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_social_events_send_no_email
+- case: COM-059
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_purge_removes_the_community_data
+- case: COM-060
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_purge_anonymizes_the_reports
+- case: COM-061
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_purge_leaves_others_untouched
+schema: 1
+repo: fitos-backend
+task: T06
+proposal: 14-community
+revision: b764aa05442737da532b74483e800c556fd23414
+base: d1b4db7f783444c3b961b86e8f55f7dc0058ef60
+agreement: 34b879c1de297fd9b3d2d31d1cba342f643fc20c89079c4d8972a96eaf97b681
+task_definition:
+  id: T06
+  repo: fitos-backend
+  title: Operator email for reports and the community purge
+  depends_on:
+  - T05
+  cases:
+  - COM-049
+  - COM-050
+  - COM-051
+  - COM-052
+  - COM-059
+  - COM-060
+  - COM-061
+  - COM-035
+review:
+  reason: Record the decisions of the three findings of 14-community
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected: []
+  decisions:
+  - finding: fitos-backend-T01-Fc55fc8d89ef144f087b63f61a35b508d
+    decision: adapt
+  - finding: fitos-backend-T02-Fd2762ec4a72c463099117c7097e1bf95
+    decision: adapt
+  - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
+    decision: adapt
+state: planned
+dependencies:
+  T05:
+    repo: fitos-backend
+    commit: 4b34dee4ed02ee3d4ef2fa23e853c68142239513
+    tested: fc1c8a5316d6091e067831850a3dd79821ce5fba
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phases operator_email, purge, com_tests, verification_parts,
+    shared context and local decisions)
+  - cases COM-035, COM-049, COM-050, COM-051, COM-052, COM-059, COM-060, COM-061 via
+    show.py --propose 14-community --task T06 --repo fitos-backend
+  - contracts/community-api.md (Reports, Notifications, account deletion cascade,
+    audit sections)
+  - 'pinned code at d1b4db7: app/community/reports.py, router.py, app/mail.py, app/config.py,
+    app/models.py (Community*, FriendRequest, Friendship, Notification), app/seed_demo.py
+    reset, tests/conftest.py, tests/test_com.py, tests/test_mailer.py, usages of get_mailer/Outbox/SmtpMailer'
+  - DSDD dsdd-plan SKILL.md on test_links requirements for data-changing phases
+  evidence:
+  - 'Case coverage: verification_parts maps COM-035 -> test_there_are_no_followers_feed_search_or_messages
+    (exists at base, test_com.py:408, extended in T06 per decision 6), COM-049..052
+    -> test_the_operator_receives_the_report / test_the_operator_address_has_a_local_default
+    / test_a_failed_email_does_not_lose_the_report / test_social_events_send_no_email,
+    COM-059..061 -> test_the_purge_removes_the_community_data / _anonymizes_the_reports
+    / _leaves_others_untouched. All in tests.test_com, suite default, repo fitos-backend,
+    and the plan.md com_tests section repeats the same names; no parametrization.
+    Task cases in request.json equal the eight verified cases.'
+  - 'Case content vs plan tests: COM-049 (ops@example.test, subject begins [FitOS]
+    Nuevo reporte + id, operator_emailed true, body with reason, note, both handles,
+    snapshot, time) matches contract line 99 and reports.create today (operator_emailed=False,
+    single commit at the end, to be split into two commits). COM-050 uses aiosmtpd
+    and SmtpMailer to a local port with the env var removed, consistent with test_mailer.py.
+    COM-051 uses a closed port: smtplib raises OSError, caught by except Exception,
+    201 and audit event report_created already written by the first commit. COM-052
+    lists send, accept, decline, cancel, remove friend and block, matching the case;
+    social routes have no mailer dependency at base, so the Outbox lists staying unchanged
+    is a real check.'
+  - 'Purge vs contract: the plan deletes profile (frees the handle; there is no handle-reservation
+    table, released handles are just the profile column per test_a_released_handle_is_not_found),
+    friend_requests sender/recipient in any status, friendships low/high, community_blocks
+    blocker/blocked, notifications as member_id or actor_id, and nulls reporter_id,
+    reported_id, reported_handle, snapshot, note on reports of the member; community_audit_events
+    has only pseudonyms (actor/target strings, no member id), so leaving them is right.
+    These are all member-linked community tables in models.py (cross-checked with
+    seed_demo.reset, which deletes the same set). Sweep runs first, as the contract
+    says. Not committing inside the function matches sweep''s convention and the contract''s
+    ''one transaction'' for the caller (propose 15).'
+  - 'Data changes: reports.operator_emailed is the only new write by the request path
+    and the column already exists (no migration, head stays 0020_reports). The purge
+    phase has changes_data true with previous_states, transformation and executable
+    test_links (three tests that start from existing rows), satisfying the DSDD rule.
+    No other persisted change found: no new table, no column, no seed_demo.reset change
+    needed (test_reset_covers_every_table_with_a_member_id unaffected).'
+  - 'review_depends_on: operator_email [] and purge [] are independent (different
+    app files; both only append tests to test_com.py), com_tests depends on both,
+    which is right because its COM-035 extension asserts the purge_member_community
+    symbol and the report routes, and its tests exercise both. No missing or circular
+    dependency.'
+  - 'Regression: other mailer users (registration, password_reset, test_auth_*) override
+    get_mailer with Outbox or SmtpMailer, both of which gain send_report; keeping
+    the new Outbox list separate preserves messages[-1][2] token reads in existing
+    tests.'
+  conclusion: 'The plan covers the reviewed scope: operator email (COM-049..052),
+    the community purge (COM-059..061) and the COM-035 extension, with exact test
+    names, a declared data change and consistent review_depends_on. Non-blocking observations
+    for the implementer, not findings: (1) the contract says reports keep only id,
+    reason, state and created_at while the plan.md also keeps the non-null boolean
+    operator_emailed (the column is NOT NULL and non-identifying); COM-060 should
+    therefore assert the five nulled fields and the four kept ones rather than the
+    exact column set. (2) COM-052 relies on the Outbox override, which only observes
+    mail sent through get_mailer; a direct use of the module-global mailer would not
+    be detected, so keep social routes free of mail imports. (3) plan.yaml''s transformation
+    text for the purge omits operator_emailed from the kept fields that plan.md lists.'
+  data_changes: []
+phase_reviews:
+  operator_email:
+    fingerprint: f735c3c9c230b792e5a938bdebda4ea2f3ec4133a3a2f80e07d2c60c21f5cb69
+    review: *id001
+  purge:
+    fingerprint: 763056fb305ae3fc6d2ec9c2f5bada629cb559ef49d3feed588f431141c3197a
+    review: *id001
+  com_tests:
+    fingerprint: 58e7b8ccd36e628e4163e1fdfbc525b16021e1c2e47582e941678789a0ecbdb8
+    review: *id001
+markdown_sha256: 5e3dc594cb693791c2e71ced389a5b0466f2b2b9369c35dd14a18a95ac8236c3
+completed_phases: []
