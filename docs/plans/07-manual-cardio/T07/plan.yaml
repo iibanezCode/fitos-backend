@@ -78,7 +78,7 @@ task_definition:
   - DEM-011
   - DEM-012
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T06:
     repo: fitos-backend
@@ -132,4 +132,106 @@ phase_reviews:
     fingerprint: 4c40c8287132464204817110e3c5429800ba3a789f83ae2d80a005860e1631af
     review: *id001
 markdown_sha256: 30b13ddd8345225e1fb93654e418df047801cd59558ac00bd3498bad81ce9d75
-completed_phases: []
+completed_phases:
+- seed_cardio
+- reset_cardio
+plan_check:
+  tested: 580cc7c42b4912d524acd828d8f2773cb588df17
+  markdown_sha256: 30b13ddd8345225e1fb93654e418df047801cd59558ac00bd3498bad81ce9d75
+  review:
+    examined:
+    - plan.md del request (fases seed_cardio y reset_cardio, decisiones 1 a 7) y request.json
+    - git diff a2fead6..580cc7c de app/seed_demo.py y tests/test_dem.py (cambios probados)
+    - tests/test_dem.py en 580cc7c (snapshot, populate, tests DEM-005, DEM-011, DEM-012)
+      y tests/conftest.py (engine con StaticPool)
+    - junit-0.xml del intento ce9547b9f5084a74 (580 tests, 0 failures, 0 errors, 0
+      skipped)
+    evidence:
+    - 'seed_cardio(db, member, today) se llama en seed tras seed_history; crea WorkoutSession(kind=''cardio'')
+      y WorkoutCardioEntry con los modelos (sin log_by_hand), nombre con default_name(member,
+      started, ''Cardio'') y horas con local_at. Las fechas siguen la decision 2:
+      martes de las 6 semanas completas (07:00), sabados de las 3 (10:00), martes
+      de la semana actual solo si es anterior a hoy y hoy 07:00 solo si la hora local
+      es 07:15 o mas; el viernes 11 dic 12:00 da 6+3+1+1 = 11 sesiones.'
+    - CARDIO_PLAN incluye Correr, Caminar y Bicicleta con distancia (0,80 a 14,00
+      km), una Eliptica sin distancia (distance None), una sesion de dos entradas
+      (Caminar 0.80 km + Correr 4.60 km) y pulsaciones y notas en espanol; todo dentro
+      de los limites D12 (duraciones 600 a 3600 s, distancia 0,01 a 1000 con dos decimales,
+      pulsaciones 30 a 250, notas hasta 500). La de hoy dura 840 s y termina antes
+      de las 07:15 <= now.
+    - 'reset: delete(WorkoutCardioEntry).where(session_id.in_(workouts)) esta justo
+      antes de delete(WorkoutSession) y despues de borrar sets y session exercises;
+      Exercise y Routine se borran despues, de modo que se respetan las FK a workout_sessions,
+      routines y exercises.'
+    - 'DEM-011 test_the_demo_member_has_cardio_sessions_in_the_recent_weeks (tests.test_dem):
+      reloj fijo 2026-12-11 12:00 Madrid; comprueba 11 sesiones y sus fechas esperadas,
+      la de hoy a las 07:00, los cuatro slugs, una sesion con 2 entradas, una unica
+      sesion sin distancia (Eliptica), limites de duracion, distancia, pulsaciones
+      y notas, finished_at <= now, /sessions/today con la de las 07:00, /progress/cardio
+      y que fuerza (38) y racha (12) no cambian.'
+    - 'DEM-005 test_the_demo_member_has_twelve_weeks_of_finished_sessions: ahora filtra
+      por kind strength y mantiene las 38 sesiones y las cifras de fuerza; progress/week
+      se compara con fuerza mas cardio de la semana, como indica el plan. test_reset_removes_only_the_demo_data
+      cuenta fuerza (38) y cardio (10, reloj 1 ene 00:30) por separado y populate
+      anade sesion, entrada, rutina e item de cardio.'
+    - 'DEM-012 test_reset_removes_the_cardio_data_of_the_demo_member_only: PRAGMA
+      foreign_keys=ON sobre la conexion compartida (StaticPool en conftest, por lo
+      que persiste), miembro ordinario y demo vía populate con cardio, dos --reset
+      seguidos; comprueba que las filas del demo anterior no existen, 11 sesiones
+      cardio nuevas, sin entradas huerfanas, snapshot del ordinario identico y que
+      todo modelo con FK a workout_sessions o routines aparece en un delete(...) del
+      reset.'
+    - 'Nombres exactos en el JUnit: classname tests.test_dem con name test_the_demo_member_has_twelve_weeks_of_finished_sessions,
+      test_the_demo_member_has_cardio_sessions_in_the_recent_weeks y test_reset_removes_the_cardio_data_of_the_demo_member_only,
+      los tres sin failure (suite completa: 580 tests, 0 failures). Coinciden con
+      test_links y verification_parts del plan; un caso, un test, sin parametrizar.'
+    - changed_paths (seed_demo.py, tests/test_dem.py y los plan.md/plan.yaml) coinciden
+      con los paths de las fases; sin migracion ni cambio de esquema, coherente con
+      changes_data false.
+    conclusion: 'Los cambios probados implementan por completo seed_cardio y reset_cardio
+      y cubren DEM-005, DEM-011 y DEM-012 con tests automatizados que existen con
+      los nombres exactos del plan y pasan en el JUnit del intento. Sin trabajo pendiente
+      ni findings. Limites: no he ejecutado los tests; la evidencia de ejecucion es
+      el JUnit del intento, y la aplicacion real de las FK en el test de DEM-012 se
+      deduce del PRAGMA sobre la conexion StaticPool, no de una prueba negativa.'
+    data_changes: []
+tested: 580cc7c42b4912d524acd828d8f2773cb588df17
+configuration_specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+local_attempts:
+- attempt: ce9547b9f5084a74
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 580cc7c42b4912d524acd828d8f2773cb588df17
+    contracts:
+      contracts: {}
+      points:
+        DEM-005/task-part: b74744e91fcc3fc376f2d84dfea4339fb5f38f02afd106faf791d9625c218a4b
+        DEM-011/task-part: 3bd795e4cd5236fad0bf9bdcd3f68352c47baca3a9c1d03478e2885d09c058db
+        DEM-012/task-part: 51baf553725f535a532ffeefe31d3ea3bd969495d7f302b15f6a6a23a5b9b41d
+        TASK/phase-seed_cardio: 2a26772187802114188f2bd8703da673bd57026b107bddf0137c6a249e1fe44e
+        TASK/phase-reset_cardio: dfbc16f54ffe881eb0cec7e071fb2eed95dce5b9eefcbd9e458e6ca3a43e8550
+    environment: {}
+  reports:
+    junit-0.xml: c52d98f809e3f8077149cfe395113714986caea3ba088994cb3c80882b454268
+  log: 435fbf28b9af2202f5944a3495415e29efd1b3555f896d1320e5414c58e86779
+  specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-07-manual-cardio-T07-fitos-backend/c8d1528de7c061d20c616070de1180c1f402bd88360db649784be1f1a736a5d1/ce9547b9f5084a74
