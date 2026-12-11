@@ -266,7 +266,7 @@ def test_another_member_cannot_reach_a_custom_exercise(member_client, client_fac
     assert result.status_code == 422 and result.json() == {'error': {'code': 'unknown_exercise'}}
     assert member_client.get(f'{EX}/{identity}').json()['name'] == 'Remo Pendlay'
     # none of the foreign attempts changed the exercise; restoring an active one is a no-op
-    assert member_client.get(f'{EX}/{identity}').json() == mine
+    assert {k: v for k, v in member_client.get(f'{EX}/{identity}').json().items() if k in mine} == mine
     assert member_client.post(f'{EX}/{identity}/restore', headers=headers(member_client)).json() == mine
     # the assistant never resolves another member's exercise, nor an archived one
     from app.ai.action_proposals import _routine
@@ -489,3 +489,105 @@ def test_a_custom_exercise_survives_deleting_its_routine(member_client):
     assert member_client.delete(f"/api/routines/{routine['id']}", headers=headers(member_client)).status_code == 204
     assert 'Remo Pendlay' in library_names(member_client) and 'Remo Pendlay' in picker_names(member_client)
     assert member_client.get(f'{EX}/{identity}').json()['archived'] is False
+
+
+# ---- T04: library and detail with history summary ----
+from decimal import Decimal
+
+from sqlalchemy import select
+
+from app.models import Member, Routine, RoutineExercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
+
+
+def member_id(engine, email='a@example.com'):
+    with Session(engine) as db:
+        return db.scalar(select(Member.id).where(Member.email == email))
+
+
+def perform(engine, member, exercise, started, sets, deleted=False):
+    """A finished session of the member with the exercise; sets are (weight, reps, completed)."""
+    with Session(engine) as db:
+        session = WorkoutSession(member_id=member, routine_id=None, routine_name='Entreno', started_at=started,
+                                 finished_at=started.replace(hour=started.hour + 1),
+                                 deleted_at=started if deleted else None)
+        db.add(session)
+        db.flush()
+        item = WorkoutSessionExercise(session_id=session.id, position=0, exercise_id=UUID(str(exercise)))
+        db.add(item)
+        db.flush()
+        for position, (weight, reps, completed) in enumerate(sets):
+            db.add(WorkoutSessionSet(session_exercise_id=item.id, position=position, target_reps=reps,
+                                     weight_kg=Decimal(str(weight)), reps=reps, completed=completed))
+        db.commit()
+        return str(session.id)
+
+
+def day(number):
+    return datetime(2026, 12, number, 10, 0, tzinfo=timezone.utc)
+
+
+def test_the_library_lists_the_catalog_and_the_own_exercises(member_client, client_factory, outbox, engine):
+    mine = make(member_client).json()
+    archived = make(member_client, 'Press landmine').json()
+    other = other_member(client_factory, outbox)
+    assert make(other, 'Zancada rusa').status_code == 201
+    perform(engine, member_id(engine), mine['id'], day(9), [(60, 8, True)])
+    archive_in_db(engine, archived['id'])
+    items = member_client.get(EX + '/library').json()['items']
+    names = [i['name'] for i in items]
+    assert names == sorted(names, key=str.casefold)
+    assert 'Remo Pendlay' in names and 'Press banca' in names
+    assert 'Press landmine' not in names and 'Zancada rusa' not in names
+    by_name = {i['name']: i for i in items}
+    assert by_name['Remo Pendlay']['last_performed_at'].startswith('2026-12-09T11:00:00')
+    assert by_name['Remo Pendlay']['muscle_group'] is None and by_name['Remo Pendlay']['custom'] is True
+    catalog = by_name['Press banca']
+    assert catalog['custom'] is False and catalog['muscle_group'] is None and catalog['equipment'] is None
+    assert catalog['last_performed_at'] is None
+    assert library_names(member_client, source='mine') == ['Remo Pendlay']
+    assert library_names(member_client, archived='true') == ['Press landmine']
+    refused = member_client.get(EX + '/library', params={'source': 'other'})
+    assert refused.status_code == 422 and refused.json() == {'error': {'code': 'invalid_request'}}
+
+
+def test_the_detail_summarizes_the_history_of_an_exercise(member_client, engine):
+    identity = make(member_client, muscle_group='back', equipment='barbell').json()['id']
+    routine_with(member_client, [identity, identity], 'Espalda')
+    gone = routine_with(member_client, [identity], 'Borrada')
+    assert member_client.delete(f"/api/routines/{gone['id']}", headers=headers(member_client)).status_code == 204
+    owner = member_id(engine)
+    perform(engine, owner, identity, day(7), [(60, 8, True), (60, 6, True)])
+    latest = perform(engine, owner, identity, day(9), [(62.5, 5, True), (62.5, 5, True), (65, 5, False)])
+    perform(engine, owner, identity, day(10), [(70, 5, True)], deleted=True)
+    detail = member_client.get(f'{EX}/{identity}').json()
+    assert detail['used'] is True and detail['routines'] == 1
+    assert detail['muscle_group'] == 'back' and detail['equipment'] == 'barbell'
+    summary = detail['summary']
+    assert (summary['sessions'], summary['sets']) == (2, 4)
+    assert summary['last']['performed_at'].startswith('2026-12-09T11:00:00')
+    assert summary['last']['sets'] == [{'weight_kg': 62.5, 'reps': 5}] * 2
+    assert summary['best'] == {'weight_kg': 62.5, 'reps': 5, 'date': '2026-12-09', 'session_id': latest}
+    assert detail['last_performed_at'].startswith('2026-12-09T11:00:00')
+
+
+def test_the_detail_of_an_exercise_never_performed_shows_nothing_not_zero(member_client):
+    identity = make(member_client).json()['id']
+    detail = member_client.get(f'{EX}/{identity}').json()
+    assert detail['used'] is False and detail['routines'] == 0
+    assert detail['summary'] == {'sessions': 0, 'sets': 0, 'last': None, 'best': None}
+    assert detail['last_performed_at'] is None
+
+
+def test_the_detail_of_a_catalog_exercise_hides_muscle_group_and_equipment(member_client, client_factory, outbox, engine):
+    bench = next(e['id'] for e in member_client.get(EX).json() if e['slug'] == 'bench-press')
+    perform(engine, member_id(engine), bench, day(8), [(80, 5, True), (82.5, 3, True)])
+    other = other_member(client_factory, outbox)
+    perform(engine, member_id(engine, 'b@example.com'), bench, day(9), [(100, 5, True)])
+    detail = member_client.get(f'{EX}/{bench}').json()
+    assert detail['custom'] is False and detail['slug'] == 'bench-press'
+    assert detail['muscle_group'] is None and detail['equipment'] is None
+    assert detail['used'] is True and detail['routines'] == 0
+    assert detail['summary']['sessions'] == 1 and detail['summary']['sets'] == 2
+    assert detail['summary']['best'] == {'weight_kg': 82.5, 'reps': 3, 'date': '2026-12-08',
+                                         'session_id': detail['summary']['best']['session_id']}
+    assert other.get(f'{EX}/{bench}').json()['summary']['best']['weight_kg'] == 100.0

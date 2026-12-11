@@ -4,7 +4,7 @@ from app.auth.deps import current_member
 from app.catalog import service
 from app.db import get_db
 from app.security.csrf import csrf_dependency
-from app.catalog.schemas import ExerciseDeleteResponse, ExerciseFull, ExerciseResponse, LibraryResponse
+from app.catalog.schemas import ExerciseDeleteResponse, ExerciseDetail, ExerciseFull, ExerciseResponse, LibraryResponse
 
 router = APIRouter(prefix='/api', tags=['catalog'], dependencies=[Depends(csrf_dependency)])
 
@@ -27,7 +27,7 @@ def create(data: dict = Body(...), member=Depends(current_member), db: Session =
     return service.create(db, member, data)
 
 
-@router.get('/exercises/{exercise_id}', response_model=ExerciseFull,
+@router.get('/exercises/{exercise_id}', response_model=ExerciseDetail,
             responses={404: {'description': 'Exercise not found'}})
 def read(exercise_id: str, member=Depends(current_member), db: Session = Depends(get_db)):
     return service.read(db, member, exercise_id)

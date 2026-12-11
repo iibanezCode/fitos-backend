@@ -1,10 +1,11 @@
 """Catalog and custom exercise rules: visibility, names, creation, editing, picker and library."""
+from decimal import Decimal
 from uuid import UUID
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from app import clock
 from app.errors import ApiError
-from app.models import Exercise, RoutineExercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
+from app.models import Exercise, Routine, RoutineExercise, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
 from app.name_key import name_key
 
 MUSCLE_GROUPS = {'back', 'biceps', 'calves', 'chest', 'core', 'glutes', 'hamstrings', 'quads',
@@ -82,9 +83,58 @@ def library(db, member, q='', source='all', archived=None):
     return dict(items=[serialize(row, performed.get(row.id)) for row in rows])
 
 
+def used_by(db, member, exercise_id, row):
+    """True when a stored row references the exercise; for a catalog exercise only the member's own rows count."""
+    if row.member_id is not None:
+        return is_referenced(db, exercise_id)
+    return (db.scalar(select(RoutineExercise.id).join(Routine, Routine.id == RoutineExercise.routine_id).where(
+                RoutineExercise.exercise_id == exercise_id, Routine.member_id == member.id).limit(1)) is not None
+            or db.scalar(select(WorkoutSessionExercise.id).join(
+                WorkoutSession, WorkoutSession.id == WorkoutSessionExercise.session_id).where(
+                WorkoutSessionExercise.exercise_id == exercise_id,
+                WorkoutSession.member_id == member.id).limit(1)) is not None)
+
+
+def history_summary(db, member, exercise_id):
+    """{sessions, sets, last, best} over the member's finished, non-deleted sessions; a missing figure is null."""
+    from app.progress.records import heavier, local_date
+    from app.progress.service import local_zone
+    rows = db.execute(
+        select(WorkoutSession, WorkoutSessionExercise.id, WorkoutSessionSet.weight_kg, WorkoutSessionSet.reps)
+        .join(WorkoutSessionExercise, WorkoutSessionExercise.session_id == WorkoutSession.id)
+        .join(WorkoutSessionSet, WorkoutSessionSet.session_exercise_id == WorkoutSessionExercise.id)
+        .where(WorkoutSession.member_id == member.id, WorkoutSession.finished_at.is_not(None),
+               WorkoutSession.deleted_at.is_(None), WorkoutSessionExercise.exercise_id == exercise_id,
+               WorkoutSessionSet.completed.is_(True))
+        .order_by(WorkoutSession.started_at, WorkoutSession.id, WorkoutSessionExercise.position,
+                  WorkoutSessionSet.position)).all()
+    if not rows:
+        return dict(sessions=0, sets=0, last=None, best=None)
+    zone = local_zone(member)
+    best = None
+    for session, _, weight, reps in rows:
+        weight, reps = Decimal(weight or 0), reps or 0
+        if weight > 0 and heavier(weight, reps, best):
+            best = (weight, reps, session)
+    newest = max({row[0].id: row[0] for row in rows}.values(),
+                 key=lambda s: (clock.aware(s.finished_at), str(s.id)))
+    first = next(row[1] for row in rows if row[0].id == newest.id)
+    sets = [dict(weight_kg=float(w or 0), reps=r or 0) for s, e, w, r in rows if e == first]
+    weight, reps, session = best if best else (None, None, None)
+    return dict(sessions=len({row[0].id for row in rows}), sets=len(rows),
+                last=dict(performed_at=clock.aware(newest.finished_at), sets=sets),
+                best=None if best is None else dict(weight_kg=float(weight), reps=reps,
+                                                    date=local_date(session, zone), session_id=session.id))
+
+
 def read(db, member, exercise_id):
     row = get_visible(db, member, exercise_id)
-    return serialize(row, last_performed(db, member, [row.id]).get(row.id))
+    routines = db.scalar(select(func.count(func.distinct(RoutineExercise.routine_id))).join(
+        Routine, Routine.id == RoutineExercise.routine_id).where(
+        RoutineExercise.exercise_id == row.id, Routine.member_id == member.id, Routine.deleted_at.is_(None)))
+    return dict(serialize(row, last_performed(db, member, [row.id]).get(row.id)),
+                used=used_by(db, member, row.id, row), routines=routines or 0,
+                summary=history_summary(db, member, row.id))
 
 
 def validate(data, stored_kind=KIND):
