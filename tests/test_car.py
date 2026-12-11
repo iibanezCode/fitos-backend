@@ -353,3 +353,230 @@ def test_another_member_cannot_reach_a_cardio_session_or_draft(cardio_client, cl
     assert other.post('/api/sessions/draft/finish', json={'base_version': 1}, headers=headers(other)).status_code == 404
     assert other.get(LIST).json()['items'] == [] and other.get('/api/sessions/today').json() == []
     assert [i['id'] for i in cardio_client.get(LIST).json()['items']] == [session]
+
+
+# --- cardio draft, stopwatch and finish (propose 07-manual-cardio, T05) ---
+DRAFT = '/api/sessions/draft'
+T0 = datetime(2026, 12, 11, 10, 0, tzinfo=timezone.utc)
+
+
+def at(minutes, seconds=0):
+    return T0 + timedelta(minutes=minutes, seconds=seconds)
+
+
+def start_cardio(client, **body):
+    result = client.post(DRAFT, json={'kind': 'cardio', **body}, headers=headers(client))
+    assert result.status_code == 201, result.text
+    return result.json()['draft']
+
+
+def put_draft(client, version, entries, **extra):
+    return client.put(DRAFT, json={'base_version': version, 'entries': entries, **extra}, headers=headers(client))
+
+
+def timer(client, version, action, index=0):
+    return client.post(DRAFT + '/timer', json={'base_version': version, 'action': action, 'entry_index': index},
+                       headers=headers(client))
+
+
+def read_draft(client):
+    return client.get(DRAFT).json()['draft']
+
+
+def finish_draft(client, version):
+    return client.post(DRAFT + '/finish', json={'base_version': version}, headers=headers(client))
+
+
+def insert_draft(engine, entries, email=None, version=1, started=T0, routine_name='Cardio 11 dic'):
+    """A cardio draft by model; entries are (slug, duration_s, running_since, distance_km)."""
+    with Session(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == email)) if email else db.scalar(select(Member))
+        session = WorkoutSession(member_id=member.id, kind='cardio', routine_name=routine_name, started_at=started,
+                                 draft_of=member.id, version=version)
+        db.add(session)
+        db.flush()
+        for position, (slug, duration, running, distance) in enumerate(entries):
+            db.add(WorkoutCardioEntry(session_id=session.id, position=position, duration_s=duration,
+                                      running_since=running, distance_km=distance,
+                                      exercise_id=db.scalar(select(Exercise.id).where(Exercise.slug == slug))))
+        db.commit()
+
+
+def test_a_member_starts_a_free_cardio_draft(cardio_client, fake_clock):
+    fake_clock.value = at(0)
+    draft = start_cardio(cardio_client)
+    assert draft['kind'] == 'cardio' and draft['routine_id'] is None and draft['free'] is True
+    assert draft['routine_name'] == 'Cardio 11 dic' and draft['entries'] == [] and draft['exercises'] == []
+    assert draft['version'] == 1 and draft['server_now'].startswith('2026-12-11T10:00:00')
+    assert read_draft(cardio_client) == draft
+
+
+def test_a_cardio_routine_starts_a_draft_with_its_targets(cardio_client):
+    from tests.test_rtn import cardio_body, post_routine
+    routine = post_routine(cardio_client, cardio_body(cardio_client)).json()
+    result = cardio_client.post(DRAFT, json={'routine_id': routine['id']}, headers=headers(cardio_client))
+    assert result.status_code == 201, result.text
+    draft = result.json()['draft']
+    assert draft['kind'] == 'cardio' and draft['routine_name'] == 'Rodaje suave' and draft['routine_id'] == routine['id']
+    assert [e['name'] for e in draft['entries']] == ['Correr', 'Caminar']
+    assert [(e['target_duration_s'], e['target_distance_km']) for e in draft['entries']] == [(1800, 5.0), (600, None)]
+    assert all(e['duration_s'] is None and e['running_since'] is None for e in draft['entries'])
+
+
+def test_a_cardio_draft_saves_its_entries_and_name(cardio_client):
+    from tests.test_rtn import cardio_body, post_routine
+    draft = start_cardio(cardio_client)
+    saved = put_draft(cardio_client, 1, [entry(cardio_client, duration_s=None, distance_km=5, avg_hr=150, notes=' Buen ritmo ')],
+                      name='Rodaje de tarde')
+    assert saved.status_code == 200, saved.text
+    body = saved.json()['draft']
+    assert body['version'] == 2 and body['routine_name'] == 'Rodaje de tarde'
+    row = body['entries'][0]
+    assert (row['name'], row['duration_s'], row['distance_km'], row['avg_hr'], row['notes']) == ('Correr', None, 5.0, 150, 'Buen ritmo')
+    assert cardio_client.delete(DRAFT, headers=headers(cardio_client)).status_code == 204
+    routine = post_routine(cardio_client, cardio_body(cardio_client)).json()
+    cardio_client.post(DRAFT, json={'routine_id': routine['id']}, headers=headers(cardio_client))
+    assert error(put_draft(cardio_client, 1, [], name='Otro'))['code'] == 'name_not_editable'
+
+
+def test_the_name_of_a_free_cardio_draft_follows_the_name_rules(cardio_client):
+    draft = start_cardio(cardio_client)
+    for name in ('   ', 'x' * 81):
+        assert error(put_draft(cardio_client, 1, [], name=name))['code'] == 'invalid_name'
+    assert read_draft(cardio_client) == dict(draft, server_now=read_draft(cardio_client)['server_now'])
+
+
+def test_a_stale_save_or_timer_action_of_a_cardio_draft_conflicts(cardio_client):
+    start_cardio(cardio_client)
+    assert put_draft(cardio_client, 1, [entry(cardio_client, duration_s=None)]).status_code == 200
+    assert put_draft(cardio_client, 2, [entry(cardio_client, duration_s=None)], name='B').status_code == 200
+    before = read_draft(cardio_client)
+    assert before['version'] == 3
+    for stale in (put_draft(cardio_client, 2, []), timer(cardio_client, 2, 'start')):
+        failure = error(stale, 409)
+        assert failure['code'] == 'version_conflict' and failure['draft']['version'] == 3
+    assert read_draft(cardio_client) == dict(before, server_now=read_draft(cardio_client)['server_now'])
+
+
+def test_the_stopwatch_starts_pauses_and_resumes_with_the_server_clock(cardio_client, engine, fake_clock):
+    insert_draft(engine, [('running', None, None, None)])
+    steps = [((0, 0), 'start', 2, (at(0), None)), ((12, 30), 'pause', 3, (None, 750)),
+             ((20, 0), 'resume', 4, (at(20), 750)), ((30, 0), 'pause', 5, (None, 1350))]
+    for (minutes, seconds), action, version, (since, duration) in steps:
+        fake_clock.value = at(minutes, seconds)
+        result = timer(cardio_client, version - 1, action)
+        assert result.status_code == 200, result.text
+        draft = result.json()['draft']
+        row = draft['entries'][0]
+        assert draft['version'] == version and row['duration_s'] == duration
+        assert (row['running_since'] or '').startswith(since.strftime('%Y-%m-%dT%H:%M:%S') if since else '')
+        assert (row['running_since'] is not None) == (since is not None)
+        assert draft['server_now'].startswith(fake_clock.value.strftime('%Y-%m-%dT%H:%M:%S'))
+
+
+def test_the_time_of_a_running_entry_comes_from_the_server_marks(cardio_client, engine, fake_clock):
+    insert_draft(engine, [('running', None, T0, None)])
+    fake_clock.value = at(5)
+    row = read_draft(cardio_client)['entries'][0]
+    assert row['running_since'].startswith('2026-12-11T10:00:00') and row['duration_s'] is None
+    assert read_draft(cardio_client)['server_now'].startswith('2026-12-11T10:05:00')
+    fake_clock.value = at(20)
+    result = finish_draft(cardio_client, 1)
+    assert result.status_code == 201, result.text
+    assert [e['duration_s'] for e in result.json()['session']['entries']] == [1200]
+
+
+def test_starting_another_entry_pauses_the_running_one(cardio_client, engine, fake_clock):
+    insert_draft(engine, [('running', None, T0, None), ('walking', None, None, None)])
+    fake_clock.value = at(10)
+    draft = timer(cardio_client, 1, 'start', 1).json()['draft']
+    first, second = draft['entries']
+    assert (first['duration_s'], first['running_since']) == (600, None)
+    assert second['running_since'].startswith('2026-12-11T10:10:00') and second['duration_s'] is None
+    assert [e['running_since'] is not None for e in draft['entries']] == [False, True]
+
+
+def test_a_timer_action_that_does_not_apply_is_rejected(cardio_client, engine, fake_clock, client_factory, outbox):
+    from tests.test_ses import other_member, start as start_strength
+    from tests.test_rtn import create
+    fake_clock.value = at(1)
+    insert_draft(engine, [('running', None, None, None), ('walking', None, T0, None)])
+    before = read_draft(cardio_client)
+    for action, index in (('pause', 0), ('start', 1), ('resume', 0)):
+        failure = error(timer(cardio_client, 1, action, index), 409)
+        assert failure['code'] == 'invalid_timer_action' and failure['draft']['version'] == 1
+    assert error(timer(cardio_client, 1, 'start', 5))['code'] == 'invalid_entry_index'
+    assert error(timer(cardio_client, 1, 'start', -1))['code'] == 'invalid_entry_index'
+    assert read_draft(cardio_client) == dict(before, server_now=read_draft(cardio_client)['server_now'])
+    other = other_member(client_factory, outbox)
+    strength = start_strength(other, create(other))
+    assert error(timer(other, strength['version'], 'start'))['code'] == 'draft_kind_mismatch'
+    assert read_draft(other)['version'] == strength['version']
+
+
+def test_a_running_entry_keeps_its_timer_when_the_draft_is_saved(cardio_client, engine, fake_clock):
+    insert_draft(engine, [('running', 600, T0, None)])
+    fake_clock.value = at(1)
+    saved = put_draft(cardio_client, 1, [entry(cardio_client, duration_s=5, distance_km=1.25)])
+    assert saved.status_code == 200, saved.text
+    row = saved.json()['draft']['entries'][0]
+    assert row['distance_km'] == 1.25 and row['duration_s'] == 600 and row['running_since'].startswith('2026-12-11T10:00:00')
+    assert error(put_draft(cardio_client, 2, []))['code'] == 'timer_running'
+    assert error(put_draft(cardio_client, 2, [entry(cardio_client, 'Caminar')]))['code'] == 'timer_running'
+    assert read_draft(cardio_client)['version'] == 2
+
+
+def test_the_duration_can_be_adjusted_by_hand_after_stopping(cardio_client, engine, fake_clock):
+    insert_draft(engine, [('running', 1350, None, None)])
+    saved = put_draft(cardio_client, 1, [entry(cardio_client, duration_s=1500)])
+    assert saved.json()['draft']['entries'][0]['duration_s'] == 1500
+    assert read_draft(cardio_client)['entries'][0]['duration_s'] == 1500
+    done = finish_draft(cardio_client, 2)
+    assert done.status_code == 201, done.text
+    assert done.json()['session']['duration_s'] == 1500 and done.json()['summary']['duration_s'] == 1500
+
+
+def test_finishing_a_cardio_draft_returns_the_summary(cardio_client, engine, fake_clock):
+    insert_draft(engine, [('running', 1800, None, 5), ('walking', None, at(30), None)])
+    fake_clock.value = at(40)
+    result = finish_draft(cardio_client, 1)
+    assert result.status_code == 201, result.text
+    body = result.json()
+    assert body['session']['kind'] == 'cardio' and body['session']['id']
+    assert [(e['name'], e['duration_s']) for e in body['session']['entries']] == [('Correr', 1800), ('Caminar', 600)]
+    assert body['summary'] == {'kind': 'cardio', 'duration_s': 2400, 'distance_km': 5.0, 'entries': 2, 'pace_s_per_km': 360}
+    assert cardio_client.get(DRAFT).status_code == 204
+    with Session(engine) as db:
+        assert [r.running_since for r in db.scalars(select(WorkoutCardioEntry))] == [None, None]
+        assert db.scalar(select(WorkoutSession)).draft_of is None
+
+
+def test_a_cardio_draft_without_a_valid_entry_cannot_finish(cardio_client, engine, fake_clock):
+    fake_clock.value = at(5)
+    cases = [([], 'no_entries', None), ([('running', 45, None, None)], 'invalid_entry', 'range'),
+             ([('running', None, None, None)], 'invalid_entry', 'required')]
+    for entries, code, field_code in cases:
+        insert_draft(engine, entries)
+        failure = error(finish_draft(cardio_client, 1))
+        assert failure['code'] == code
+        if field_code:
+            assert failure['entry_index'] == 0 and failure['fields'] == [{'field': 'duration_s', 'code': field_code}]
+        assert read_draft(cardio_client)['version'] == 1
+        assert cardio_client.delete(DRAFT, headers=headers(cardio_client)).status_code == 204
+
+
+def test_finishing_a_stale_cardio_draft_conflicts(cardio_client, engine):
+    insert_draft(engine, [('running', 1800, None, None)], version=3)
+    failure = error(finish_draft(cardio_client, 2), 409)
+    assert failure['code'] == 'version_conflict' and failure['draft']['version'] == 3
+    assert count(engine) == 1 and read_draft(cardio_client)['version'] == 3
+    with Session(engine) as db:
+        assert db.scalar(select(WorkoutSession).where(WorkoutSession.finished_at.is_not(None))) is None
+
+
+def test_a_cardio_draft_can_be_discarded(cardio_client, engine, fake_clock):
+    insert_draft(engine, [('running', 600, T0, None), ('walking', None, None, None)])
+    assert cardio_client.delete(DRAFT, headers=headers(cardio_client)).status_code == 204
+    assert cardio_client.get(DRAFT).status_code == 204
+    with Session(engine) as db:
+        assert db.scalars(select(WorkoutCardioEntry)).all() == [] and db.scalars(select(WorkoutSession)).all() == []

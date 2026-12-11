@@ -269,7 +269,7 @@ def test_finishing_returns_the_summary(member_client, fake_clock):
     assert result.status_code == 201, result.text
     answer = result.json()
     assert answer['session']['id'] == draft['id']
-    assert answer['summary'] == {'duration_s': 91, 'sets': 1, 'volume_kg': 100.0, 'new_records': []}
+    assert answer['summary'] == {'kind': 'strength', 'duration_s': 91, 'sets': 1, 'volume_kg': 100.0, 'new_records': []}
     assert datetime.fromisoformat(answer['session']['finished_at']).tzinfo is not None
     assert member_client.get(PATH).status_code == 204
 
@@ -306,7 +306,7 @@ def test_a_zero_load_set_completes_and_adds_zero_volume(member_client):
     draft = save(member_client, data).json()['draft']
     result = finish_request(member_client, draft['version'])
     assert result.status_code == 201
-    assert result.json()['summary'] == {'duration_s': 0, 'sets': 2, 'volume_kg': 10.0, 'new_records': []}
+    assert result.json()['summary'] == {'kind': 'strength', 'duration_s': 0, 'sets': 2, 'volume_kg': 10.0, 'new_records': []}
 
 
 def test_pending_sets_never_reach_history_or_progreso(member_client, engine):
@@ -597,7 +597,7 @@ def test_a_free_session_finishes_with_its_summary(member_client, fake_clock, eng
     result = finish_request(member_client, saved['version'])
     assert result.status_code == 201, result.text
     answer = result.json()
-    assert answer['summary'] == {'duration_s': 3000, 'sets': 4, 'volume_kg': 1780.0, 'new_records': answer['summary']['new_records']}
+    assert answer['summary'] == {'kind': 'strength', 'duration_s': 3000, 'sets': 4, 'volume_kg': 1780.0, 'new_records': answer['summary']['new_records']}
     assert answer['session']['routine_id'] is None and answer['session']['routine_name'] == 'Pecho y espalda'
     assert [len(e['sets']) for e in answer['session']['exercises']] == [2, 1, 1]
     assert member_client.get(PATH).status_code == 204
@@ -736,3 +736,67 @@ def test_routine_lists_and_the_assistant_read_free_sessions(member_client, fake_
     with Session(engine) as db:
         result = workout_summary(db, db.query(Member).one(), date(2026, 1, 14), date(2026, 1, 14))
     assert result.data['count'] == 1 and result.data['sessions'][0]['routine_name'] == 'Pecho y espalda'
+
+
+# --- strength and cardio never mix (propose 07-manual-cardio, T05) ---
+def test_one_draft_per_member_whatever_its_kind(member_client, client_factory, outbox, engine):
+    from tests.test_car import insert_draft
+    from tests.test_rtn import create
+    strength = start(member_client)
+    result = member_client.post(PATH, json={'kind': 'cardio'}, headers=headers(member_client))
+    assert result.status_code == 409 and result.json()['error']['code'] == 'draft_exists'
+    assert result.json()['error']['draft']['kind'] == 'strength' and result.json()['error']['draft']['id'] == strength['id']
+    other = other_member(client_factory, outbox)
+    insert_draft(engine, [('running', 600, None, None)], email='b@example.com')
+    routine = create(other)
+    result = other.post(PATH, json={'routine_id': routine['id']}, headers=headers(other))
+    assert result.status_code == 409 and result.json()['error']['code'] == 'draft_exists'
+    assert result.json()['error']['draft']['kind'] == 'cardio'
+    with Session(engine) as db:
+        assert len(db.scalars(select(WorkoutSession).where(WorkoutSession.draft_of.is_not(None))).all()) == 2
+
+
+def test_a_strength_draft_stays_strength(member_client, engine):
+    from app import clock
+    from app.models import Exercise, Member
+    running = next(e['id'] for e in member_client.get('/api/exercises', params={'kind': 'cardio'}).json() if e['name'] == 'Correr')
+    bench = next(e['id'] for e in member_client.get('/api/exercises').json() if e['name'] == 'Press banca')
+    draft = member_client.post(PATH, json={}, headers=headers(member_client)).json()['draft']
+    assert draft['kind'] == 'strength' and draft['entries'] == [] and draft['server_now']
+    assert read(member_client) == dict(draft, server_now=read(member_client)['server_now'])
+    wrong = save(member_client, {'base_version': 1, 'exercises': [{'exercise_id': running, 'sets': []}]})
+    assert wrong.status_code == 422 and wrong.json()['error']['code'] == 'wrong_kind' and wrong.json()['error']['exercise_ids'] == [running]
+    with Session(engine) as db:
+        member = db.scalar(select(Member))
+        archived = Exercise(member_id=member.id, name='Pista', name_key='pista', kind='cardio', archived_at=clock.now())
+        db.add(archived)
+        db.commit()
+        archived_id = str(archived.id)
+    found = save(member_client, {'base_version': 1, 'exercises': [{'exercise_id': archived_id, 'sets': []}]})
+    assert found.status_code == 422 and found.json()['error']['code'] == 'exercise_archived'
+    mismatch = save(member_client, {'base_version': 1, 'entries': []})
+    assert mismatch.status_code == 422 and mismatch.json()['error']['code'] == 'draft_kind_mismatch'
+    assert read(member_client)['version'] == 1
+    ok = save(member_client, {'base_version': 1, 'exercises': [{'exercise_id': bench, 'notes': None, 'sets': [
+        {'weight_kg': 100, 'reps': 5, 'completed': True}]}]})
+    assert ok.status_code == 200
+    done = member_client.post(PATH + '/finish', json={'base_version': 2}, headers=headers(member_client))
+    assert done.status_code == 201, done.text
+    summary = done.json()['summary']
+    assert summary['kind'] == 'strength' and summary['sets'] == 1 and summary['volume_kg'] == 500.0 and summary['new_records'] == []
+
+
+def test_an_invalid_start_is_rejected(member_client, engine):
+    from tests.test_rtn import cardio_body, post_routine
+    routine = post_routine(member_client, cardio_body(member_client)).json()
+    for data in ({'routine_id': routine['id'], 'kind': 'cardio'}, {'kind': 'yoga'}):
+        result = member_client.post(PATH, json=data, headers=headers(member_client))
+        assert result.status_code == 422 and result.json()['error']['code'] == 'invalid_start'
+    assert member_client.get(PATH).status_code == 204
+
+
+def test_there_is_no_last_time_for_a_cardio_exercise(member_client, engine):
+    from tests.test_his import add_cardio, email_of
+    add_cardio(engine, email_of(engine), [('running', 1800, 5, None, None)], datetime(2026, 1, 9, 9, 0))
+    running = next(e['id'] for e in member_client.get('/api/exercises', params={'kind': 'cardio'}).json() if e['name'] == 'Correr')
+    assert member_client.get(f'/api/exercises/{running}/last-time').status_code == 404

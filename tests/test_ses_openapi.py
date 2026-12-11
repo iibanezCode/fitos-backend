@@ -39,4 +39,14 @@ def test_openapi_describes_the_cardio_session_route():
     assert {'201', '422'} <= set(route['responses'])
     schemas = document['components']['schemas']
     assert {'session', 'summary'} == set(schemas['CardioEnvelope']['properties'])
-    assert {'kind', 'duration_s', 'distance_km', 'entries', 'pace_s_per_km'} == set(schemas['CardioSummary']['properties'])
+    assert {'kind', 'duration_s', 'distance_km', 'entries', 'pace_s_per_km'} == set(schemas['CardioFinishSummary']['properties'])
+
+
+def test_openapi_describes_the_cardio_draft_and_timer():
+    document = app.openapi()
+    schemas = document['components']['schemas']
+    assert {'kind', 'server_now', 'entries'} <= set(schemas['DraftResponse']['properties'])
+    assert {'running_since', 'target_duration_s', 'target_distance_km'} <= set(schemas['DraftEntryResponse']['properties'])
+    assert set(schemas['TimerRequest']['properties']) == {'base_version', 'action', 'entry_index'}
+    assert {'kind'} <= set(schemas['StartDraft']['properties']) and 'entries' in schemas['SaveDraft']['properties']
+    assert {'200', '404', '409', '422'} <= set(document['paths']['/api/sessions/draft/timer']['post']['responses'])
