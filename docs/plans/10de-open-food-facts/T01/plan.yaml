@@ -179,7 +179,7 @@ task_definition:
   - OFF-022
   - OFF-023
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -258,4 +258,85 @@ phase_reviews:
     fingerprint: d55b43bd99ccff9e61fe21d089c4987706302e4b11f6b9db9c923879868b332b
     review: *id001
 markdown_sha256: e852ad552566bde5467ef19f88768fe0eac18c389fe1fb54a3e2ba7bc19a99db
-completed_phases: []
+completed_phases:
+- client
+- product
+- route
+- contract
+- off_tests
+plan_check:
+  tested: 11f9129bdadd63119a948025f36728026b23cfb4
+  markdown_sha256: e852ad552566bde5467ef19f88768fe0eac18c389fe1fb54a3e2ba7bc19a99db
+  review:
+    examined:
+    - reviewed plan.md (5 phases, 12 verification_parts)
+    - 'changed paths: app/off/{__init__,config,client,product,router}.py, app/errors.py,
+      app/main.py, contracts/food-search-api.md, contracts.lock, tests/test_off.py'
+    - 'local suite attempt: 367 passed, 0 failures'
+    evidence:
+    - 'client: settings read per call, total-deadline attempt, one retry after 1 s,
+      gate with 5/10/20/40/60 backoff, 429 Retry-After without changing n, OffUnavailable
+      with Retry-After header; ApiError.headers added'
+    - 'product: mapping per decision 8 (string numbers, bool excluded, brand trim,
+      literal ml/cl/l rule, 20 % coherence)'
+    - 'route: GET /api/nutrition/off/products/{code} and /products/ with 422 before
+      any call; search and save are 501 placeholders behind session (OFF-009)'
+    - 'contract: food-search-api pinned at 4fa861d by the harness; test_contract_copies_match_the_lock
+      passes'
+    - 'tests: the 12 case tests plus 5 auxiliary tests in tests.test_off with the
+      exact names'
+    conclusion: 'All phases implemented and the full suite is green; no missing work.
+      Known declared deviations: error envelope {error:{...}} instead of the flat
+      body in the contract, 501 placeholders.'
+    data_changes: []
+tested: 11f9129bdadd63119a948025f36728026b23cfb4
+configuration_specs_sha: c3ef291fd7eb42302ca5dd6d8c5c2ff001c42ec2
+local_attempts:
+- attempt: c8dca13a3e934a08
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 11f9129bdadd63119a948025f36728026b23cfb4
+    contracts:
+      contracts:
+        food-search-api:
+          path: food-search-api.md
+          revision: 4fa861d6146c2bf0a74ab11de914810007ccd8c4
+          sha256: e5b8257455788b3704e618acc75d0df34b5b41e0da615e5a2dc59e03cfae7e20
+      points:
+        OFF-001/task-part: c988bf4d5ce9dff9b432b774a5091813a52538db18f604dacd60a5ec611dee43
+        OFF-002/task-part: a1fe25c72e28c6cf9da89f1b0e4425b2e1825cd2b1159c21e6bbf837dde0b852
+        OFF-003/task-part: 434b0466f430f9e01dd2cf3e96fd14e5fbec347fc0209f8fda4f0b40e3aafc75
+        OFF-004/task-part: c58b3f8c3b763859065b42c0729b27b4fc64aa9bf4c10f7de468c934a2f07872
+        OFF-005/task-part: 0ab209973d31ce135a8026a02dd0b7f1ac7379035bbfdc912021108ef5a60794
+        OFF-009/task-part: 50957e39d412d030aa46491be30757e0232fda4a09ae43f6bc9e9afb4cc773de
+        OFF-010/task-part: f3ad75041180528f264ac4c97ee196507c9775781606e6e4058dbb89e0ebe0f5
+        OFF-011/task-part: f8264e39f2e07c78e96b6851ea5f1259c1e41d3deba8596f399df978a15760d2
+        OFF-012/task-part: 61b4d54b3853cd7604f2d3b0c40b78602fd8605566be27aa6797cf0aa53eb19c
+        OFF-013/task-part: 99f36a47c505af1119cb9cb49d7731ce1bce6ace981ae68cac0318795dc9df84
+        OFF-022/task-part: 371ec4c702c02a75aa3abddbc5ec2297863b161c2b8207b1413dfebca8a00245
+        OFF-023/task-part: bf57668b8bab7c7958cc8ae781968a9672a1f140b21b88f6c6c03ee557304032
+    environment: {}
+  reports:
+    junit-0.xml: a6b5d20c3b9b6e7e7aa2df3b51ad5db4c11f2be6021f5d5dcccfcb1ebee8e067
+  log: 200395cffcab5c3a04e9754eb1648cd2693b2153170df5209c774d89b194b31f
+  specs_sha: c3ef291fd7eb42302ca5dd6d8c5c2ff001c42ec2
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10de-open-food-facts-T01-fitos-backend/30fe6e9347c99c001e7c344531b7066bf4ccc94cf719a929b768734dcc98c7bd/c8dca13a3e934a08
