@@ -21,7 +21,7 @@ from app.models import (
     AiAction, AiConversation, AiMessage, Base, BodyMeasurement, CommunityBlock, CommunityReport, CommunityProfile, EmailToken, Exercise, FriendRequest, Friendship, Member, Notification, NutritionEntry,
     NutritionFood, NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget,
     Routine, RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise,
-    WorkoutSessionSet,
+    WorkoutCardioEntry, WorkoutSessionSet,
 )
 from app.security.passwords import hash_password
 
@@ -69,9 +69,17 @@ def populate(db, email):
     measurement = BodyMeasurement(member_id=member.id, date=date(2026, 1, 1), weight_kg=Decimal('80.0'))
     weekly = WeeklySessionTarget(member_id=member.id, effective_from=date(2025, 12, 29), sessions_per_week=4)
     community = CommunityProfile(member_id=member.id, pseudonym=uuid.uuid4().hex)
-    db.add_all([action, token, login, measurement, weekly, community]); db.flush()
+    cardio_exercise = db.scalars(select(Exercise).where(Exercise.kind == 'cardio')).first()
+    cardio_routine = Routine(member_id=member.id, name='Cardio', kind='cardio')
+    cardio_session = WorkoutSession(member_id=member.id, kind='cardio', routine_name='Cardio', started_at=NOW, finished_at=NOW)
+    db.add_all([action, token, login, measurement, weekly, community, cardio_routine, cardio_session]); db.flush()
+    cardio_item = RoutineExercise(routine_id=cardio_routine.id, position=1, exercise_id=cardio_exercise.id, target_duration_s=1800)
+    cardio_entry = WorkoutCardioEntry(session_id=cardio_session.id, position=0, exercise_id=cardio_exercise.id,
+                                      duration_s=1800, distance_km=Decimal('4.50'))
+    db.add_all([cardio_item, cardio_entry]); db.flush()
     rows = [member, routine, routine_exercise, workout, session_exercise, workout_set, food, recipe, meal, target,
-            ingredient, entry, conversation, message, action, token, login, measurement, weekly, community]
+            ingredient, entry, conversation, message, action, token, login, measurement, weekly, community,
+            cardio_routine, cardio_session, cardio_item, cardio_entry]
     return member, [(type(r), r.id) for r in rows]
 
 
@@ -178,7 +186,9 @@ def test_reset_removes_only_the_demo_data(engine, seeded, fake_clock, allow):
         assert len(routines) == 4 and sum(r.archived_at is not None for r in routines) == 1
         assert all(db.scalar(select(func.count()).select_from(RoutineExercise).where(RoutineExercise.routine_id == r.id)) >= 4 for r in routines)
         assert db.scalar(select(func.count()).select_from(WorkoutSession).where(
-            WorkoutSession.member_id == mine, WorkoutSession.finished_at.is_not(None))) == 38
+            WorkoutSession.member_id == mine, WorkoutSession.finished_at.is_not(None), WorkoutSession.kind == 'strength')) == 38
+        assert db.scalar(select(func.count()).select_from(WorkoutSession).where(
+            WorkoutSession.member_id == mine, WorkoutSession.kind == 'cardio')) == 10  # Thursday 1 Jan 00:30: no session today
         assert db.scalar(select(func.count()).select_from(BodyMeasurement).where(BodyMeasurement.member_id == mine)) == 42
         assert db.scalar(select(func.count()).select_from(WeeklySessionTarget).where(WeeklySessionTarget.member_id == mine)) == 1
         assert db.scalar(select(func.count()).select_from(NutritionFood).where(NutritionFood.member_id == mine)) >= 10
@@ -269,7 +279,7 @@ def test_the_demo_member_has_twelve_weeks_of_finished_sessions(engine, seeded, f
             cursor = page['next_cursor']
             if cursor is None:
                 break
-        return [client.get(f"/api/sessions/{item['id']}").json()['session'] for item in items]
+        return [client.get(f"/api/sessions/{item['id']}").json()['session'] for item in items if item['kind'] == 'strength']
 
     sessions = read()
     assert len(sessions) == 38  # 36 in the 12 complete weeks + Mon and Wed of the current week (Thursday)
@@ -298,7 +308,9 @@ def test_the_demo_member_has_twelve_weeks_of_finished_sessions(engine, seeded, f
     # progress/week matches the sessions that fall in the local Monday-Sunday week of the fixed day
     inside = [s for s in sessions if monday <= datetime.fromisoformat(s['started_at'].replace('Z', '+00:00')).astimezone(MADRID).date() < monday + timedelta(days=7)]
     week = client.get('/api/progress/week').json()
-    assert week['sessions'] == len(inside) == 2
+    cardio_this_week = [i for i in client.get('/api/sessions').json()['items'] if i['kind'] == 'cardio'
+                        and datetime.fromisoformat(i['started_at'].replace('Z', '+00:00')).astimezone(MADRID).date() >= monday]
+    assert len(inside) == 2 and week['sessions'] == len(inside) + len(cardio_this_week)  # the week counts both kinds
     volume = sum(st['weight_kg'] * st['reps'] for s in inside for e in s['exercises'] for st in e['sets'] if st.get('completed', True))
     assert week['volume_kg'] == pytest.approx(volume, abs=0.01)
     # the same seed on the same day produces the same sessions
@@ -442,3 +454,77 @@ def test_reset_removes_demo_reports(engine, seeded, fake_clock, allow):
     assert run_seed(engine, '--reset') == 0
     with DBSession(engine) as db:
         assert [(r.reporter_id, r.reported_id) for r in db.scalars(select(CommunityReport))] == [keep]
+
+
+def test_the_demo_member_has_cardio_sessions_in_the_recent_weeks(engine, seeded, fake_clock, client, allow):
+    fake_clock.value = datetime(2026, 12, 11, 11, 0, tzinfo=timezone.utc)  # Friday 11 December 2026, 12:00 in Madrid
+    assert run_seed(engine) == 0
+    login(client)
+    items, cursor = [], None
+    while True:
+        page = client.get('/api/sessions', params={'cursor': cursor} if cursor else {}).json()
+        items += page['items']
+        cursor = page['next_cursor']
+        if cursor is None:
+            break
+    cardio = [i for i in items if i['kind'] == 'cardio']
+    local = lambda i: datetime.fromisoformat(i['started_at'].replace('Z', '+00:00')).astimezone(MADRID)
+    expected = ([date(2026, 12, 8) - timedelta(days=7 * k) for k in range(6, 0, -1)]
+                + [date(2026, 12, 5) - timedelta(days=7 * k) for k in range(2, -1, -1)] + [date(2026, 12, 8), date(2026, 12, 11)])
+    assert len(cardio) == 11 and sorted(local(i).date() for i in cardio) == sorted(expected)
+    today_item = max(cardio, key=lambda i: i['started_at'])
+    assert (local(today_item).date(), local(today_item).hour, local(today_item).minute) == (date(2026, 12, 11), 7, 0)
+    details = [client.get(f"/api/sessions/{i['id']}").json()['session'] for i in cardio]
+    slugs = {e['slug'] for d in details for e in d['entries']}
+    assert {'running', 'walking', 'cycling', 'elliptical'} <= slugs
+    assert any(len(d['entries']) == 2 for d in details)
+    assert any(d['distance_km'] is None for d in details if [e['slug'] for e in d['entries']] == ['elliptical'])
+    assert sum(d['distance_km'] is None for d in details) == 1
+    for d in details:
+        assert 60 <= d['duration_s'] <= 86400
+        for e in d['entries']:
+            assert 60 <= e['duration_s'] <= 86400
+            assert e['distance_km'] is None or (0.01 <= e['distance_km'] <= 1000 and round(e['distance_km'], 2) == e['distance_km'])
+            assert e['avg_hr'] is None or 30 <= e['avg_hr'] <= 250
+            assert e['notes'] is None or len(e['notes']) <= 500
+        assert d['started_at'] and datetime.fromisoformat(d['finished_at'].replace('Z', '+00:00')) <= fake_clock.value
+    todays = client.get('/api/sessions/today').json()
+    assert [t['id'] for t in todays if t['kind'] == 'cardio'] == [today_item['id']]
+    figures = client.get('/api/progress/cardio').json()
+    assert figures['weeks'][-1]['sessions'] == 2 and figures['sessions'] == 11
+    # strength sessions and the streak keep the figures of DEM-005 and DEM-010
+    strength = [i for i in items if i['kind'] == 'strength']
+    assert len(strength) == 38  # 36 in the complete weeks plus Monday and Wednesday of the current week
+    training = client.get('/api/progress/training').json()
+    assert training['streak']['current_weeks'] == 12
+
+
+def test_reset_removes_the_cardio_data_of_the_demo_member_only(engine, seeded, fake_clock, allow):
+    fake_clock.value = datetime(2026, 12, 11, 11, 0, tzinfo=timezone.utc)
+    with engine.connect() as conn:  # the shared in-memory connection now enforces foreign keys
+        conn.exec_driver_sql('PRAGMA foreign_keys=ON')
+    with DBSession(engine) as db:
+        _, ordinary = populate(db, 'ordinary@example.com')
+        _, demo_refs = populate(db, seed_demo.DEMO_EMAIL)
+        db.commit()
+        ordinary_before = snapshot(db, ordinary)
+        assert any(m is WorkoutCardioEntry for m, _ in demo_refs) and any(m is Routine for m, _ in demo_refs)
+    for _ in range(2):  # a repeated reset leaves no leftovers either
+        assert run_seed(engine, '--reset') == 0
+        with DBSession(engine) as db:
+            assert all(db.get(m, i) is None for m, i in demo_refs)
+            demo = db.scalar(select(Member).where(Member.email == seed_demo.DEMO_EMAIL))
+            demo_sessions = list(db.scalars(select(WorkoutSession).where(WorkoutSession.member_id == demo.id, WorkoutSession.kind == 'cardio')))
+            assert len(demo_sessions) == 11
+            ordinary_session = next(i for m, i in ordinary if m is WorkoutSession and db.get(m, i).kind == 'cardio')
+            entries = db.scalars(select(WorkoutCardioEntry)).all()
+            owners = {db.get(WorkoutSession, e.session_id) for e in entries}
+            assert None not in owners and {o.member_id for o in owners} <= {demo.id, db.get(WorkoutSession, ordinary_session).member_id}
+            assert len(entries) == len([e for e in entries if e.session_id in {s.id for s in demo_sessions}]) + 1
+            assert snapshot(db, ordinary) == ordinary_before
+    # every table that hangs from a member-owned table is deleted by the reset too
+    source = Path(seed_demo.__file__).read_text()
+    for table in Base.metadata.sorted_tables:
+        if any(fk.column.table.name in ('workout_sessions', 'routines') for fk in table.foreign_keys):
+            model = next(m for m in Base.registry.mappers if m.local_table is table).class_.__name__
+            assert f'delete({model})' in source, table.name

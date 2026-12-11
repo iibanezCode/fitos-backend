@@ -18,7 +18,7 @@ from app import clock
 from app.models import (
     AiAction, AiConversation, AiMessage, BodyMeasurement, CommunityBlock, CommunityProfile, CommunityReport, EmailToken, FriendRequest, Friendship, Member, Notification, NutritionEntry, NutritionFood,
     NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget, Routine,
-    RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet,
+    RoutineExercise, Session, WeeklySessionTarget, WorkoutCardioEntry, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet,
 )
 from app.catalog.seed import NAMESPACE
 from app.models import Exercise
@@ -28,7 +28,7 @@ from app.nutrition.recipes import recipe_items
 from app.progress.service import local_zone
 from app.routines.snapshot import start_from_routine
 from app.security.passwords import hash_password
-from app.workouts.service import ordered_exercises, ordered_sets
+from app.workouts.service import default_name, ordered_exercises, ordered_sets
 
 ALLOW_ENV_VAR = 'FITOS_ALLOW_DEMO_SEED'
 DEMO_DOMAIN = 'demo.fitos.local'
@@ -140,6 +140,62 @@ def seed_history(db, member, today):
                     item.weight_kg, item.reps, item.completed = weight, reps - 1 if short else reps, True
             session.finished_at = started + timedelta(minutes=50 + (week * 7 + slot * 3) % 25)
             session.version = 2
+    db.flush()
+
+# Cardio sessions: (entries, ...) with each entry (slug, seconds, km or None, average heart rate or None, notes).
+# Tuesdays of the last six complete weeks and Saturdays of the last three come first, in time order; the
+# Tuesday of the current week and today (07:00, 14 minutes so that it ends by 07:15) follow.
+CARDIO_PLAN = {
+    'tuesday': [
+        [('running', 2400, '5.00', 148, None)],
+        [('walking', 3300, '4.20', None, 'Paseo largo al sol.')],
+        [('cycling', 2700, '12.50', 135, None)],
+        [('walking', 600, '0.80', None, 'Calentamiento.'), ('running', 1800, '4.60', 152, None)],
+        [('elliptical', 1800, None, 132, 'Sin distancia en la máquina.')],
+        [('running', 2520, '5.30', 150, None)],
+    ],
+    'saturday': [
+        [('walking', 3600, '4.60', None, None)],
+        [('cycling', 3000, '14.00', 138, 'Ruta tranquila.')],
+        [('running', 2700, '5.60', 151, None)],
+    ],
+    'current_tuesday': [('walking', 3000, '3.90', None, None)],
+    'today': [('running', 840, '2.40', 146, 'Salida corta antes del trabajo.')],
+}
+CARDIO_TODAY_READY = time(7, 15)
+
+
+def seed_cardio(db, member, today):
+    """11 cardio sessions on Friday 11 December 2026 at noon, written through the models.
+
+    Tuesday of each of the last six complete weeks, Saturday of each of the last three, Tuesday of the
+    current week when it is before today, and today at 07:00 when the seed runs at 07:15 or later.
+    """
+    zone = local_zone(member)
+    now = clock.now()
+    monday = today - timedelta(days=today.weekday())
+    plan = [(monday - timedelta(days=7 * (6 - index)) + timedelta(days=1), 7, entries)
+            for index, entries in enumerate(CARDIO_PLAN['tuesday'])]
+    plan += [(monday - timedelta(days=7 * (3 - index)) + timedelta(days=5), 10, entries)
+             for index, entries in enumerate(CARDIO_PLAN['saturday'])]
+    if monday + timedelta(days=1) < today:
+        plan.append((monday + timedelta(days=1), 7, CARDIO_PLAN['current_tuesday']))
+    if now.astimezone(zone).time() >= CARDIO_TODAY_READY:
+        plan.append((today, 7, CARDIO_PLAN['today']))
+    for day, hour, entries in plan:
+        started = local_at(zone, day, hour)
+        session = WorkoutSession(member_id=member.id, routine_id=None, kind='cardio', started_at=started,
+                                 finished_at=started + timedelta(seconds=sum(e[1] for e in entries)),
+                                 routine_name=default_name(member, started, 'Cardio'))
+        db.add(session)
+        db.flush()
+        for position, (slug, seconds, distance, heart_rate, notes) in enumerate(entries):
+            exercise_id = uuid5(NAMESPACE, slug)
+            if db.get(Exercise, exercise_id) is None:
+                raise RuntimeError(f'Exercise catalog not loaded: missing {slug}')
+            db.add(WorkoutCardioEntry(session_id=session.id, position=position, exercise_id=exercise_id,
+                                      duration_s=seconds, distance_km=Decimal(distance) if distance else None,
+                                      avg_hr=heart_rate, notes=notes))
     db.flush()
 
 
@@ -266,6 +322,7 @@ def seed(db, today=None):
     today = today or clock.now().astimezone(local_zone(member)).date()
     seed_routines(db, member, today)
     seed_history(db, member, today)
+    seed_cardio(db, member, today)
     seed_progress(db, member, today)
     seed_nutrition(db, member, today)
     return True
@@ -274,7 +331,7 @@ def seed(db, today=None):
 def reset(db):
     """Delete the members of DEMO_DOMAIN and everything they own. Returns how many members.
 
-    Child-to-parent order. When a table with a member_id is added to the models, add it here
+    Child-to-parent order (cardio entries have no member_id: they go before their sessions). When a table with a member_id is added to the models, add it here
     (tests/test_dem.py checks it). The exercise catalog is never touched.
     """
     ids = list(db.scalars(select(Member.id).where(Member.email.like(f'%@{DEMO_DOMAIN}'))))
@@ -305,6 +362,7 @@ def reset(db):
         delete(NutritionFood).where(NutritionFood.member_id.in_(ids)),
         delete(WorkoutSessionSet).where(WorkoutSessionSet.session_exercise_id.in_(workout_exercises)),
         delete(WorkoutSessionExercise).where(WorkoutSessionExercise.session_id.in_(workouts)),
+        delete(WorkoutCardioEntry).where(WorkoutCardioEntry.session_id.in_(workouts)),
         delete(WorkoutSession).where(WorkoutSession.member_id.in_(ids)),
         delete(RoutineExercise).where(RoutineExercise.routine_id.in_(routines)),
         delete(Routine).where(Routine.member_id.in_(ids)),
