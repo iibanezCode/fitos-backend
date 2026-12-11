@@ -197,7 +197,7 @@ review:
     decision: adapt
   - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T04:
     repo: fitos-backend
@@ -270,4 +270,90 @@ phase_reviews:
     fingerprint: e33d0714aad3e08cb4bc20d074a728f4ecf92c62dca38f0f7a5b5b86625142d2
     review: *id001
 markdown_sha256: f4924b99c956b987bde4936155a7a9b07328066f135988c27bbee5dfa8bb86bf
-completed_phases: []
+completed_phases:
+- schema
+- seed_reset
+- audit
+- reports
+- com_tests
+plan_check:
+  tested: fc1c8a5316d6091e067831850a3dd79821ce5fba
+  markdown_sha256: f4924b99c956b987bde4936155a7a9b07328066f135988c27bbee5dfa8bb86bf
+  review:
+    examined:
+    - plan.md reviewed artifact and phases schema, seed_reset, audit, reports, com_tests
+    - git diff 198e5ea..fc1c8a5 of alembic/versions/0020_reports.py, app/models.py,
+      app/community/{service,blocks,reports,router,schemas}.py, app/seed_demo.py,
+      tests/test_com.py, tests/test_dem.py, tests/test_migrations.py, tests/test_exc.py
+    - local suite attempt fa0e591990744ee0 (complete, junit-0.xml)
+    evidence:
+    - 'schema: 0020_reports (down_revision 0019) creates community_reports and adds
+      nullable audit target; test_reports_migration_keeps_existing_data seeds rows
+      at 0019, upgrades, checks rows unchanged and old audit target null, downgrades
+      and re-upgrades; all head assertions in test_migrations.py and test_exc.py moved
+      to 0020 and the 0019 down_revision assertion kept; also verified manually against
+      postgres:17-alpine (upgrade head, downgrade -1, upgrade head) with the new table
+      and target column present'
+    - 'seed_reset: reset deletes CommunityReport of demo members; test_reset_removes_demo_reports
+      and test_reset_covers_every_table_with_a_member_id pass'
+    - 'audit: service.audit and blocks.create/remove write block_created/block_removed
+      with pseudonyms only, once per real creation; test_blocks_are_audited covers
+      an actor without a profile row'
+    - 'reports: reports.create follows the declared validation order, 5 per rolling
+      24h, one open per pair, snapshot from profiles.seen_by (null when nothing visible),
+      report_created audit, sweep of reports only (calendar 12 months); the seven
+      case tests exist unparametrized with the exact names and all pass (full suite
+      506 passed locally)'
+    - 'Known limits: audit event retention is not implemented (declared local decision
+      7, raised as an open question); operator email is T06.'
+    conclusion: All reviewed phases are implemented and each has its linked automated
+      test; no missing work found against the reviewed plan.
+tested: fc1c8a5316d6091e067831850a3dd79821ce5fba
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: fa0e591990744ee0
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: fc1c8a5316d6091e067831850a3dd79821ce5fba
+    contracts:
+      contracts:
+        community-api:
+          path: community-api.md
+          revision: b7232ea4ce8cbaa01fe524c0de6c1bfadca58f94
+          sha256: f5af0f9429e409bc318c94137a99de3ec066818693aa276ed223e81909df5765
+      points:
+        COM-042/task-part: 2b802c83ec63faf90faa94349ae45ca764a70d264d3ecb585c962796efa9a2de
+        COM-043/task-part: c39667320e9b9cff5cd55426e909329a2692a0b36dd3b741d30906804102716d
+        COM-044/task-part: 50c8c7c915fde66c125229bb677c9df50ceb88daed6b0e355c3eb07019bb7e57
+        COM-045/task-part: 8eca743f8cfeabd136f21c9880596ca0a9fcb0ffe0f5cd91165739fc973ef3c7
+        COM-046/task-part: 49a96c7ed3ef61cbe5e21c844db9e3e8e9517619c4e5e146ff7c9e428b8ee683
+        COM-047/task-part: aedbdc14ea89d0446d4b554dfa0f4a7df276d1d078bbbf6b55f69b682e00103c
+        COM-048/task-part: 2b470d37344c84e5fb5e711704f24ec6f62e393252af8feca9627065147d7449
+        TASK/phase-schema: 67e4b134d94d004ffa1c2adf7c7e1fc71678fa3e1b9339498ddc687d8d1ff09c
+        TASK/phase-seed_reset: 3394e2260f8a81ebaa3dc9bdb57c13c8aef4cba0ffab8a5a5c7b7105bbb1d32f
+        TASK/phase-com_tests: fde31422506e86036c597d97bf376920e225e0ce3364ff1719c7c2978944b8e8
+    environment: {}
+  reports:
+    junit-0.xml: 7b881af5065cca4bb23d872ccffe710965a3b0a596e57d5b880f1a5a44fc76b3
+  log: 05a9bf355e78c66833d6ce31124b523ea32755047b664b51fd464155b99b9461
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T05-fitos-backend/a0af288cb7b807a554dcb6bf8c14f17e718805cb3c98c455ee2b34e7b3b7d823/fa0e591990744ee0
