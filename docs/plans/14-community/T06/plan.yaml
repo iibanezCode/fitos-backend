@@ -150,7 +150,7 @@ review:
     decision: adapt
   - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
     decision: adapt
-state: planned
+state: implementing
 dependencies:
   T05:
     repo: fitos-backend
