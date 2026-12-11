@@ -276,3 +276,30 @@ class WeeklySessionTarget(Base):
                                                default=clock.now, onupdate=clock.now)
     __table_args__ = (Index('uq_weekly_session_targets_member_week', 'member_id', 'effective_from',
                             unique=True),)
+
+
+class CommunityProfile(Base):
+    __tablename__ = 'community_profiles'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    pseudonym: Mapped[str] = mapped_column(String(32), nullable=False)
+    handle: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    handle_changed_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    bio: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    vis_display_name: Mapped[str] = mapped_column(String(8), nullable=False, default='private', server_default='private')
+    vis_bio: Mapped[str] = mapped_column(String(8), nullable=False, default='private', server_default='private')
+    vis_streak: Mapped[str] = mapped_column(String(8), nullable=False, default='private', server_default='private')
+    vis_weekly_sessions: Mapped[str] = mapped_column(String(8), nullable=False, default='private', server_default='private')
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    updated_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False,
+                                               default=clock.now, onupdate=clock.now)
+    __table_args__ = (Index('uq_community_profiles_member', 'member_id', unique=True),
+                      Index('uq_community_profiles_handle', 'handle', unique=True))
+
+
+class CommunityAuditEvent(Base):
+    __tablename__ = 'community_audit_events'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    event: Mapped[str] = mapped_column(String(32), nullable=False)
+    at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    actor: Mapped[str] = mapped_column(String(32), nullable=False)

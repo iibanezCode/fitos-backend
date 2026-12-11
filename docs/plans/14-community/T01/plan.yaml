@@ -1,0 +1,363 @@
+phases:
+- id: schema
+  goal: Add community_profiles and community_audit_events without touching existing
+    rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0013_weekly_session_target; neither community_profiles nor community_audit_events
+    exists; members and every other table may hold rows.
+  transformation: Upgrade to 0014_community_profile creates two new empty tables,
+    community_profiles (id, member_id unique FK to members, pseudonym, handle nullable
+    unique, handle_changed_at, bio, four visibility columns default private, created_at,
+    updated_at) and community_audit_events (id, event, at, actor); no existing row
+    is read or rewritten, so every member starts with no profile row (no handle, everything
+    private). Downgrade drops both tables and their data, which is for development
+    only.
+  paths:
+  - alembic/versions/0014_community_profile.py
+  - app/models.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_community_profile_migration_keeps_existing_data
+- id: seed_reset
+  goal: Make the demo seed reset delete community profiles of demo members
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_covers_every_table_with_a_member_id
+- id: community_api
+  goal: Handle and own-profile routes, validation, visibility rules, public flag,
+    initials and the visibility audit event as the community-api contract
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/config.py
+  - app/community/__init__.py
+  - app/community/service.py
+  - app/community/schemas.py
+  - app/community/router.py
+  - app/main.py
+  tests:
+  - tests/test_com.py
+- id: contract
+  goal: Pin community-api at 28c6796 and check the routes appear in OpenAPI
+  review_depends_on:
+  - community_api
+  changes_data: false
+  paths:
+  - contracts/community-api.md
+  - contracts.lock
+  - tests/test_com.py
+  artifacts:
+  - repo: fitos-docs
+    path: contracts/community-api.md
+    commit: 28c6796ee135c001aa48accce7aa4f9d0f0a5f2a
+  tests:
+  - tests/test_auth_contract.py
+- id: com_tests
+  goal: The eleven COM case tests against the real routes
+  review_depends_on:
+  - community_api
+  changes_data: false
+  paths:
+  - tests/test_com.py
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_handle_is_set_and_stored_in_lowercase
+verification_parts:
+- case: COM-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_handle_is_set_and_stored_in_lowercase
+- case: COM-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_invalid_handle_is_rejected
+- case: COM-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_taken_handle_is_refused_without_regard_to_case
+- case: COM-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_handle_changes_once_every_30_days
+- case: COM-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_every_field_is_private_by_default
+- case: COM-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_profile_and_its_visibility_are_saved
+- case: COM-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_invalid_profile_is_rejected
+- case: COM-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_public_profile_flag_is_off_by_default
+- case: COM-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_public_visibility_needs_the_flag
+- case: COM-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_visibility_change_is_audited
+- case: COM-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_avatar_is_generated_initials
+regression:
+- COM-001
+- COM-004
+- COM-009
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: 14-community
+revision: 39f99acd66da0c690c1a9c511103d0258babec98
+base: 14e03231233bdf2df82b346eab73a0620be35f57
+agreement: ee9dff188d8bd6cf3ab1d8f55f9f4bb2443867ea5a538521f254382433571477
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: Handle, community profile and visibility with the public flag
+  cases:
+  - COM-001
+  - COM-002
+  - COM-003
+  - COM-004
+  - COM-005
+  - COM-006
+  - COM-007
+  - COM-008
+  - COM-009
+  - COM-010
+  - COM-011
+review: {}
+state: implemented
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (sha256 dd8f9739... and 11104cb2...), phases schema, seed_reset,
+    community_api, contract, com_tests
+  - 'propose 14-community: spec-deltas/delta_COM.md (COM-001..COM-011, COM-R01, COM-R02),
+    decisions.md, contract community-api.md at 28c6796'
+  - 'fitos-backend base 14e0323 (archive extracted): app/main.py, app/config.py, app/errors.py,
+    app/seed_demo.py, contracts.lock, tests/test_dem.py, tests/test_migrations.py,
+    alembic/versions, app/off/*'
+  - 'diff of the 10de T01 integration (11f9129): app/errors.py, app/main.py, app/off/*,
+    contracts.lock, contracts/food-search-api.md, tests/test_off.py'
+  evidence:
+  - 'Coverage: each of COM-001..COM-011 has a verification_part with an exact test
+    name tests.test_com::test_<title in snake case> (D13), and com_tests describes
+    the Given/When/Then of each case. COM-004 (01-05 change, 01-20 gives 429 with
+    available_from 2026-02-04, 02-04 gives 200) matches the 30-days-from-last-change
+    rule of the contract.'
+  - 'Contract and decisions: handle rules (length, format, reserved, case-insensitive
+    uniqueness, first set is not a change, 429 handle_change_too_soon), own-profile
+    shape, bio trimmed to 160 with empty stored as null, invalid_profile fields too_long/invalid_value,
+    422 public_profile_disabled with the flag off by default (D19), the profile row
+    created on first write, the visibility_changed event with a pseudonym and no handle/email/note
+    (D29), and initials without a photo (D17) are all addressed in the local decisions
+    and phases. Out-of-scope routes (preview, profiles/{handle}, friends, rate_limited
+    60/min, purge) are explicitly excluded and belong to later tasks.'
+  - 'Base change: base app/main.py now ends with ''from app.off.router import router
+    as off_router / app.include_router(off_router)''; the plan adds a single router
+    registration at the end, so no logical conflict with the 10de lines. contracts.lock
+    now has food-search-api.md as the last entry; the plan only appends a community-api.md
+    entry (sha256 bb8153f4... and revision 28c6796 as in request.json), and tests/test_auth_contract.py::test_contract_copies_match_the_lock
+    reads the lock generically, so it stays valid.'
+  - 'Alembic: 10de T01 added no migration, so the head on the base is still 0013_weekly_session_target
+    (alembic/versions ends at 0013; tests/test_migrations.py lines 496 and 523 assert
+    that head). The plan''s 0014_community_profile with down_revision 0013_weekly_session_target
+    and the update of both head assertions to 0014 remain correct.'
+  - app/config.py on the base has no flag nor any collision (the OFF configuration
+    lives in app/off/config.py); settings.public_profile_enabled and flag_from_env
+    are free to add. app/errors.py (changed by 10de) keeps ApiError(status, code,
+    **extra) with the body {error:{code, ...extra}}, which supports 409/422/429 with
+    available_from/fields as planned. No CommunityProfile or community symbol exists
+    on the base.
+  - 'Seed reset: base app/seed_demo.py reset deletes tables by member_id in order
+    and ends with delete(Member); the plan inserts delete(CommunityProfile) before
+    it. test_reset_covers_every_table_with_a_member_id looks for the text delete(<Model>)
+    for each table with member_id, so it is satisfied; community_audit_events has
+    no member_id, so it is not required and is deliberately unlinked. The plan extends
+    populate() in tests/test_dem.py so the real delete runs against the FK.'
+  - 'Data: schema phase has changes_data true, previous_states (head 0013, no tables),
+    transformation (creates two empty tables, no existing row read or rewritten, downgrade
+    drops them, development only) and the test tests.test_migrations::test_community_profile_migration_keeps_existing_data
+    (upgrade to 0013, insert rows, upgrade, check identical rows, new tables empty,
+    unique handle index, downgrade/upgrade round trip). No other persisted change
+    found: community_api, contract and com_tests are code and tests only; the audit-event
+    rows and profile rows are new data written at runtime by new routes.'
+  - 'Registered finding fitos-backend-T01-Fc55fc8d (invalid_handle {code} collides
+    with error.code, backend uses reason): it is non-blocking and recorded against
+    T03/web; plan.md does not state the reason key explicitly, so the implementer
+    must follow the finding when writing COM-002 (assert error.code == invalid_handle
+    and error.reason).'
+  conclusion: 'The refreshed plan remains consistent with the new base 14e0323: it
+    covers COM-001..COM-011, the community-api contract at 28c6796 (limited to handle
+    and own profile) and decisions D02, D06, D12, D13, D17, D19, D20 and D29; the
+    phases that touch app/main.py and contracts.lock stay compatible with the integration
+    of 10de T01, and the only data change (migration 0014 with its previous states,
+    transformation and migration test) is declared. I found no blocking gaps. Limits:
+    I did not run the code or the suite; the check of the plan against the base is
+    by reading files at the pinned commit.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 4522b564fd2553d981a17865bb969406d1a21efdafa8714fa4c781b552d85547
+    review: *id001
+  seed_reset:
+    fingerprint: 26b88fb7c6155cc541f35ecf1315e55df42f93d047eab9f65733e710997f0618
+    review: *id001
+  community_api:
+    fingerprint: 2030f1af74edddea458da63cef6aa7c674c20fca05025dc6214c13881dd9d754
+    review: *id001
+  contract:
+    fingerprint: a66105aecbf170233dda45ed0942ec70edc946b8abbd84d37dcd4b8eab99ad64
+    review: *id001
+  com_tests:
+    fingerprint: d00cf52dfcd1daf2b237cd4c34df0eaba6e21719f77f126f5ee5e19400a09677
+    review: *id001
+markdown_sha256: 11104cb246f68e7e0676bd306f89fc653c9f2e77607ade0ea284177ede3dbda7
+completed_phases:
+- schema
+- seed_reset
+- community_api
+- contract
+- com_tests
+plan_check:
+  tested: ce7aff529f6478a4ca37e881e4da1525c56c860e
+  markdown_sha256: 11104cb246f68e7e0676bd306f89fc653c9f2e77607ade0ea284177ede3dbda7
+  review:
+    examined:
+    - plan.md reviewed (5 phases, 11 verification_parts)
+    - diff 14e0323..ce7aff5 (migration 0014, models, community package, config, main,
+      seed_demo, tests, contracts)
+    - suite attempt junit (379 tests)
+    evidence:
+    - 'schema: 0014_community_profile chains on 0013; migration test with existing
+      data, one head, downgrade/upgrade; head assertions moved to 0014'
+    - 'seed_reset: reset deletes CommunityProfile; populate() in test_dem creates
+      a profile row'
+    - 'community_api: handle rules, 30-day change, profile validation, public flag,
+      initials, one audit event per changing request; invalid_handle uses reason (finding
+      recorded)'
+    - 'contract: community-api.md at 28c6796 and lock entry kept next to food-search-api.md;
+      main.py keeps both off and community routers'
+    - 'com_tests: 11 tests tests.test_com with exact names in junit; 379 tests, 0
+      failures'
+    conclusion: 'All five phases implemented and tested as planned on the refreshed
+      base; COM-001..COM-011 map to passing tests. Limits: SQLite only; rate_limited
+      deferred to T03.'
+    data_changes: []
+tested: ce7aff529f6478a4ca37e881e4da1525c56c860e
+configuration_specs_sha: c3ef291fd7eb42302ca5dd6d8c5c2ff001c42ec2
+local_attempts:
+- attempt: 0d7c1f1bbacc45b5
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: ce7aff529f6478a4ca37e881e4da1525c56c860e
+    contracts:
+      contracts:
+        community-api:
+          path: community-api.md
+          revision: 28c6796ee135c001aa48accce7aa4f9d0f0a5f2a
+          sha256: bb8153f43643424313b72f8183c371684d568ab0875ef1530efa5a1894d719f0
+      points:
+        COM-001/task-part: 2f302046267e4e13d76438dd699dd16e372cba80f4a0f4306e256b6485873100
+        COM-002/task-part: 47daa748b6b7585663108e1939bdaa5265949156e83d62eca2a43a0ee0326b53
+        COM-003/task-part: 993740d647c66145a1bb4838ec83fb6827397bbd15c4e79cfa2446fdbeaefda2
+        COM-004/task-part: e64ce5580891a44a048e2611db068eaf049d581359cbaa7bd13c1959f60fd273
+        COM-005/task-part: 0bb88a1cb02ebe9379c3c2fae5da5a5d973fcabf0aa63dd3baec39117f2f0c4b
+        COM-006/task-part: 5461de6a997e3804bc541ce72de6708715472db13fbf616640008f3c9eca78dc
+        COM-007/task-part: 3be12887ba15df648d0b4035d4371eddfc9b05761178d831e5a0aae816a54aa9
+        COM-008/task-part: 222c67690dd47bde839e8b50ea45c14613eeea40c1a84beaa42a1793d6dcab74
+        COM-009/task-part: fd749355c35d9e80533b98195ccd5b6155222e9bfe56daa5c46dc35d1b58413a
+        COM-010/task-part: 93fcede67a76039e764cdbc8461b378c69d4c65c9fd39276b84766e507d09c39
+        COM-011/task-part: 243eee297cb09177afc42e08b37f49b7310bff661039892a8a0d956934b83f20
+        TASK/phase-schema: 8844de6f1097507b017676cd96063353dff16ed78c7ce49b9437fccd64b33256
+        TASK/phase-seed_reset: 9393e1af85d1821d29f8b5d7aa8a981a99d190178ffdbe4b1e48a75f801b1f59
+        TASK/phase-com_tests: 987a2c03c3bccab3e0142292c0b2562adda81ff6114f13c3360138171275aeb3
+    environment: {}
+  reports:
+    junit-0.xml: ff199c99c4ffcc192501c23ed3dece7a36d8a37ae7abb700600630b857566158
+  log: fb6228bc26b326a0b8fd9bc1be27ffcb396d69862c9894598937bc98c010c5a9
+  specs_sha: c3ef291fd7eb42302ca5dd6d8c5c2ff001c42ec2
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T01-fitos-backend/c759d58abc17b949f23e2fb792dfd524b45ff2eb6ca4ca03bfb826621a03562d/0d7c1f1bbacc45b5
