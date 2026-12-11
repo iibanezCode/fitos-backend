@@ -392,7 +392,8 @@ def test_the_cardio_figures_cover_twelve_weeks(member_client, engine):
     assert (body['sessions'], body['duration_s'], body['distance_km']) == (3, 6300, 8.0)
 
 
-def test_without_cardio_the_figures_are_missing_and_not_zero(member_client, engine):
+def test_without_cardio_the_figures_are_missing_and_not_zero(member_client, engine, client_factory):
+    assert client_factory().get(CARDIO).status_code == 401
     sessions(member_client, engine, 1, 2)
     body = member_client.get(CARDIO).json()
     assert len(body['weeks']) == 12
