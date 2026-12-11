@@ -174,7 +174,7 @@ review:
     decision: adapt
   - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T02:
     repo: fitos-backend
@@ -254,4 +254,89 @@ phase_reviews:
     fingerprint: 3a5c97a365beacfaeb589ed95c3d7b5082a07da6798016ae340217b462e942d7
     review: *id001
 markdown_sha256: bb0a7d64d286d6a08fea0fe66077696379092fce7d060677f87178b2d6ca907a
-completed_phases: []
+completed_phases:
+- projection
+- ip_limit
+- routes
+- com_tests
+plan_check:
+  tested: 90a35fcf0f4e1aeeaf0cd510366f9fd3892225c3
+  markdown_sha256: bb0a7d64d286d6a08fea0fe66077696379092fce7d060677f87178b2d6ca907a
+  review:
+    examined:
+    - plan.md phases projection, ip_limit, routes, com_tests
+    - changed_paths of tested commit 90a35fc against base a2e469e
+    - app/community/profiles.py, router.py, schemas.py, friends.py, app/security/throttle.py,
+      app/auth/deps.py
+    - tests/test_com.py (13 case tests)
+    - suite attempt 1f7eaf2e5f5547af (complete, junit-0)
+    evidence:
+    - 'projection: profiles.py relation/effective/shown/project/seen_by implement
+      self/friend/none, flag-off public as friends, hidden fields absent, None when
+      nothing visible; streak and sessions reuse streak.streak and week_progress'
+    - 'ip_limit: throttle.ip_wait sliding 60 per 60s, cleared by reset(); applied
+      to GET /community/profiles/{handle} only (PUT handle and POST friend-requests
+      belong to T08)'
+    - 'routes: GET /profiles/{handle} with optional session and noindex/no-store headers
+      on 200, 404 and 429; GET /profile/preview with as=friend|public else 422 invalid_request;
+      list_friends returns the friend projection'
+    - 'com_tests: one unparametrized test per case with the exact D13 names; COM-033
+      test extended; COM-035 test now also allows the prose-specified lookup route'
+    - 'Limit of COM-017: no import table exists in the models, so the test seeds measurements,
+      nutrition target, routine and an assistant conversation but no meal or import;
+      blocks (404 for blocked pairs) are not present because they belong to T04'
+    conclusion: The tested changes cover every reviewed phase and its tests; no missing
+      work found within T03 scope.
+tested: 90a35fcf0f4e1aeeaf0cd510366f9fd3892225c3
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: 1f7eaf2e5f5547af
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 90a35fcf0f4e1aeeaf0cd510366f9fd3892225c3
+    contracts:
+      contracts:
+        community-api:
+          path: community-api.md
+          revision: b7232ea4ce8cbaa01fe524c0de6c1bfadca58f94
+          sha256: f5af0f9429e409bc318c94137a99de3ec066818693aa276ed223e81909df5765
+      points:
+        COM-012/task-part: 83e5b804629bb61bd912d6a0ec9dad239c9ebf8a559b68762232b9c52d12496a
+        COM-013/task-part: e5a5ba6962a4ccd3c089e3d80ca805bb441a5697439799faa12a69dec5db8149
+        COM-014/task-part: 617a6e82a4ee33a313cd2b251589daeb357ee8addb705eafd049480848a31835
+        COM-015/task-part: 8b467ecbf85a752a22e37c777416cfdebadccd77faebcfb45ca82d548880b4ed
+        COM-016/task-part: b4a265bf4a56222d730fd4646c9a2d1ee107b5b3ef4d4df2439822e1ba29c13e
+        COM-017/task-part: 38cf330ed39f6cbdbd0633cd8fe0835ff091860e09daceb17a8d2994826c90aa
+        COM-018/task-part: 941d0145bfd6afcdb64269a2b6707fea9907388c12d396115d63a70043633aee
+        COM-019/task-part: aef1749ab06775db1aeaa40f161be91ad1eed0b8be4f745d20b596d709b73fd4
+        COM-020/task-part: e72ab40414973b84a2fc1dc37e7c0fb7e3784f42a7ba8cb813b43b89eafc9819
+        COM-021/task-part: ba998abb77fb2939597f8c74561d111ec4deda6b5705cb44b351bd3bb46978ef
+        COM-022/task-part: b1e6c8c1e459393b2c0d18c4206a97efff9ebcc8f7eb6220fa70f03dd1ed89d2
+        COM-023/task-part: 9021f962b994fe1f655e51bd5b59b3671d0ade909d8494a44e17a7c4e2a0447b
+        COM-033/task-part: f2e275412b4c5cfbb453a472f0284957b9bc472e8af385d656eb2a732578ce70
+        TASK/phase-com_tests: fc517593f9b68f19b5b379af4473d76c2fc04c36ad9f2f566d76818711cd9705
+    environment: {}
+  reports:
+    junit-0.xml: d7609b2ab0c75b8269ce482a4b435f4870899d69acbf1c6363d0ea01a3c340ea
+  log: 14e94f83f658b196e53d0d881f199136cee5256cf9d610e96e62bc9ea1fa5964
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T03-fitos-backend/4a416fe74d6c37da526d0bb3432337d5353377d37b10aff19a6e878eb84f5488/1f7eaf2e5f5547af
