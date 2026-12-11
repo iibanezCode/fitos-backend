@@ -314,7 +314,7 @@ task_definition:
   - SES-044
   - SES-045
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T04:
     repo: fitos-backend
@@ -406,4 +406,100 @@ phase_reviews:
     fingerprint: 2f2653347413263128787460caba8fa4de023b03b36a5896b100147af111e930
     review: *id001
 markdown_sha256: 941cc045c640d07b1e0b834694d0339aa6ffbce28761156ed2eb5d155de97feb
-completed_phases: []
+completed_phases:
+- draft_start
+- draft_save
+- timer
+- finish_discard
+plan_check:
+  tested: 4ef1fd40d9d37f5b35ecc2cfef443af8643121a4
+  markdown_sha256: 941cc045c640d07b1e0b834694d0339aa6ffbce28761156ed2eb5d155de97feb
+  review:
+    examined:
+    - plan.md phases draft_start, draft_save, timer, finish_discard
+    - git diff 162f928..4ef1fd4 (snapshot.py, cardio.py, service.py, schemas.py, router.py,
+      tests)
+    - junit-0.xml of suite attempt 79fd46fbc1714ac2
+    evidence:
+    - 'draft_start: StartDraft.kind, DraftResponse kind/server_now/entries, service.start
+      with invalid_start before any write, snapshot.start_from_routine branch for
+      cardio routines (no range(target_sets)), last_time 404 for cardio; tests CAR-014,
+      CAR-015, SES-042, SES-044, SES-045 pass in junit'
+    - 'draft_save: cardio.save_draft with draft limits, name rules, targets kept by
+      exercise, timer_running protection; strength save adds wrong_kind after unknown_exercise
+      and exercise_archived; tests CAR-016, CAR-017 and SES-043 (archived cardio exercise
+      answers exercise_archived before wrong_kind) pass'
+    - 'timer: POST /sessions/draft/timer with TimerRequest, version bump before entry
+      changes, invalid_timer_action and invalid_entry_index, one running entry; tests
+      CAR-018, 019, 021, 022, 023 pass'
+    - 'finish_discard: cardio.finish_draft stops running entries, validates before
+      writing, summary from entry_figures; strength summary gains kind; delete_children
+      removes cardio entries; tests CAR-020, 024, 025, 026, 027, 028 and SES-043 pass'
+    - 'Local deviation from the plan paths: none; the openapi name clash CardioSummary
+      (catalog vs workouts schemas, failing on the base) was fixed by renaming the
+      workouts schema to CardioFinishSummary and updating test_ses_openapi.py'
+    conclusion: 'All reviewed phases are implemented and each assigned case has its
+      own passing test with the planned name; no missing work found. Limit: assessment
+      is by the implementing session, not independent.'
+tested: 4ef1fd40d9d37f5b35ecc2cfef443af8643121a4
+configuration_specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+local_attempts:
+- attempt: 79fd46fbc1714ac2
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 4ef1fd40d9d37f5b35ecc2cfef443af8643121a4
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: dcfffa07b3365754cdd1ec7ed395f97c7be007fc
+          sha256: 5a2c0b23e8212a4979a9e586e217a45e6d922ca18439c34efc7e23b287ac5955
+      points:
+        CAR-014/task-part: ecd16e8906328cbf8b4f30ed9430cc112519645fd52ad5a98ec443b058de545c
+        CAR-015/task-part: 6a306d4965eb61dd5f520620c16a5384e562d2aed6e73f01747fcf14854b0633
+        CAR-016/task-part: 8221dbea75a83fc5a1243995f7e7a89552a1c34cb9b4279d11ec66a0130e4a22
+        CAR-017/task-part: c45dc10933cdf04116c0620fa343b3fd20cb4286bafa7649a2d806315f862fec
+        CAR-018/task-part: e71233b0389ae160f28a9ba672015cb0bc57838e0b672d94100eb9ce01f70b73
+        CAR-019/task-part: 03773af7d9bf23274018012416823811547178423c0d7b41bcdd8e139c52acbf
+        CAR-020/task-part: ac51acdb7bd238b282275455470adf7ba235589b51b104ba92b6f1862d348ecd
+        CAR-021/task-part: fb92dd596fef09211b457df30d0062c0bb76393f7739219cfce506238f7f592b
+        CAR-022/task-part: 5e3542ad9965dfde51c5043d97eabf5107139da6e66dc4f032ee58259c3f80cd
+        CAR-023/task-part: bb96426a44974d5efab5d0950e0cb39e59cf6476693d7be431697a7bb44d35c3
+        CAR-024/task-part: 5c4d6b76af901312bc796bd92a6800935e08c08437d43c0759f15d10521ef031
+        CAR-025/task-part: 57d6b8856799705881b39887359547369c223f2f9be13401d29954ee81c32da9
+        CAR-026/task-part: 3bea19a1284c1157ae57b4bf6e9d28917aedf2f2366c9f0e26bdedda8a953e3f
+        CAR-027/task-part: 2c389d2f81897ed02048b918d3469d8faf3278ba58840a775a48ec9bb51d01ff
+        CAR-028/task-part: 7d0c55c33f4c74875fb6f2f4d2f608933c70c0b5d9d0b758a0d10b71c153d3f8
+        SES-042/task-part: 328944ea92d07d61e99ad5e4782ae3114e6e4b77219591d5361b9151a1b7cffa
+        SES-043/task-part: 36522198af6378d19755b99f163795f4f7772db4631ec41774dfdcce4ec5e0fb
+        SES-044/task-part: 95e7e03cb007c573ecb354eeacb99127ae3fab6f8e9423b316b727dd6ce19b73
+        SES-045/task-part: 94cbf588671ed1fe9ba05b6b9434b552ad5bd35fdd66359acafceb4e55f06469
+        TASK/phase-draft_start: a79c25b00a8fe5e44d336c93440c3e128a3e8c7092b2005a1d5d766a4b0ea2ca
+        TASK/phase-draft_save: 28691d4dce607d105387c3e63ceaedede0a50d8fa79d03cbf1684bdb2fab7a0a
+        TASK/phase-timer: b7f4382a916117eadf7cffff0304b0626c18938c7d5d9c675b5cc6c97eb345cb
+        TASK/phase-finish_discard: 59d7a48187d4c3efd86e2290a8af88b0270bb22a4cd38bcdc25d0787c271c90c
+    environment: {}
+  reports:
+    junit-0.xml: d4408e1713e76c77a9fe802514c1a102f97675ffb0fe0619d70f2b89db22e657
+  log: 447d6eae0e7170d61a7047cf7d7bb83817e7250248fe14e80f2878b8156e9956
+  specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-07-manual-cardio-T05-fitos-backend/a216396f3887aab29b580bb6a41fffcb666d0a9f62998fd2850b6901b826e96c/79fd46fbc1714ac2
