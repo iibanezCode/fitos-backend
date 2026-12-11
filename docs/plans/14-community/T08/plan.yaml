@@ -57,7 +57,7 @@ review:
     decision: adapt
   - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T02:
     repo: fitos-backend
@@ -105,4 +105,60 @@ phase_reviews:
     fingerprint: 155c1ed26fc9f261a93ff518cb5b86dcc8ba78b02fe3e650ac163f40dfcc324b
     review: *id001
 markdown_sha256: 417f2c9ad014fb7e978b63a71d36bc49dc8680b0a92fa8558d45d171c34ba2bd
-completed_phases: []
+completed_phases:
+- write_limit
+- com_tests
+plan_check:
+  tested: c353c50559f9b7e55c9352e60a0fe466e7b51a23
+  markdown_sha256: 417f2c9ad014fb7e978b63a71d36bc49dc8680b0a92fa8558d45d171c34ba2bd
+  review:
+    examined:
+    - plan.md reviewed artifact
+    - git diff base..c353c50 (app/community/router.py, tests/test_com.py)
+    - suite attempt b084da57c9344422 junit
+    evidence:
+    - 'write_limit: put_handle and post_friend_request call ip_limit(request) first,
+      sharing throttle.ip_wait with the profile lookup; put_handle 429 description
+      merged'
+    - 'com_tests: test_handle_changes_and_friend_requests_are_rate_limited_per_ip
+      (30 PUT + 30 POST, 61st 429 without scope, handle and requests unchanged, passes
+      after 61s) and COM-022 test adapted with throttle.reset() after named(); suite
+      default complete'
+    conclusion: Both phases are implemented as planned with no missing work.
+tested: c353c50559f9b7e55c9352e60a0fe466e7b51a23
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: b084da57c9344422
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: c353c50559f9b7e55c9352e60a0fe466e7b51a23
+    contracts:
+      contracts: {}
+      points:
+        COM-078/task-part: d724b85fb6230141e9e1498e6769d7c106dfe58b32ce6b5fe3d0f321cd17d9dc
+        TASK/phase-com_tests: 9ddc3a6b747f1ccd1d65b40c76731cc3ef2f68b2c07bcd3816e48797e8a7a1a5
+    environment: {}
+  reports:
+    junit-0.xml: a0e40530104ecba7f7337808d9e1d06d4251358ffa5fa1287ce6b59e2176843f
+  log: 1fd9059e76917c10c855849e492c66b9e7d07154e62bbcd7de24ec29b3609bf5
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T08-fitos-backend/0d45187d15a848d616ab3c6a7c40c86c937f185250521475f7802305489f1ebe/b084da57c9344422
