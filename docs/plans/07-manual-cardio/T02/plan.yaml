@@ -139,7 +139,7 @@ task_definition:
   - EXC-041
   - EXC-042
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -211,4 +211,80 @@ phase_reviews:
     fingerprint: 1cb5427553b0f952240a5cce171c4465cfedef4055e742beff9fe25fe94eb2a3
     review: *id001
 markdown_sha256: 09befec62110c1a7e2ee845e00dbfb329496fb29b43c5a99221620b1416fab18
-completed_phases: []
+completed_phases:
+- exercise_kind
+- references_and_detail
+plan_check:
+  tested: 5e2624234811511b0f61eddc55e55d06b47b2f6f
+  markdown_sha256: 09befec62110c1a7e2ee845e00dbfb329496fb29b43c5a99221620b1416fab18
+  review:
+    examined:
+    - plan.md revisado (fases exercise_kind y references_and_detail, decisiones 1
+      a 11)
+    - diff 96b0324..5e26242 de app/catalog (seed, service, schemas, router), tests/test_exc.py,
+      tests/test_rtn.py, tests/test_rtn_openapi.py, contracts sincronizados
+    - intento de suite default (junit) sobre el commit probado
+    evidence:
+    - 'Fase exercise_kind: load() carga CARDIO con kind cardio; picker con kind por
+      defecto strength y 422 invalid_request; biblioteca con kind all/strength/cardio;
+      alta y edicion con kind, not_applicable y invalid_value; claves de selector
+      con kind; tests EXC-005, 037, 038, 039 y 040 con los nombres del plan'
+    - 'Fase references_and_detail: is_referenced/used_by y last_performed cuentan
+      entradas de cardio; cardio_summary {sessions,duration_s,distance_km,last} sin
+      best, ignora borradores y sesiones borradas; tests EXC-041 y EXC-042 insertan
+      filas por modelo'
+    - 'Decisiones 9, 10, 11: update() no marca duplicado si la clave no cambia (asercion
+      en el test de EXC-038); EXC-041 usa exercise_archived en rutina y borrador de
+      fuerza; asistente, rutinas y borradores de fuerza no se tocan, quedan como findings'
+    - 'Suite completa verde en local: 524 pruebas pasan; contratos exercises-api 6b570b4
+      y contracts.lock sincronizados por el helper, no editados'
+    conclusion: El codigo probado cubre todas las fases y los siete casos del plan
+      sin trabajo pendiente en el alcance de T02.
+tested: 5e2624234811511b0f61eddc55e55d06b47b2f6f
+configuration_specs_sha: 3a3402c5fa7651fd828ba70b405a61a0ba70cd61
+local_attempts:
+- attempt: 3cf745f9e78e4a55
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 5e2624234811511b0f61eddc55e55d06b47b2f6f
+    contracts:
+      contracts:
+        exercises-api:
+          path: exercises-api.md
+          revision: 6b570b4fc92d8661498dd4d2b141208f7a9c8a89
+          sha256: 2547b761a42e195484bd60ed315853c114c6539cd4c30935145fe46d54c491c5
+      points:
+        EXC-005/task-part: dadc23d98a2bffbf408439334cf2598e82862dcde9f7b157f9ca5acbd48ec31a
+        EXC-037/task-part: 9884c97a904c50617edb157037a818d76ca1a77266cd664277c54e5e2b5443bc
+        EXC-038/task-part: 75cc45f6dd74f5b6b12dcec762cd6eaac080539cffc43fd8b7f7dd0accacee2e
+        EXC-039/task-part: 6366bb16b5b1e11bdc80d94c017953f9399335a3f870bb1e0c8204f2c38943ed
+        EXC-040/task-part: ccd5f8b4f13bc5565478d91e6396194f795a8e745ca235efc413562589961b09
+        EXC-041/task-part: e4b812e4f2498aa1a9b73065102c3c0be16190a5f9a595805dae9750c3c0a5f0
+        EXC-042/task-part: 5acee44eb567162ee1069cac30f6fa15aa5f3ea243a47c1118dba6402f6fb284
+        TASK/phase-exercise_kind: 003495fe8d2c64001df4dfd9473266034bfebc61b4a33a0c32b5a5e6b3a5854f
+        TASK/phase-references_and_detail: 3498c216eec86fce9e4fbdadc31a5dac8ddc85082de55da917c01d1ef06724a2
+    environment: {}
+  reports:
+    junit-0.xml: f8d73186daf01f8874034693131c834af882141a85f4e04bf27c291a8327068f
+  log: ebf9074ce20452886059b9b515114f4a775a3749f86932bad7c14afc19ce85da
+  specs_sha: 3a3402c5fa7651fd828ba70b405a61a0ba70cd61
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-07-manual-cardio-T02-fitos-backend/cf0799aaf73448292df1725e0835f0b3126c8986453f6995458965fa31cdd55b/3cf745f9e78e4a55
