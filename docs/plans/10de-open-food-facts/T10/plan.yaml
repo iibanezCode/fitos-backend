@@ -126,7 +126,7 @@ review:
   decisions:
   - finding: fitos-backend-T04-Fea1737765ee0460ba2bf9f8a03d5d850
     decision: adapt
-state: planned
+state: implementing
 dependencies:
   T04:
     repo: fitos-backend
