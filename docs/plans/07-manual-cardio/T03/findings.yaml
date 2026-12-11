@@ -27,3 +27,16 @@ findings:
     - fitos-backend
   blocks: false
   actor: Igor Ibañez
+- id: fitos-backend-T03-Fd604b79f2700493f90b6536c6ae9a586
+  summary: Borradores de fuerza siguen aceptando ids de cardio (T05)
+  evidence: 'app/workouts/service.py ~117 no comprueba kind: T05 debe anadir wrong_kind
+    en borradores conservando exercise_archived por delante de wrong_kind (EXC-041
+    de T02 y RTN-028 de T03 lo ejercitan).'
+  repo: fitos-backend
+  task: T03
+  source: d1dc7e06e9ab0568e25fb38858ef6c528393ee2f
+  affected:
+  - - T05
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez
