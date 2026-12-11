@@ -527,7 +527,7 @@ review:
     decision: adapt
   - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T05:
     repo: fitos-backend
@@ -598,4 +598,113 @@ phase_reviews:
     fingerprint: ebedeb23aa57c8a59f7125470be86c35f7330f08d1dc91748793b6dad368daf2
     review: *id001
 markdown_sha256: 3b81c5f5a8b062b5f565e4d75dd3f38481dae16e125ec7a090d8d83eceb26607
-completed_phases: []
+completed_phases:
+- contracts
+- report_with_block
+plan_check:
+  tested: a7895a012133503ed234c742d39e6773170735df
+  markdown_sha256: 3b81c5f5a8b062b5f565e4d75dd3f38481dae16e125ec7a090d8d83eceb26607
+  review:
+    examined:
+    - plan.md phases contracts and report_with_block
+    - git diff f38708e..a7895a0 (changed paths)
+    - suite attempts
+    evidence:
+    - contracts/community-api.md and contracts.lock changed only through the helper
+      sync to 608fd4b
+    - tests/test_com.py adds only test_a_report_is_filed_even_when_a_block_exists_in_either_direction
+      covering both block directions (201) and unknown handle (404)
+    - no product code changed; full backend suite 516 passed
+    conclusion: Both phases are implemented as planned; no missing work.
+tested: a7895a012133503ed234c742d39e6773170735df
+configuration_specs_sha: f5fe6ff1a0b2a5b7f4d4dd002f5918adde619095
+local_attempts:
+- attempt: 4001f96607ac40ac
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: a7895a012133503ed234c742d39e6773170735df
+    contracts:
+      contracts:
+        community-api:
+          path: community-api.md
+          revision: 608fd4bfc594214484440f3a3d10935a9ca8d157
+          sha256: 17eea5a2410941a5f2133016cbf31ec34f389da1c040847bad82c0c971df4fe8
+      points:
+        COM-001/task-part: abd3dfa13e6e62d881ca05ee5148fea877425f76af141afcf65bf30a9b0095f8
+        COM-002/task-part: 6837957bfe15540e803db5f886d29b19b3d1c2dcb007c6b2c09e27a86a0fa0b0
+        COM-003/task-part: 727f2d8023dce4e3270666a3b342abc078d8f7b5331c89635540a807b4752d89
+        COM-004/task-part: dc43c6f848f85e7cc0af421b0aa6fbf84062c386b5392a34a9e51c27df008574
+        COM-005/task-part: 4bae05e9665b4a3b3eecc982035dbca93b5e1a495e0f444d3269ffa48d5a972c
+        COM-006/task-part: 6f6d63a2b0f266aebf17bc48596a347c5b009f549fd51b8b8ec5c5bb8030f82e
+        COM-007/task-part: de120a884f04b3f2fe4e8fe2aec1438078178bec61813eecaffcfedf0cdb1308
+        COM-008/task-part: 847af873a8f54ebbbd7c1c7d3a955f054b9de775c40a0159040379cd1de2c0a2
+        COM-009/task-part: 31ec00e17ba5daa1218b209bc4bd73bc766cc943a966b8db729d2ff08f046f3b
+        COM-010/task-part: 51da28c81451370cd92748a9b0f137a66f2da2e6914cff523d0876b704bbc7f1
+        COM-011/task-part: aa7b10675c789e4aecc8a58534a25633161e7cdd5e3cdda32857985f0adc103a
+        COM-024/task-part: 0f4a7e946143c946ee846fe8d78afd472864d05956d48e2cc38163cea023bcb7
+        COM-025/task-part: ce56820687a8040dce12c69d9be1d4d2ee5a9270e01ecbcb149556bfa34bb9dd
+        COM-026/task-part: 4ba0ea65e4cafb39e83bed1e9f1c2d3e003a581fba4ab2e2d94f06cfe631259a
+        COM-027/task-part: 37d2b290a34609bca56efc519a67e33fc67f1b4923f8c2d9fb5f7387f2d8ea4f
+        COM-028/task-part: e68ad1528546c79b4963b4066268286dad87eb13b2a67020db55265c489eb41a
+        COM-029/task-part: 2d66ffc82e72dd3552a81cd4188e0e51569d242fa8263bf1325c1abc7b0e1478
+        COM-030/task-part: 936ab57f5d104dd6020e10bb94e146d87d58e256c9ec61df4514cf17170e3c30
+        COM-031/task-part: 80023621ba1379670a57428ffc2942dad9d0350a90a860734b1e9e64a4f5a0a3
+        COM-032/task-part: 46f2a2c29ea724bfde5924ebb337ef8af3dd86f3c42e28ab81d2a31b24c99687
+        COM-033/task-part: 9b585100ae54fe5ea6fc9bafc734c70388642436118086e91de1aee85331310e
+        COM-034/task-part: d1ed979ee9b19bbf9bbb64556a95f4ed9a37b612bd3ec9a56c486c6d174685dc
+        COM-035/task-part: 695b03f8aed6c936448a08f4f33f803fe9ad7de4ee141d73a4f91ed060b4054f
+        COM-012/task-part: 83d3d87dca6a1553b4765098e89370631878a9b2bca1ef89be9d9d4cff60f0c4
+        COM-013/task-part: c483d02ce3e7f66e9a5c8d9fcdb0a4f6877a2585759cfc89ca75456089224adf
+        COM-014/task-part: eef2cee1df66074a4e9b0bbba386ad50c6681ac69bdcd8b783e1006f4b9b4920
+        COM-015/task-part: 78aa0260d01bdcaf3f6edb18ab5d22983497f42e0a979c21057a3c612a3fc5fd
+        COM-016/task-part: a8e12fdbf118f01cf514bb005f7d23d4c5582d195a2efcaa73d934be85ee45b2
+        COM-017/task-part: add4355c61b9d4002ea5ad306d8374f1b9df429058480bf1beb6c5accd21bb00
+        COM-018/task-part: 8ef5a7e6565a1c969466947d049ab86c78cc1c70df1f465c1ae6211abd7af60b
+        COM-019/task-part: ebe000ff882d3efa85f0e36cf686187b16de39ada2ceeb5b0a3a9ec90d3b400b
+        COM-020/task-part: 1a653eb3ee26e4ffeaaf5b996c444ab53cb87b77cd189f2fadc01ba1b3128284
+        COM-021/task-part: 0f27def0450835da4ec2597f52fe823b560279fb3b91e360c1d8fcf69274c0c5
+        COM-022/task-part: a174403c41d8d777eeee11e8237997785c973ead406f53b89f397fc98781e900
+        COM-023/task-part: 89d6a7477a434a4283afd2c2b7b396c7f993b69abcc7b077abca87922ea265a5
+        COM-036/task-part: ce157b88a8b987177ba3e69a24d348c85fb41525bf748ffa83200437dc3e5650
+        COM-037/task-part: a7fe84529e33da87fa835f539662416716e0a25dd6379a90178d58b917476504
+        COM-038/task-part: 05671abf0a2f03f4f791917fb5c239ab9325c9b2c25fb9b476e1f9c144f2f3f5
+        COM-039/task-part: 6c3c3c19beaecd635e131454a67cde818e97463a09a7678d59e3dee5db9a4af0
+        COM-040/task-part: 2aebf902761e1aa01858fae4dc62d620fe1ce7bfd5632413561e4fa74113965a
+        COM-053/task-part: fa81f73b5648264890221e42dfac4a1de2f48cf910e108b973a0e574e39ec165
+        COM-054/task-part: 688d40b12bbee4c293331b44a05ed404947caabfe2375275e132ff870e964602
+        COM-055/task-part: b1372cb49c5942446a02432d77e5ffcacbba574e7af8f46d9e92655d4d8e8a85
+        COM-056/task-part: 0c46a387564cbc2a109b14f68a79450083e7571fd2e3a6b21c820bceebc9fb4b
+        COM-042/task-part: 1155ffbc7303b18aaf4a40e718e921d85a49c1f78aa06eef9b156e69a32bdcc6
+        COM-043/task-part: 6a600fca3733ceb4558390ca669eca890c143b649f7e2dbbd7e66dd0fea10803
+        COM-044/task-part: c957ba7d41d27567825b7b2ae799e412846bb8009026a46dd960c3a6eaeeb8b6
+        COM-045/task-part: 97f07884542362377306dbbe3109ee608b33d53a64d3b64baec9d3dbc9c61051
+        COM-046/task-part: 361cfd34256a72706a36ad7094a40a6c2ea88d9b22ed3699fda64c89aa7c88fb
+        COM-047/task-part: 1ce819cf8233cbe0d2e96e58a67f835e0b13387dadd01637ff18ec5bb4f840db
+        COM-048/task-part: 63c083368e1afc9b33b8cad396e435d6691fb85a344bf37aab0ea75aee4c17e9
+        TASK/phase-contracts: bf60306be8454872d7221726bdab75f0df78c71f0219c52ddb86dff663455440
+        TASK/phase-report_with_block: f29fb3955b9cf34f7b57def4190912bd7556c2920a3360de83da75baa577589b
+    environment: {}
+  reports:
+    junit-0.xml: fa21aeceb384e6079920601060d6db7db2bc84b9e18a70821e4867de2cdb2e84
+  log: d0d07284e3fdba5f1cb3e392ecc351e9416c4dde94ffba7cf98c9ce8b293ef82
+  specs_sha: f5fe6ff1a0b2a5b7f4d4dd002f5918adde619095
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T09-fitos-backend/224e5bc7857e3682449022baf0f0da76b9618c58cf45b2e5e9898058d70ea865/4001f96607ac40ac
