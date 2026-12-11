@@ -1,0 +1,19 @@
+findings:
+- id: fitos-backend-T01-Fc55fc8d89ef144f087b63f61a35b508d
+  summary: 'community-api: 422 invalid_handle {code} collides with the error body
+    key code'
+  evidence: 'contracts/community-api.md Handles table says 422 invalid_handle {code}
+    with code in length|format|reserved, but the shared body is {error:{code,...}},
+    so a second code key is impossible. Backend uses {error:{code:''invalid_handle'',
+    reason:''length|format|reserved''}} (precedent: session-api invalid_set {reason}).
+    Web task COM-063 must read error.reason; contract text should be corrected in
+    a proposal review.'
+  repo: fitos-backend
+  task: T01
+  source: 6b789c6db5f7604d39782bc2056a07248274df43
+  affected:
+  - - T03
+    - fitos-web
+  blocks: false
+  actor: Igor Ibañez
+  phase: community_api
