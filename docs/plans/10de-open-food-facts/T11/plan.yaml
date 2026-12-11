@@ -376,7 +376,7 @@ review:
     decision: adapt
   - finding: fitos-web-T10-F79b63127d4c24f2693af6846960424fe
     decision: adapt
-state: planned
+state: implementing
 dependencies:
   T10:
     repo: fitos-backend
