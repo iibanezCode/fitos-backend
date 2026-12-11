@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from uuid import UUID
+from app.history.schemas import HistorySession
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -113,3 +114,16 @@ class FinishEnvelope(BaseModel):
 class LastTimeResponse(BaseModel):
     sets: list[FinishedSetResponse]
     performed_at: datetime
+
+
+class CardioSummary(BaseModel):
+    kind: str
+    duration_s: int
+    distance_km: float | None
+    entries: int
+    pace_s_per_km: int | None
+
+
+class CardioEnvelope(BaseModel):
+    session: HistorySession
+    summary: CardioSummary

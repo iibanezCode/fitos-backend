@@ -8,9 +8,12 @@ class HistoryItem(BaseModel):
     started_at: datetime
     routine_name: str
     free: bool
+    kind: str
     duration_s: int
-    sets: int
-    volume_kg: float
+    sets: int | None
+    volume_kg: float | None
+    distance_km: float | None
+    pace_s_per_km: int | None
 
 
 class HistoryPage(BaseModel):
@@ -34,6 +37,19 @@ class HistoryExercise(BaseModel):
     sets: list[HistorySet]
 
 
+class HistoryEntry(BaseModel):
+    exercise_id: UUID
+    slug: str | None
+    name: str
+    custom: bool
+    archived: bool
+    duration_s: int | None
+    distance_km: float | None
+    avg_hr: int | None
+    notes: str | None
+    pace_s_per_km: int | None
+
+
 class HistorySession(BaseModel):
     id: UUID
     routine_id: UUID | None
@@ -41,10 +57,14 @@ class HistorySession(BaseModel):
     free: bool
     started_at: datetime
     finished_at: datetime
+    kind: str
     duration_s: int
-    sets: int
-    volume_kg: float
+    sets: int | None
+    volume_kg: float | None
+    distance_km: float | None
+    pace_s_per_km: int | None
     exercises: list[HistoryExercise]
+    entries: list[HistoryEntry]
 
 
 class SessionEnvelope(BaseModel):

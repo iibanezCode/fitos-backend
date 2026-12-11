@@ -5,6 +5,7 @@ from sqlalchemy import and_, func, select
 
 from app import clock
 from app.history.service import duration, rounded, visible
+from app.workouts.cardio import cardio_figures
 from app.models import WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet
 
 
@@ -49,8 +50,13 @@ def todays_sessions(db, member):
         WorkoutSession.started_at >= start,
         WorkoutSession.started_at < end,
         *visible()).order_by(WorkoutSession.started_at.asc(), WorkoutSession.id.asc())).all()
-    return [dict(id=row.id, started_at=clock.aware(row.started_at), routine_name=row.routine_name,
-                 duration_s=duration(row)) for row in rows]
+    cardio = cardio_figures(db, [row.id for row in rows if row.kind == 'cardio'])
+    result = []
+    for row in rows:
+        length, distance, _ = cardio.get(row.id, (0, None, None)) if row.kind == 'cardio' else (duration(row), None, None)
+        result.append(dict(id=row.id, started_at=clock.aware(row.started_at), routine_name=row.routine_name,
+                           kind=row.kind, duration_s=length, distance_km=distance))
+    return result
 
 
 def training_progress(db, member):

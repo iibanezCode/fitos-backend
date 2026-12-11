@@ -31,3 +31,12 @@ def test_openapi_describes_the_free_session_shapes():
     schemas = app.openapi()['components']['schemas']
     assert {'routine_id', 'routine_name', 'free'} <= set(schemas['DraftResponse']['properties'])
     assert {'name'} <= set(schemas['StartDraft']['properties']) and {'name'} <= set(schemas['SaveDraft']['properties'])
+
+
+def test_openapi_describes_the_cardio_session_route():
+    document = app.openapi()
+    route = document['paths']['/api/sessions/cardio']['post']
+    assert {'201', '422'} <= set(route['responses'])
+    schemas = document['components']['schemas']
+    assert {'session', 'summary'} == set(schemas['CardioEnvelope']['properties'])
+    assert {'kind', 'duration_s', 'distance_km', 'entries', 'pace_s_per_km'} == set(schemas['CardioSummary']['properties'])

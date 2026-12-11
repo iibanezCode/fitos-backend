@@ -108,7 +108,7 @@ def test_today_s_sessions_follow_the_local_day(member_client, fake_clock, engine
     at(engine, tomorrow['session']['id'], datetime(2026, 1, 1, 23, 0, tzinfo=timezone.utc))
     items = member_client.get(TODAY).json()
     assert [item['id'] for item in items] == [midnight['session']['id'], midday['session']['id']]
-    assert all(set(item) == {'id', 'started_at', 'routine_name', 'duration_s'} for item in items)
+    assert all(set(item) == {'id', 'started_at', 'routine_name', 'kind', 'duration_s', 'distance_km'} for item in items)
     assert profile(member_client, timezone='Europe/Helsinki').status_code == 200
     items = member_client.get(TODAY).json()
     assert [item['id'] for item in items] == [before['session']['id'], midnight['session']['id'],

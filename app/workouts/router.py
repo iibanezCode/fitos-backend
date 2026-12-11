@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
 from app.security.csrf import csrf_dependency
+from app.progress.measurements import raw_body
 from app.workouts import service
-from app.workouts.schemas import DraftEnvelope, StartDraft, SaveDraft, FinishRequest, FinishEnvelope, LastTimeResponse
+from app.workouts.schemas import DraftEnvelope, StartDraft, SaveDraft, FinishRequest, FinishEnvelope, LastTimeResponse, CardioEnvelope
 
 router = APIRouter(prefix='/api', tags=['workouts'], dependencies=[Depends(csrf_dependency)])
 
@@ -45,6 +46,12 @@ def discard(member=Depends(current_member), db: Session = Depends(get_db)):
                         422: {'description': 'Invalid completed set'}})
 def finish(data: FinishRequest, member=Depends(current_member), db: Session = Depends(get_db)):
     return service.finish(db, member, data)
+
+
+@router.post('/sessions/cardio', response_model=CardioEnvelope, status_code=201,
+             responses={422: {'description': 'Invalid entry, name, start or exercise'}})
+def log_cardio(raw=Depends(raw_body), member=Depends(current_member), db: Session = Depends(get_db)):
+    return service.log_cardio(db, member, raw)
 
 
 @router.get('/exercises/{exercise_id}/last-time', response_model=LastTimeResponse,
