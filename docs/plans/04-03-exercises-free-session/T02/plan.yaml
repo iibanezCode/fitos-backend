@@ -276,7 +276,7 @@ review:
   decisions:
   - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -354,4 +354,97 @@ phase_reviews:
     fingerprint: f0c9a899b4d5a286e0238e82723fc61f46a5535e13c641893aa5d1b46545137a
     review: *id001
 markdown_sha256: df548a43dd4a929755085e70f5a2386b7482cf086a9ab6d0e9269d90b01ff2c7
-completed_phases: []
+completed_phases:
+- exercise_api
+- privacy
+- response_shapes
+plan_check:
+  tested: a73cfd933060e8bc91ee19a195e0a4a244cb2556
+  markdown_sha256: df548a43dd4a929755085e70f5a2386b7482cf086a9ab6d0e9269d90b01ff2c7
+  review:
+    examined:
+    - plan.md and plan.yaml phases exercise_api, privacy, response_shapes
+    - diff of commit a73cfd9 (app/catalog, routines, workouts, history, progress,
+      ai, tests, contracts.lock)
+    - suite attempt b1f5b36421c747f8 (complete) and the local full run of 423 passed
+    evidence:
+    - 'exercise_api: app/catalog/service.py + router + schemas implement picker, library
+      (source/archived/422), create with validation and duplicate rules (catalog and
+      own, archived included, IntegrityError handled in create and update), PUT with
+      404/409 catalog/409 archived/422/409 duplicate order and name_key recompute,
+      GET one with string ids, DELETE/restore guards with 501 for the owner; tests/test_exc.py
+      has one non-parametrized test per case EXC-003..EXC-012, EXC-014 with the D15
+      names; test_rtn.py and test_rtn_openapi.py updated to the new picker shape and
+      routes'
+    - 'privacy: routines.save and workouts.save validate ids with scope(member) giving
+      422 unknown_exercise; last_time and progress exercise_progression give 404 for
+      a foreign or unknown exercise (test_ses.py asserts updated 204 to 404); read_tools.find_exercise
+      and action_proposals._routine filter by owner and exclude archived; turn.py
+      prompt text updated; EXC-010 and EXC-022 tests cover these'
+    - 'response_shapes: slug nullable plus custom and archived in routine, draft,
+      finished and History exercise schemas and services; EXC-013 asserts them and
+      the rename across routine, draft, session detail, records and progression'
+    - 'Deviation from plan decision 7: only contracts/exercises-api.md and its contracts.lock
+      entry were added (the harness synchronizes and owns exactly those files and
+      blocks if they are edited); the copies of routines-api, session-api and history-api
+      and their lock entries were left unchanged, so test_auth_contract still passes.
+      No behavior is untested because of it.'
+    conclusion: All three phases are implemented and tested as planned; the full suite
+      passes (423 tests). The only departure from the plan is not updating the routines/session/history
+      contract copies and lock entries, since the harness owns the synchronized contract
+      files and only exercises-api is pinned by this task's contract points.
+tested: a73cfd933060e8bc91ee19a195e0a4a244cb2556
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: b1f5b36421c747f8
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: a73cfd933060e8bc91ee19a195e0a4a244cb2556
+    contracts:
+      contracts:
+        exercises-api:
+          path: exercises-api.md
+          revision: 877ed140cb5cca1624d38586fec707a289180a89
+          sha256: 0e4a35d7e519970a6bd5806fc32bcb62f5cbe95e0a090fa82f6511328cbb4968
+      points:
+        EXC-003/task-part: 53436893629b51adb0c8cf9068ef369458e4980e9a1a6a26c857cd2c04f90e4e
+        EXC-004/task-part: 8f15a31c1206d01a1e547f6b5a6885582efbb2c21261bcaaf72896da1436509e
+        EXC-005/task-part: 81570b97b19714608cc2d65bebb916ef03a679a8a04b4a6cd31fc7e0b78ca2f0
+        EXC-006/task-part: e5053fc0f2836aea72fddb396460393a749eb376d9d6e020478cf01ef27dfec4
+        EXC-007/task-part: 3d5ac978a2accd14866698ce0be91f93bb7a335491f2bdd399301c02427d95f9
+        EXC-008/task-part: 519878f882dd6b680218fe92b31f0dba489db6418a807ec0ef9e27bb8201cd0e
+        EXC-009/task-part: 80c40459a6627c95125fb574f18a05ea18ee0c763ae241365e20c900d878d502
+        EXC-010/task-part: a4562af686bdad22ddadc16b870eb82cb9dbeb9089eab0bf052b035bbadcc895
+        EXC-011/task-part: 8e16b2361d6d00dd62aed03b19e391f63bd3cd9c0b36c785b06d5b64476e02e1
+        EXC-012/task-part: bed3def576676effbe7d1ff4d1a25fda420fc1b8bae9605db90397c0f87d6c22
+        EXC-014/task-part: b466e1d066f68b184d1151085ac36b87cf05577968146973ade94629f0d93d08
+        EXC-013/task-part: 64c3e874b9d5843fae1102bb813fed57986c4a6003d81f596129becaacb9b65a
+        EXC-022/task-part: 37a4adc97abec1b5050774dbbabb18ec888686ff91b6ae98a9a0574a613d2c81
+        TASK/phase-exercise_api: f39b6dd3d3dd071ae611c63c1e1307fdb343b7cdd90628d0b1712962a8afc8fa
+        TASK/phase-privacy: b884b5f5365c9da2f044c6980f8aae637a391301fd7d372ab8d2e42d1f252adf
+        TASK/phase-response_shapes: 19c97640b4c1a318e75d4b4393d31985e0d751cd01979c7f0349afbceecf71d0
+    environment: {}
+  reports:
+    junit-0.xml: e8acac556a01e02ca18e94af469443450dc5b9be8a95401500b6b95a784530d3
+  log: 7846c70bc5f162e6d96745070a598678a67530b1e3db526973f72034e23fc36d
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-04-03-exercises-free-session-T02-fitos-backend/ff57f4ea05940a558ab339a0291931763e440bc57e892beda3d735fb9a7f42db/b1f5b36421c747f8
