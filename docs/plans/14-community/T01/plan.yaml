@@ -1,0 +1,270 @@
+phases:
+- id: schema
+  goal: Add community_profiles and community_audit_events without touching existing
+    rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0013_weekly_session_target; neither community_profiles nor community_audit_events
+    exists; members and every other table may hold rows.
+  transformation: Upgrade to 0014_community_profile creates two new empty tables,
+    community_profiles (id, member_id unique FK to members, pseudonym, handle nullable
+    unique, handle_changed_at, bio, four visibility columns default private, created_at,
+    updated_at) and community_audit_events (id, event, at, actor); no existing row
+    is read or rewritten, so every member starts with no profile row (no handle, everything
+    private). Downgrade drops both tables and their data, which is for development
+    only.
+  paths:
+  - alembic/versions/0014_community_profile.py
+  - app/models.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_community_profile_migration_keeps_existing_data
+- id: seed_reset
+  goal: Make the demo seed reset delete community profiles of demo members
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_covers_every_table_with_a_member_id
+- id: community_api
+  goal: Handle and own-profile routes, validation, visibility rules, public flag,
+    initials and the visibility audit event as the community-api contract
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/config.py
+  - app/community/__init__.py
+  - app/community/service.py
+  - app/community/schemas.py
+  - app/community/router.py
+  - app/main.py
+  tests:
+  - tests/test_com.py
+- id: contract
+  goal: Pin community-api at 28c6796 and check the routes appear in OpenAPI
+  review_depends_on:
+  - community_api
+  changes_data: false
+  paths:
+  - contracts/community-api.md
+  - contracts.lock
+  - tests/test_com.py
+  artifacts:
+  - repo: fitos-docs
+    path: contracts/community-api.md
+    commit: 28c6796ee135c001aa48accce7aa4f9d0f0a5f2a
+  tests:
+  - tests/test_auth_contract.py
+- id: com_tests
+  goal: The eleven COM case tests against the real routes
+  review_depends_on:
+  - community_api
+  changes_data: false
+  paths:
+  - tests/test_com.py
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_handle_is_set_and_stored_in_lowercase
+verification_parts:
+- case: COM-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_handle_is_set_and_stored_in_lowercase
+- case: COM-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_invalid_handle_is_rejected
+- case: COM-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_taken_handle_is_refused_without_regard_to_case
+- case: COM-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_handle_changes_once_every_30_days
+- case: COM-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_every_field_is_private_by_default
+- case: COM-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_profile_and_its_visibility_are_saved
+- case: COM-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_invalid_profile_is_rejected
+- case: COM-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_public_profile_flag_is_off_by_default
+- case: COM-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_public_visibility_needs_the_flag
+- case: COM-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_visibility_change_is_audited
+- case: COM-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_avatar_is_generated_initials
+regression:
+- COM-001
+- COM-004
+- COM-009
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: 14-community
+revision: 39f99acd66da0c690c1a9c511103d0258babec98
+base: dab6fc2be91f7a705df45c50c917e527cf5f8c76
+agreement: ee9dff188d8bd6cf3ab1d8f55f9f4bb2443867ea5a538521f254382433571477
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: Handle, community profile and visibility with the public flag
+  cases:
+  - COM-001
+  - COM-002
+  - COM-003
+  - COM-004
+  - COM-005
+  - COM-006
+  - COM-007
+  - COM-008
+  - COM-009
+  - COM-010
+  - COM-011
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (sha256 7d561377... and 11104cb2...) for phases schema,
+    seed_reset, community_api, contract, com_tests
+  - delta_COM.md COM-001..COM-011 (COM-R01, COM-R02) at fitos-docs 39f99ac
+  - contracts/community-api.md at 28c6796 (Handles, Own profile and visibility sections)
+  - decisions.md D02, D06, D12, D13, D17, D19, D20, D29 and the propose.yaml task
+    split T01..T04
+  - 'fitos-backend at dab6fc2: alembic 0013, app/models.py, app/errors.py, app/config.py,
+    app/main.py, app/seed_demo.py reset, tests/test_dem.py, tests/test_migrations.py,
+    tests/test_auth_contract.py, contracts.lock, csrf_dependency usage'
+  evidence:
+  - 'Cases: verification_parts lists COM-001..COM-011 with names test_<title snake
+    case> in classname tests.test_com, as D13 requires; the com_tests phase describes
+    the assertions per case and they match each Given/When/Then (COM-004 dates 01-01,
+    01-05, 01-20, 02-04 and 429 available_from 2026-02-04; COM-007 161-char bio and
+    ''everyone''; COM-009 flag off/on; COM-010 exactly one visibility_changed with
+    at and actor; COM-011 MJ/A/Z/A-acute and no photo route).'
+  - 'Contract: PUT /community/handle, GET/PUT /community/profile, error codes (invalid_handle
+    length/format/reserved, handle_taken 409, handle_change_too_soon 429, invalid_profile
+    too_long/invalid_value, public_profile_disabled 422), first set not counted as
+    a change, same handle is 200 no-op, bio trimmed and empty stored as null, row
+    created on first write and never on read, own-profile shape and the initials rule
+    are all reflected in plan decisions 1-9. 429 rate_limited, preview, GET /community/profiles/{handle},
+    friend requests and blocks are explicitly out of scope and belong to T02..T04
+    (COM-022 rate limit and COM-020 preview are T03 cases), consistent with propose.yaml.'
+  - Decision 8 (own GET returns the stored value, a stored public acts as friends
+    only in the viewer projection) is compatible with the contract sentence 'a stored
+    public behaves as friends' since projection is T03. Decision 3 (field name visibility.<key>)
+    fills a gap the contract leaves open and is declared locally.
+  - 'Data changes: schema phase has changes_data true with previous_states (head 0013,
+    tables absent), transformation (two new empty tables, no existing row read or
+    rewritten, members start with no profile, downgrade drops both tables for development),
+    paths alembic/versions/0014_community_profile.py and tests/test_migrations.py,
+    and a linked test test_community_profile_migration_keeps_existing_data that checks
+    existing rows, single head, unique handle index and downgrade/upgrade round trip.
+    This follows the repo''s existing pattern in tests/test_migrations.py (0013 test).
+    The other phases only add code and tests; seed_reset changes only the reset delete,
+    not seed data.'
+  - 'Pinned code: test_reset_covers_every_table_with_a_member_id greps seed_demo.py
+    for delete(<Model>) for every table with member_id, so community_profiles needs
+    the delete, which the plan adds before the Member delete; community_audit_events
+    has no member_id so it needs none (and is intentionally untraceable, D29). Existing
+    head assertions in test_migrations.py (two places with 0013) are listed to be
+    updated to 0014. contracts.lock has the entries/sha256 format the contract phase
+    extends, and test_contract_copies_match_the_lock checks the copy; the auth POST-path
+    test only looks at /api/auth and the new routes are PUT/GET, so it is unaffected.
+    csrf_dependency and current_member exist and are the pattern used by other routers.'
+  conclusion: 'The plan covers COM-001..COM-011, community-api (handle and own-profile
+    part) and the cited decisions, and declares its single persisted-data change (new
+    tables community_profiles and community_audit_events, migration 0014) with previous
+    state, transformation and tests. No blocking findings. Non-blocking notes: the
+    relative precedence between invalid_profile and public_profile_disabled when a
+    request has both is not stated (the contract does not fix it), and ''public''
+    stored while the flag is later turned off is only handled in T03. Limits: I reviewed
+    the plan text against pinned sources; no implementation exists yet, and I did
+    not run anything.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 3451a9d58b3b25eb6ccbccdd0e73ef19b34ca43c1def6db58cd13180abb88148
+    review: *id001
+  seed_reset:
+    fingerprint: 98cd6b277014602c57deb51f5bbec08395429df3b132a1caf76ff1d911bc3488
+    review: *id001
+  community_api:
+    fingerprint: 42e86845eaff3527fef8c6e40704277db428979d526299e339c5c09aefafac60
+    review: *id001
+  contract:
+    fingerprint: be5e0ca32e7176977b0d32fa7ac782cc48841ba40c90465d190103777a02e608
+    review: *id001
+  com_tests:
+    fingerprint: 79d69070c2f3fc8f93bf980fbb3c42580b111adb646cddada9b464766c8b9c91
+    review: *id001
+markdown_sha256: 11104cb246f68e7e0676bd306f89fc653c9f2e77607ade0ea284177ede3dbda7
+completed_phases: []
