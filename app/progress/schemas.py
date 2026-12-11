@@ -128,3 +128,17 @@ class VolumeWeek(BaseModel):
 
 class VolumeResponse(BaseModel):
     weeks: list[VolumeWeek]
+
+
+class CardioWeek(BaseModel):
+    week_start: date
+    sessions: int
+    duration_s: int | None
+    distance_km: float | None
+
+
+class CardioProgress(BaseModel):
+    weeks: list[CardioWeek]
+    sessions: int
+    duration_s: int | None
+    distance_km: float | None

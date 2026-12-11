@@ -38,3 +38,10 @@ def test_openapi_describes_the_records_routes():
     assert {'200', '404'} <= set(paths['/api/progress/exercises/{exercise_id}']['get']['responses'])
     schemas = app.openapi()['components']['schemas']
     assert set(schemas['RecordsResponse']['properties']) == {'exercises', 'best_session', 'longest_streak_weeks'}
+
+
+def test_openapi_describes_the_cardio_progress_route():
+    paths = app.openapi()['paths']
+    assert '200' in paths['/api/progress/cardio']['get']['responses']
+    assert set(app.openapi()['components']['schemas']['CardioProgress']['properties']) == {
+        'weeks', 'sessions', 'duration_s', 'distance_km'}

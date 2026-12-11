@@ -282,3 +282,120 @@ def test_weekly_volume_covers_twelve_weeks(member_client, engine):
     assert by[week_monday(2).isoformat()] == {'week_start': week_monday(2).isoformat(), 'sessions': 2, 'volume_kg': 600.0}
     assert by[week_monday(0).isoformat()]['sessions'] == 1 and by[week_monday(0).isoformat()]['volume_kg'] == 100.0
     assert by[week_monday(1).isoformat()] == {'week_start': week_monday(1).isoformat(), 'sessions': 0, 'volume_kg': 0.0}
+
+
+def cardio_on(client, engine, day, entries, hour=10):
+    """Insert a finished cardio session on `day`; entries are (slug, duration_s, distance_km)."""
+    from tests.test_his import add_cardio, email_of
+    started = datetime.combine(day, time(hour, 0), tzinfo=MADRID).astimezone(timezone.utc)
+    return add_cardio(engine, email_of(engine), [(slug, seconds, km, None, None) for slug, seconds, km in entries],
+                      started)
+
+
+def bench_id(client):
+    return next(e['id'] for e in client.get('/api/exercises', params={'q': 'Press banca'}).json()
+                if e['name'] == 'Press banca')
+
+
+def cardio_id(client, name='Correr'):
+    from tests.test_car import eid
+    return eid(client, name)
+
+
+def test_cardio_sessions_reach_the_weekly_target(member_client, engine):
+    sessions(member_client, engine, 1, 1)
+    cardio_on(member_client, engine, week_monday(1) + timedelta(days=2), [('running', 1800, 5)])
+    cardio_on(member_client, engine, week_monday(1) + timedelta(days=4), [('walking', 1800, 3)])
+    assert member_client.get(TARGET).json()['sessions_per_week'] == 3
+    assert streak(member_client) == {'current_weeks': 1, 'best_weeks': 1}
+
+
+def test_deleting_a_cardio_session_recomputes_the_streak(member_client, engine):
+    sessions(member_client, engine, 1, 1)
+    gone = cardio_on(member_client, engine, week_monday(1) + timedelta(days=2), [('running', 1800, 5)])
+    cardio_on(member_client, engine, week_monday(1) + timedelta(days=4), [('walking', 1800, 3)])
+    assert streak(member_client) == {'current_weeks': 1, 'best_weeks': 1}
+    assert member_client.delete(f'/api/sessions/{gone}', headers=headers(member_client)).status_code == 204
+    assert streak(member_client) == {'current_weeks': 0, 'best_weeks': 0}
+
+
+def test_cardio_days_are_active_days(member_client, engine, fake_clock):
+    fake_clock.value = datetime(2026, 1, 16, 12, 0, tzinfo=timezone.utc)
+    lifted(member_client, engine, week_monday(0), {bench_id(member_client): [(100, 5)]})
+    cardio_on(member_client, engine, week_monday(0), [('running', 1800, 5)], hour=18)
+    cardio_on(member_client, engine, week_monday(0) + timedelta(days=2), [('walking', 1800, 3)])
+    body = member_client.get(TRAINING).json()
+    assert (body['sessions'], body['active_days']) == (3, 2)
+    assert body['volume_kg'] == 500.0
+
+
+def test_cardio_makes_no_records_and_no_progression(member_client, engine):
+    bench = bench_id(member_client)
+    strength = lifted(member_client, engine, week_monday(1), {bench: [(80, 5)]})
+    cardio_on(member_client, engine, week_monday(1) + timedelta(days=1), [('running', 1800, 5)])
+    records = member_client.get(RECORDS).json()
+    assert [e['exercise_id'] for e in records['exercises']] == [bench]
+    assert records['best_session']['session_id'] == strength
+    run = cardio_id(member_client)
+    created = member_client.post('/api/sessions/cardio', headers=headers(member_client),
+                                 json={'entries': [{'exercise_id': run, 'duration_s': 1800, 'distance_km': 5}]})
+    assert created.status_code == 201, created.text
+    assert 'new_records' not in created.json()['summary']
+    assert member_client.get(f'/api/progress/exercises/{run}').status_code == 404
+    assert [e['exercise_id'] for e in member_client.get(RECORDS).json()['exercises']] == [bench]
+
+
+def test_the_exercise_selector_lists_only_strength_exercises(member_client, engine):
+    bench = bench_id(member_client)
+    lifted(member_client, engine, week_monday(1), {bench: [(80, 5)]})
+    cardio_on(member_client, engine, week_monday(1) + timedelta(days=1), [('running', 1800, 5)])
+    run = cardio_id(member_client)
+    assert [e['exercise_id'] for e in member_client.get(EXERCISES).json()] == [bench]
+    assert member_client.get(f'/api/progress/exercises/{run}').status_code == 404
+    assert member_client.get(f'/api/progress/exercises/{bench}').status_code == 200
+
+
+def test_the_weekly_volume_does_not_switch_for_a_cardio_week(member_client, engine):
+    bench = bench_id(member_client)
+    for weeks_ago in range(4):
+        lifted(member_client, engine, week_monday(weeks_ago), {bench: [(10, 10)]})
+    for weeks_ago in range(4, 12):
+        cardio_on(member_client, engine, week_monday(weeks_ago), [('running', 1800, 5)])
+    weeks = member_client.get(VOLUME).json()['weeks']
+    assert len(weeks) == 12
+    by = {w['week_start']: w for w in weeks}
+    for weeks_ago in range(4):
+        assert by[week_monday(weeks_ago).isoformat()] == {
+            'week_start': week_monday(weeks_ago).isoformat(), 'sessions': 1, 'volume_kg': 100.0}
+    for weeks_ago in range(4, 12):
+        assert by[week_monday(weeks_ago).isoformat()] == {
+            'week_start': week_monday(weeks_ago).isoformat(), 'sessions': 0, 'volume_kg': 0.0}
+
+
+CARDIO = '/api/progress/cardio'
+
+
+def test_the_cardio_figures_cover_twelve_weeks(member_client, engine):
+    cardio_on(member_client, engine, week_monday(3), [('running', 1800, 5)])
+    cardio_on(member_client, engine, week_monday(3) + timedelta(days=2), [('walking', 1800, 3)])
+    cardio_on(member_client, engine, week_monday(1), [('elliptical', 2700, None)])
+    body = member_client.get(CARDIO).json()
+    assert [w['week_start'] for w in body['weeks']] == [week_monday(n).isoformat() for n in range(11, -1, -1)]
+    by = {w['week_start']: w for w in body['weeks']}
+    assert by[week_monday(3).isoformat()] == {'week_start': week_monday(3).isoformat(), 'sessions': 2,
+                                              'duration_s': 3600, 'distance_km': 8.0}
+    assert by[week_monday(1).isoformat()] == {'week_start': week_monday(1).isoformat(), 'sessions': 1,
+                                              'duration_s': 2700, 'distance_km': None}
+    others = [w for key, w in by.items() if key not in (week_monday(3).isoformat(), week_monday(1).isoformat())]
+    assert len(others) == 10 and all((w['sessions'], w['duration_s'], w['distance_km']) == (0, None, None)
+                                     for w in others)
+    assert (body['sessions'], body['duration_s'], body['distance_km']) == (3, 6300, 8.0)
+
+
+def test_without_cardio_the_figures_are_missing_and_not_zero(member_client, engine, client_factory):
+    assert client_factory().get(CARDIO).status_code == 401
+    sessions(member_client, engine, 1, 2)
+    body = member_client.get(CARDIO).json()
+    assert len(body['weeks']) == 12
+    assert all((w['sessions'], w['duration_s'], w['distance_km']) == (0, None, None) for w in body['weeks'])
+    assert (body['sessions'], body['duration_s'], body['distance_km']) == (0, None, None)
