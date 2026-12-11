@@ -204,7 +204,7 @@ review:
   decisions:
   - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T12:
     repo: fitos-backend
@@ -249,4 +249,82 @@ phase_reviews:
     fingerprint: 3d275e558920dfd150267849e515a8655967db5e967977c153f5c755c4e39684
     review: *id001
 markdown_sha256: 7ee6b00b96c6539b156ba5e058388c24502100d6c152455c750588b14535c655
-completed_phases: []
+completed_phases:
+- contracts
+plan_check:
+  tested: 3ccf686e27a5d857c019c52aab37be140aa942fe
+  markdown_sha256: 7ee6b00b96c6539b156ba5e058388c24502100d6c152455c750588b14535c655
+  review:
+    examined:
+    - reviewed plan.md
+    - git diff 7d15cd4..3ccf686 (changed_paths)
+    - contracts.lock and contracts/session-api.md
+    - suite attempt 273974aaf9fb44c9 junit-0.xml
+    evidence:
+    - Changed paths are exactly contracts.lock, contracts/session-api.md and the T13
+      plan docs; no code or test changed, as planned.
+    - Attempt contract pins session-api 0d58d41/070d9263... matching the plan.
+    - 'junit: tests=515 failures=0 errors=0 skipped=0, including test_a_member_starts_a_free_session
+      (SES-019 contract point) and the other SES tests.'
+    conclusion: The change matches the single contracts phase; no missing work and
+      no behavior change.
+tested: 3ccf686e27a5d857c019c52aab37be140aa942fe
+configuration_specs_sha: c245a9edd12214d28065ea72b532d4d864467cfc
+local_attempts:
+- attempt: 273974aaf9fb44c9
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 3ccf686e27a5d857c019c52aab37be140aa942fe
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: 0d58d41773dfa20d6985034888ef7d8e6ee5b23e
+          sha256: 070d9263059a33ba58c356a4e67bd902b15c32cd4712138847e3e1d464ddc69f
+        history-api:
+          path: history-api.md
+          revision: 877ed140cb5cca1624d38586fec707a289180a89
+          sha256: b1264b28832c319fd0ab70a454d4840eb575a4f2591ae66ad318306c6d683688
+      points:
+        SES-019/task-part: 080dc340edeacbaa8ffb39dd5a0e2bb0178510be58c3f7e5d05a40a10c604da9
+        SES-020/task-part: 1d8b6c7ea5aed544990822645cf8e32d4bb8bb260b75235a1238566408260ac3
+        SES-021/task-part: 3997f3ae84e81333853fad65e0fe2fe09380a85b4617f103f7e120b05d079927
+        SES-022/task-part: de69209c352b14408194e952b424cbdf26bb0604fe54fcd2ce6e4b50491db0a2
+        SES-023/task-part: 82e528629c3ae194b48f75dd01a0eebe03fb0c6818fa75f1d0b5ee5a9fd36972
+        SES-024/task-part: b8652021bf28042606452af3b3b986efb4d15f97a73eeacb657fad006bb36623
+        SES-025/task-part: a16382a7142acf9df6025db0d1bd5a024caa0c58da61b49b205a5d58cd5e46bd
+        SES-026/task-part: 35f0cf826211ce22dc4e399afdd35e460f9ff0f0a33c83ccf94873bce63d0cd6
+        SES-027/task-part: 8ebdfec62751354a884eb5cba50e354a5c9449a3ee4b9b97e6a6818e5681ae31
+        SES-028/task-part: f6c7e03343b923f9ff774d793f7dabd4b153e8ab0a1f291dd80290fa79bc9bef
+        SES-029/task-part: 1aaeeb6c93bba9294b17cb527e434a2249d134c96125b30439263b967323b95a
+        SES-030/task-part: 6b6a627587d0500698f323c2c816020ca77c887e3f369bc47579c04618c33c31
+        SES-031/task-part: 1c85b892cb17c54854e56dc588e231807c859242f7cc41a8defaadcc809423ed
+        SES-032/task-part: 80c5fbeb6e59fb960301878afc51d1ec8ac1ec275a78903148f65f2e1015786a
+        SES-033/task-part: 33281f8a458dd4517ea2d27813a005cea7499e5707c42f43304c9aead4bb3031
+        SES-034/task-part: 7f3637598be2c1f3462956ac3a6cf6d55d812b5acd9f8dbbb81753900ff0aa72
+        TASK/phase-contracts: 880ac8f594c2fe0a400d1a4e96c8456485485ee5a6d7d6eac4896ac1f9c404f7
+    environment: {}
+  reports:
+    junit-0.xml: ec090140b4892ae7538585753a585a8c5c23368a442b7b466db48ca9f7da47ef
+  log: 0ff8761e934839c1f6aafa535e23e7dbd1ce2d61f1b0a7cbe7e9f3dcd45376ce
+  specs_sha: c245a9edd12214d28065ea72b532d4d864467cfc
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-04-03-exercises-free-session-T13-fitos-backend/67ef001067275e4dcb1fb29ed73d469e0ffe35c0935955305f70a31e54aecd68/273974aaf9fb44c9
