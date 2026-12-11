@@ -96,7 +96,7 @@ task_definition:
   - EXC-001
   - EXC-002
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -163,4 +163,71 @@ phase_reviews:
     fingerprint: af42c63a8ab328fe3874dbd2884d7b626168fd4d943eb34963b11be4a43f6168
     review: *id001
 markdown_sha256: c18338a377e47e109259f5ac2284859b3a1e7ef25387a33e368f31035eeb8131
-completed_phases: []
+completed_phases:
+- schema
+- seed_reset
+plan_check:
+  tested: 4abd861084d178e047f56623a24c04c742ba4b51
+  markdown_sha256: c18338a377e47e109259f5ac2284859b3a1e7ef25387a33e368f31035eeb8131
+  review:
+    examined:
+    - reviewed plan.md and plan.yaml (phases schema, seed_reset)
+    - 'worktree diff: alembic/versions/0015_custom_exercises.py, app/models.py, app/name_key.py,
+      app/seed_demo.py, tests/test_exc.py, tests/test_dem.py, tests/test_migrations.py'
+    - 'full backend suite run: 382 passed'
+    evidence:
+    - 'schema: migration 0015 chains on 0014, adds member_id/kind/name_key/archived_at/created_at/updated_at,
+      backfills name_key, makes slug/muscle_group/equipment and workout_sessions.routine_id
+      nullable, replaces unique name index by plain index plus two partial unique
+      indexes; downgrade raises RuntimeError naming custom exercises and free sessions
+      before any change; tests.test_exc covers EXC-001 with existing data (literal
+      keys, 60 distinct keys, same name for two members, duplicate rejected incl.
+      archived, free session insert) and EXC-002 (round trip and refused downgrade
+      keeping rows and revision); test_migrations head assertions and index assertion
+      updated; single head 0015_custom_exercises'
+    - 'seed_reset: reset deletes Exercise rows of demo members after session and routine
+      exercises; test_reset_deletes_the_custom_exercises_of_demo_members runs it with
+      foreign_keys ON and checks others and catalog intact'
+    conclusion: 'Both phases are implemented as planned and tested; no missing work
+      found. Limits: SQLite only, PostgreSQL partial indexes not executed; pydantic
+      schemas and routine_id consumers deliberately left to T05 as planned.'
+    data_changes: []
+tested: 4abd861084d178e047f56623a24c04c742ba4b51
+configuration_specs_sha: c3ef291fd7eb42302ca5dd6d8c5c2ff001c42ec2
+local_attempts:
+- attempt: f8261b71dc694a9a
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 4abd861084d178e047f56623a24c04c742ba4b51
+    contracts:
+      contracts: {}
+      points:
+        EXC-001/task-part: 04b5df43fe252ad869a5f72dc70961d6c0faacef8e185425c7539e8eec7160ca
+        EXC-002/task-part: 5ef6b0f76aabdbf45e02c960606fead4ffd217b6fdb79d2533661d2ac0b1d67c
+        TASK/phase-schema: d43920478f141928f28381b2bbef4111c206f4c10ccbbe2d3a34f959b64f4f49
+        TASK/phase-seed_reset: e1d2df2670e7ed9e96f6057c27da15cd538351c63a034e57ee4968bf5312f20d
+    environment: {}
+  reports:
+    junit-0.xml: 3094d81a4b8f6b747257a6b08d3b83947c932309e2fbd34fd4348819a6090644
+  log: ca0531decc325d5ddf04ad040d8617a64b0df52222d4ee1b4da52205fe3286a1
+  specs_sha: c3ef291fd7eb42302ca5dd6d8c5c2ff001c42ec2
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-04-03-exercises-free-session-T01-fitos-backend/512af3f6c455b59f8985f7bc0f07d3d26e21936ef66cd8009e728f3d2b0738f7/f8261b71dc694a9a
