@@ -1,0 +1,281 @@
+phases:
+- id: routine_from_session
+  goal: Create a routine from a finished session (POST /sessions/{id}/routine)
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/routines/schemas.py
+  - app/routines/service.py
+  - app/routines/router.py
+  - app/main.py
+  - tests/test_rtn.py
+  - tests/test_rtn_openapi.py
+  - contracts.lock
+  - contracts/routines-api.md
+  tests:
+  - tests/test_rtn.py
+  - tests/test_rtn_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_free_session_is_saved_as_a_routine
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_the_routine_name_can_be_chosen
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_repeated_exercise_keeps_its_items
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_only_the_own_finished_sessions_can_become_routines
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_an_archived_exercise_does_not_block_the_routine
+verification_parts:
+- case: RTN-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_free_session_is_saved_as_a_routine
+- case: RTN-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_the_routine_name_can_be_chosen
+- case: RTN-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_repeated_exercise_keeps_its_items
+- case: RTN-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_only_the_own_finished_sessions_can_become_routines
+- case: RTN-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_an_archived_exercise_does_not_block_the_routine
+regression:
+- RTN-001
+- RTN-002
+- RTN-003
+- RTN-004
+- RTN-005
+- RTN-006
+- RTN-007
+- RTN-008
+- RTN-009
+- RTN-010
+- RTN-011
+- RTN-012
+- RTN-013
+- RTN-014
+- RTN-015
+- RTN-016
+- RTN-017
+- RTN-018
+- RTN-019
+schema: 1
+repo: fitos-backend
+task: T06
+proposal: 04-03-exercises-free-session
+revision: 6ef03ce3d832fb5ec54d3f40488e6dde7c06b018
+base: c4dd10dff93ae06e6e167cb3f12bef793350afc4
+agreement: e98a4d74e002327b5bd7014d2ecab6c3f01c58134749b5760adc53a727cfff9d
+task_definition:
+  id: T06
+  repo: fitos-backend
+  title: Save a finished session as a routine
+  depends_on:
+  - T05
+  cases:
+  - RTN-020
+  - RTN-021
+  - RTN-022
+  - RTN-023
+  - RTN-024
+review:
+  reason: Link the decision adapt to the blocking finding of EXC-008
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected:
+  - task: T02
+    repo: fitos-backend
+    reason: EXC-008 example data corrected
+    source: declared
+  - task: T03
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T04
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T05
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  - task: T06
+    repo: fitos-backend
+    reason: depends on T02, whose case EXC-008 example data was corrected
+    source: declared
+  decisions:
+  - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
+    decision: adapt
+state: implemented
+dependencies:
+  T05:
+    repo: fitos-backend
+    commit: 93a683ea42d83bb2efa392c23cb369677849cd7c
+    tested: 14f7ea39cb0a4f644c7c19e13bd37f1698fd0ef8
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md de T06 (fase routine_from_session, test_links, verification_parts,
+    regression)
+  - delta_RTN.md de la propose 04-03 (RTN-R04, RTN-020..RTN-024) y contrato routines-api
+    en 6ef03ce3 (ruta y seccion Routine from a session)
+  - 'fitos-backend c4dd10df: app/routines/{router,service,schemas}.py, app/workouts/service.py
+    (finish, ordered_exercises, ordered_sets), app/workouts/schemas.py, app/models.py,
+    app/errors.py, app/main.py, app/catalog/service.py (flags), tests/test_rtn.py,
+    tests/test_rtn_openapi.py, tests/test_auth_contract.py, contracts.lock'
+  - dependencia T05 (commit 93a683ea, tested 14f7ea39) y decision adapt sobre el hallazgo
+    de EXC-008 (dato de ejemplo, sin efecto en T06)
+  evidence:
+  - 'Cobertura: RTN-020 -> test_a_free_session_is_saved_as_a_routine; RTN-021 -> test_the_routine_name_can_be_chosen;
+    RTN-022 -> test_a_repeated_exercise_keeps_its_items; RTN-023 -> test_only_the_own_finished_sessions_can_become_routines;
+    RTN-024 -> test_an_archived_exercise_does_not_block_the_routine. Todos en classname
+    tests.test_rtn, suite default, un caso por test, y coinciden con verification_parts
+    y test_links. Esos nombres aun no existen en tests/test_rtn.py de la base, asi
+    que los crea la implementacion (esperado).'
+  - 'Contrato: plan.md decisiones 2-6 reproducen la seccion Routine from a session:
+    nombre recortado, vacio -> routine_name de la sesion con corte a 255, enviado
+    >255 -> 422 invalid_name, 404 para sesion ajena/borrada/borrador/inexistente,
+    un item por ejercicio de sesion en orden de position (repetidos incluidos), target_sets
+    = series completadas (max 20), target_reps = reps de la primera serie (max 100),
+    notes cortadas a 500, notes de rutina null, rutina activa, sesion intacta con
+    routine_id sin cambiar, repetir crea otra rutina, 201 con RoutineResponse.'
+  - 'Codigo: finish() (app/workouts/service.py) descarta series no completadas, exige
+    reps>=1 y al menos una serie completada (422 no_completed_set), y borra ejercicios
+    sin series; por tanto toda sesion terminada tiene >=1 ejercicio con >=1 serie
+    y reps>=1, de modo que la rutina siempre cumple min 1 item y target_reps>=1. El
+    limite de 40 ejercicios por sesion (app/workouts/schemas.py max_length=40) coincide
+    con RoutineInput max 40. Los limites inferiores y rellenos del plan solo protegen
+    filas anomalas.'
+  - 'Borrador: las sesiones borrador tienen finished_at nulo y draft_of establecido
+    (finish los pone a None), asi que el filtro finished_at no nulo + deleted_at nulo
+    + member_id cubre RTN-023. El router de rutinas ya esta incluido en app/main.py
+    (linea 34) y lleva csrf_dependency y prefijo /api; la ruta /sessions/{session_id}/routine
+    con UUID no choca con /sessions/draft.'
+  - 'Datos: la fase declara changes_data false; solo inserta filas en routines y routine_exercises
+    (modelos existentes, indice unico routine_id+position respetado al numerar position
+    desde 0) y no modifica sesiones ni esquema. No hay migracion ni transformacion
+    de datos previos; coincide con data_review.candidates vacio.'
+  - 'Contrato y lock: contracts.lock y contracts/routines-api.md figuran en paths
+    y el plan indica que los sincroniza el helper; test_contract_copies_match_the_lock
+    compara copia y lock, y plan.md lo cita junto con test_rtn_openapi como pruebas
+    a revisar. Dependencias: T05 es la unica dependencia y esta fijada; la fase no
+    depende de otras fases (review_depends_on vacio).'
+  - Regresion RTN-001..RTN-019 listada, mas suites test_auth_contract, test_ses*,
+    test_his*, test_exc*, test_dem, test_migrations.
+  conclusion: 'El plan cubre RTN-020..RTN-024 y el contrato routines-api para POST
+    /sessions/{id}/routine sin huecos detectados, con tests de nombres exactos, sin
+    cambios de datos persistidos no declarados y con dependencias coherentes. Sin
+    hallazgos bloqueantes. Observacion menor (no bloquea): app/main.py esta en paths
+    como ambito permitido aunque plan.md dice que no se toca. Limite de la revision:
+    lectura estatica del codigo fijado, no se ejecuto la suite.'
+phase_reviews:
+  routine_from_session:
+    fingerprint: 53e85e9e592469843831783f0966b12d50edd5fa47b34abb3a496d71387300e8
+    review: *id001
+markdown_sha256: 1e7515ea954d382ffa562da03eb336555d89393de411be8f0327d5ebf01c2097
+completed_phases:
+- routine_from_session
+plan_check:
+  tested: f41432b9c4e135b153572b6bb398b9db76ddd671
+  markdown_sha256: 1e7515ea954d382ffa562da03eb336555d89393de411be8f0327d5ebf01c2097
+  review:
+    examined:
+    - plan.md revisado y plan.yaml de T06
+    - commit probado f41432b (diff sobre c4dd10d)
+    - app/routines/{schemas,service,router}.py
+    - tests/test_rtn.py y tests/test_rtn_openapi.py
+    - contracts.lock y contracts/routines-api.md sincronizados por el helper
+    evidence:
+    - La ruta POST /api/sessions/{session_id}/routine esta en el router de rutinas;
+      el servicio from_session filtra por miembro, finished_at no nulo y deleted_at
+      nulo (404 not_found si no), recorta el nombre, usa routine_name de la sesion
+      si falta o esta en blanco, 422 invalid_name si supera 255.
+    - 'Items: un ejercicio de sesion por item en orden, target_sets = series completadas
+      acotado 1..20, target_reps = reps de la primera serie completada acotado 1..100,
+      notas cortadas a 500, notes de rutina null; no se llama a archived_ids; la sesion
+      no se modifica.'
+    - 'Los cinco tests RTN-020..RTN-024 existen con classname tests.test_rtn y nombres
+      exactos; mas un test OpenAPI extra. Suite completa: 497 passed. Ningun test
+      fija la revision antigua de routines-api, asi que no hizo falta adaptar tests
+      de lock; test_auth_contract pasa.'
+    - Sin migracion ni cambios de datos (changes_data false).
+    conclusion: La implementacion cubre todas las partes del plan y los cinco casos;
+      no se detecta trabajo pendiente. app/main.py no se modifico (estaba en paths
+      solo como ambito).
+tested: f41432b9c4e135b153572b6bb398b9db76ddd671
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: 2b574f7e0bd14124
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: f41432b9c4e135b153572b6bb398b9db76ddd671
+    contracts:
+      contracts:
+        routines-api:
+          path: routines-api.md
+          revision: 877ed140cb5cca1624d38586fec707a289180a89
+          sha256: a89c839cc1b17d080d7c7241583df803924925deaeb9bc807bedfa6e23f81ab8
+      points:
+        RTN-020/task-part: e5b5f7d78ca6b0d15f0719e6c512e0a056d5dbaa8bed21f66c9acd1edfac5ccf
+        RTN-021/task-part: 43ba30e738e68bbc72952b74f0402f690f8127f87abdf31b1cd470d65bf85cf5
+        RTN-022/task-part: c7fc51e6cd6950204812a86b073ca8c71556163a558f93d945469141ba045d0c
+        RTN-023/task-part: 7a0d75420c86a05333bb72bb5cabba498324392fb20cb263b7597d5aad2c3257
+        RTN-024/task-part: 929703b9f055c414db6b0a0e44c46043af0c511fb5ee47038d4a2beb2ebe0157
+        TASK/phase-routine_from_session: 3c20693f5d57f416565f2da14b9e3b01c263c0b57ab334cfa8cf6cfd1630bc92
+    environment: {}
+  reports:
+    junit-0.xml: 3a8aea12b66d4d72c00be764eaf2e7ba71991e06ab6ecb93ec67178b6bfc59f4
+  log: 836e9bea1c45ec153f8ffe8b1687df7e966b567c6646955c095deb19f62a885d
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-04-03-exercises-free-session-T06-fitos-backend/0f6325992f8763bc80f1520d653878d6d3126be3a2135148717247fd6682e65d/2b574f7e0bd14124

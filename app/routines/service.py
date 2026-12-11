@@ -2,7 +2,8 @@ from sqlalchemy import select, func, delete
 from app import clock
 from app.errors import ApiError
 from app.catalog.service import scope, flags, archived_ids
-from app.models import Exercise, Routine, RoutineExercise, WorkoutSession
+from app.models import (Exercise, Routine, RoutineExercise, WorkoutSession, WorkoutSessionExercise,
+                        WorkoutSessionSet)
 
 
 def owned(db, member, routine_id):
@@ -109,3 +110,29 @@ def list_routines(db, member, archived=False):
                               -r['last_performed_at'].timestamp() if r['last_performed_at'] else 0,
                               r['name'].casefold(), str(r['id'])))
     return result
+
+
+def from_session(db, member, session_id, name=None):
+    session = db.scalar(select(WorkoutSession).where(
+        WorkoutSession.id == session_id, WorkoutSession.member_id == member.id,
+        WorkoutSession.finished_at.is_not(None), WorkoutSession.deleted_at.is_(None)))
+    if session is None:
+        raise ApiError(404, 'not_found')
+    name = name.strip() if name is not None else ''
+    if len(name) > 255:
+        raise ApiError(422, 'invalid_name')
+    routine = Routine(member_id=member.id, name=name or session.routine_name[:255])
+    db.add(routine)
+    db.flush()
+    rows = db.scalars(select(WorkoutSessionExercise).where(
+        WorkoutSessionExercise.session_id == session.id).order_by(WorkoutSessionExercise.position))
+    for position, row in enumerate(rows):
+        done = list(db.scalars(select(WorkoutSessionSet).where(
+            WorkoutSessionSet.session_exercise_id == row.id, WorkoutSessionSet.completed.is_(True)
+        ).order_by(WorkoutSessionSet.position)))
+        reps = (done[0].reps or done[0].target_reps or 1) if done else 1
+        db.add(RoutineExercise(routine_id=routine.id, position=position, exercise_id=row.exercise_id,
+                               target_sets=min(20, max(1, len(done))), target_reps=min(100, max(1, reps)),
+                               notes=row.notes[:500] if row.notes else None))
+    db.commit()
+    return detail(db, routine)

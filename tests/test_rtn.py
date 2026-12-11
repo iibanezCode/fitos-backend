@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app import clock
-from app.models import (Member, Routine, RoutineExercise, WorkoutSession,
+from app.models import (Exercise, Member, Routine, RoutineExercise, WorkoutSession,
                         WorkoutSessionExercise, WorkoutSessionSet)
 from app.routines.snapshot import start_from_routine
 from tests.test_acc_profile import signed_in
@@ -210,3 +210,104 @@ def test_a_deleted_session_does_not_count_as_performed(member_client, engine, fa
         older.finished_at = fake_clock.now() - timedelta(days=1)
         db.commit()
     assert member_client.get('/api/routines').json()[0]['last_performed_at'] == value
+
+
+def ex_id(client, name):
+    return next(e['id'] for e in client.get('/api/exercises', params={'q': name}).json() if e['name'] == name)
+
+
+def finished(engine, member_email, name, items, clock_now, routine_id=None, finished_at=True):
+    """items: [(exercise_id, [(reps, completed)], note)]; returns the session id."""
+    with Session(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == member_email))
+        session = WorkoutSession(member_id=member.id, routine_id=routine_id, routine_name=name,
+                                 started_at=clock_now, finished_at=clock_now if finished_at else None)
+        db.add(session)
+        db.flush()
+        for position, (exercise_id, sets, note) in enumerate(items):
+            row = WorkoutSessionExercise(session_id=session.id, position=position,
+                                         exercise_id=UUID(exercise_id), notes=note)
+            db.add(row)
+            db.flush()
+            for index, (reps, completed) in enumerate(sets):
+                db.add(WorkoutSessionSet(session_exercise_id=row.id, position=index, weight_kg=60, reps=reps,
+                                         completed=completed))
+        db.commit()
+        return session.id
+
+
+def save_as_routine(client, session_id, **json):
+    return client.post(f'/api/sessions/{session_id}/routine', json=json or None, headers=headers(client))
+
+
+def member_email(engine):
+    with Session(engine) as db:
+        return db.scalar(select(Member.email))
+
+
+def test_a_free_session_is_saved_as_a_routine(member_client, engine, fake_clock):
+    bench, row, pendlay = (ex_id(member_client, n) for n in ('Press banca', 'Remo con barra', 'Press banca inclinado'))
+    session_id = finished(engine, member_email(engine), 'Pecho y espalda', [
+        (bench, [(5, True), (5, True), (9, False)], 'Calentar'), (row, [(8, True)], None), (pendlay, [(10, True)], None)],
+        fake_clock.now())
+    result = save_as_routine(member_client, session_id)
+    assert result.status_code == 201, result.text
+    routine = result.json()
+    assert routine['name'] == 'Pecho y espalda' and routine['archived'] is False and routine['notes'] is None
+    assert [(e['exercise_id'], e['target_sets'], e['target_reps'], e['notes']) for e in routine['exercises']] == [
+        (bench, 2, 5, 'Calentar'), (row, 1, 8, None), (pendlay, 1, 10, None)]
+    listed = next(r for r in member_client.get('/api/routines').json() if r['id'] == routine['id'])
+    assert listed['last_performed_at'] is None and listed['exercise_count'] == 3
+    with Session(engine) as db:
+        assert db.get(WorkoutSession, session_id).routine_id is None
+
+
+def test_the_routine_name_can_be_chosen(member_client, engine, fake_clock):
+    bench = ex_id(member_client, 'Press banca')
+    session_id = finished(engine, member_email(engine), 'Entreno 11 dic', [(bench, [(5, True)], None)], fake_clock.now())
+    assert save_as_routine(member_client, session_id, name='  Torso libre ').json()['name'] == 'Torso libre'
+    assert save_as_routine(member_client, session_id, name='   ').json()['name'] == 'Entreno 11 dic'
+    before = len(member_client.get('/api/routines').json())
+    result = save_as_routine(member_client, session_id, name='x' * 256)
+    assert result.status_code == 422 and result.json()['error']['code'] == 'invalid_name'
+    assert len(member_client.get('/api/routines').json()) == before
+
+
+def test_a_repeated_exercise_keeps_its_items(member_client, engine, fake_clock):
+    bench, row = ex_id(member_client, 'Press banca'), ex_id(member_client, 'Remo con barra')
+    session_id = finished(engine, member_email(engine), 'Repetido', [
+        (bench, [(5, True)], None), (row, [(8, True)], None), (bench, [(8, True), (8, True)], None)], fake_clock.now())
+    routine = save_as_routine(member_client, session_id).json()
+    assert [(e['exercise_id'], e['target_sets'], e['target_reps']) for e in routine['exercises']] == [
+        (bench, 1, 5), (row, 1, 8), (bench, 2, 8)]
+
+
+def test_only_the_own_finished_sessions_can_become_routines(member_client, client_factory, outbox, engine, fake_clock):
+    bench = ex_id(member_client, 'Press banca')
+    email = member_email(engine)
+    other = client_factory()
+    other.post('/api/auth/register', json={'email': 'b@example.com', 'password': 'long password'})
+    other.post('/api/auth/verify', json={'token': outbox.messages[-1][2]})
+    assert login(other, email='b@example.com').status_code == 200
+    foreign = finished(engine, 'b@example.com', 'Ajena', [(bench, [(5, True)], None)], fake_clock.now())
+    deleted = finished(engine, email, 'Borrada', [(bench, [(5, True)], None)], fake_clock.now())
+    draft = finished(engine, email, 'Borrador', [(bench, [(5, False)], None)], fake_clock.now(), finished_at=False)
+    with Session(engine) as db:
+        db.get(WorkoutSession, deleted).deleted_at = fake_clock.now()
+        db.commit()
+    for identity in (foreign, deleted, draft, uuid4()):
+        result = save_as_routine(member_client, identity)
+        assert result.status_code == 404 and result.json()['error']['code'] == 'not_found'
+    assert member_client.get('/api/routines').json() == []
+
+
+def test_an_archived_exercise_does_not_block_the_routine(member_client, engine, fake_clock):
+    custom = member_client.post('/api/exercises', json={'name': 'Remo propio'}, headers=headers(member_client)).json()['id']
+    session_id = finished(engine, member_email(engine), 'Con archivado', [(custom, [(10, True)], None)], fake_clock.now())
+    with Session(engine) as db:
+        db.get(Exercise, UUID(custom)).archived_at = fake_clock.now()
+        db.commit()
+    result = save_as_routine(member_client, session_id)
+    assert result.status_code == 201, result.text
+    item = result.json()['exercises'][0]
+    assert item['exercise_id'] == custom and item['archived'] is True and item['custom'] is True
