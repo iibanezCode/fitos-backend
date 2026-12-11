@@ -82,7 +82,7 @@ class _Failure(Exception):
         self.reason, self.retry = reason, retry
 
 
-def _attempt(path, params, config):
+def _attempt(path, params, config, validate=None):
     deadline = time.monotonic() + config['timeout']
     headers = {'User-Agent': config['user_agent'], 'Accept': 'application/json'}
     try:
@@ -111,6 +111,8 @@ def _attempt(path, params, config):
         data = None
     if not isinstance(data, dict):
         raise _Failure('error', False)
+    if status == 200 and validate is not None and not validate(data):
+        raise _Failure('error', False)
     if status == 404 and data.get('status') != 0:
         raise _Failure('error', False)
     if status != 200 and status != 404:
@@ -123,7 +125,7 @@ class _RateLimited(Exception):
         self.retry_after = retry_after
 
 
-def fetch_json(path, params=None):
+def fetch_json(path, params=None, validate=None):
     """GET one OFF document with the gate, one retry and backoff; returns the JSON object."""
     config = off_settings()
     with gate.lock:
@@ -132,7 +134,7 @@ def fetch_json(path, params=None):
     failure = None
     for attempt in (1, 2):
         try:
-            data = _attempt(path, params, config)
+            data = _attempt(path, params, config, validate)
         except _Failure as error:
             failure = error
             if not error.retry or attempt == 2:
