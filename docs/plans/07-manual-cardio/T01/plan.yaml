@@ -88,7 +88,7 @@ task_definition:
   - CAR-001
   - CAR-002
 review: {}
-state: planned
+state: implementing
 dependencies: {}
 independent_review: &id001
   examined:
