@@ -163,7 +163,7 @@ task_definition:
   - TRP-030
   - TRP-031
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T05:
     repo: fitos-backend
@@ -232,4 +232,91 @@ phase_reviews:
     fingerprint: 74d609f97c470e3719df2cf739bb5a229bc5eabfcb56c81433c721490f0f36cf
     review: *id001
 markdown_sha256: 9451cd1df6c2225b63f36caed04f93faadcdaa0c01f760945f7f1b2a5c3e933e
-completed_phases: []
+completed_phases:
+- week_streak
+- strength_only
+- cardio_route
+plan_check:
+  tested: 6bfe13154f4cadd035dcaf8f19a3bf2c4b7c9411
+  markdown_sha256: 9451cd1df6c2225b63f36caed04f93faadcdaa0c01f760945f7f1b2a5c3e933e
+  review:
+    examined:
+    - git diff 81ad015..6bfe131 de app/progress/{cardio,records,router,schemas}.py,
+      contracts/progress-api.md, contracts.lock, tests/test_trp.py, tests/test_progress_openapi.py
+    - plan.md revisado (fases week_streak, strength_only, cardio_route)
+    - delta_TRP.md casos TRP-022..027, 030, 031
+    - request.json (test_links, verification_parts, intento de suite completo)
+    evidence:
+    - 'week_streak: los tres tests insertan cardio con add_cardio; TRP-022 racha 1/1
+      con objetivo 3, TRP-023 borra por DELETE /sessions y racha 0/0, TRP-024 viernes
+      con sessions 3, active_days 2 y volume 500 (solo fuerza). Sin cambio de codigo,
+      como indica el plan.'
+    - 'strength_only: exercise_progression da 404 si kind==''cardio''; weekly_volume
+      filtra kind==''strength''. TRP-025 aserta records solo Press banca, best_session
+      de fuerza, POST /sessions/cardio 201 sin new_records en summary y 404 de la
+      progresion de Correr; TRP-026 selector solo Press banca, 404 Correr, 200 Press
+      banca; TRP-027 12 semanas, 8 de cardio con 0 sesiones y 0 kg, 4 de fuerza con
+      1 y 100 kg, igualdad de dict exacta (claves sin cambio).'
+    - 'cardio_route: cardio.py suma por semana de 12 semanas ascendentes, null cuando
+      no hay valor (nunca 0), redondeo con rounded, totales con mismas reglas; ruta
+      GET /progress/cardio con CardioProgress y test OpenAPI. TRP-030 aserta semanas
+      ascendentes, 2/3600/8.0, 1/2700/None, 10 semanas 0/None/None y totales 3/6300/8.0;
+      TRP-031 aserta 401 sin sesion, 12 semanas 0/None/None y totales 0/None/None.'
+    - contracts/progress-api.md y contracts.lock fijados a 3d1b7c3 con sha 98fc09ea...,
+      coincide con el contrato de la peticion; no quedan referencias a e9a8205 en
+      tests.
+    - classname tests.test_trp y los 8 nombres de test coinciden con test_links y
+      verification_parts; el intento de suite esta completo.
+    conclusion: Las tres fases estan implementadas y probadas; cada test hace las
+      aserciones del caso y del plan (incluido 401 en TRP-031); no falta trabajo ni
+      hay hallazgos.
+tested: 6bfe13154f4cadd035dcaf8f19a3bf2c4b7c9411
+configuration_specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+local_attempts:
+- attempt: 86300d6053bf4cb7
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 6bfe13154f4cadd035dcaf8f19a3bf2c4b7c9411
+    contracts:
+      contracts:
+        progress-api:
+          path: progress-api.md
+          revision: 3d1b7c30353b9948412d4f70759cd91ebdf96f38
+          sha256: 98fc09ea473fe1b69f3900dba37ebead0e797faeafca77a6335dd07214da7b48
+      points:
+        TRP-022/task-part: af5e39592e1e790a2dc46956c7820ab0dbdcb146f4f84f1d5434bbaf69af86c1
+        TRP-023/task-part: ad07e1bf32191d41b19bb9e79de7c78f768537645fe9192fcb963ef18e935d65
+        TRP-024/task-part: cd0cf85b1311ef601c5d2a0881b898a66bd2f44e285418f8a1e5fe327c0373a0
+        TRP-025/task-part: f458fa4afcbeb26f90e96df0ecff4c7b2e0ddb12e5ed6c8c17257bb381b9dc43
+        TRP-026/task-part: 68416c7145be5d1de46f8c21d4d2db3f31b75a41fb91f53b5e36370355bbd8e7
+        TRP-027/task-part: 0c38427ca3ea790bb99da64b4f56459a27979838594975d030439822d0419c8a
+        TRP-030/task-part: fd6d50d3cf8ba01c803df422e4f159d0aec7eae921d023a2bceefd6aa89ac746
+        TRP-031/task-part: 48ff750e02f025a5759a4813b3b1247dbc92ad03592e96ab2eaa608b8d08e39f
+        TASK/phase-week_streak: 754825604c51f699c75e35c8fa7c9dbc1686b1f22876f02c446c50fdb098e799
+        TASK/phase-strength_only: ce09bd6838a727980c927fe016b09054c87b7ae559e483c92722cd832d9ecef5
+        TASK/phase-cardio_route: 746b182336f05350c8992053c7963d89eeeb34faf1ac39dfca26d04acdd4ddc9
+    environment: {}
+  reports:
+    junit-0.xml: 4eff410b5f2221573ed1fd237a4da0d76f75ce95d1c6f9152408ab3016b744ee
+  log: 85e9a2aa8a64370273570e08683fc927c20e247a1d6f767da790c8c8f73a098b
+  specs_sha: 87b9a06063caf59841b7bfd63f33712449dc5fc1
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-07-manual-cardio-T06-fitos-backend/68a5caf4fa298edcf877c9acbd962759e95b0555a7e08d3a353d069d27eb18ac/86300d6053bf4cb7
