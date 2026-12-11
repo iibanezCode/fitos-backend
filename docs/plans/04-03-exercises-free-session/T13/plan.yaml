@@ -1,0 +1,330 @@
+phases:
+- id: contracts
+  goal: Vendor session-api at the agreement revision
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - contracts/session-api.md
+  - contracts.lock
+  tests:
+  - tests/test_ses.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_member_starts_a_free_session
+verification_parts:
+- case: SES-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_member_starts_a_free_session
+- case: SES-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_session_takes_the_given_name
+- case: SES-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_starting_from_a_routine_and_with_a_name_is_rejected
+- case: SES-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_starting_a_free_session_with_a_draft_conflicts
+- case: SES-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_the_name_of_a_free_draft_can_be_edited
+- case: SES-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_draft_takes_exercises_repeated_ones_included
+- case: SES-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_session_finishes_with_its_summary
+- case: SES-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_draft_without_completed_sets_cannot_finish
+- case: SES-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_stale_save_of_a_free_draft_conflicts
+- case: SES-028
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_a_free_draft_can_be_discarded
+- case: SES-029
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_free_sessions_count_in_the_week_and_the_volume
+- case: SES-030
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_free_sessions_count_towards_the_streak
+- case: SES-031
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_free_sessions_take_part_in_records
+- case: SES-032
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_history_lists_a_free_session_with_its_name
+- case: SES-033
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_ltima_vez_uses_free_sessions
+- case: SES-034
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ses
+    name: test_deleting_a_free_session_removes_its_figures
+regression:
+- SES-R05
+- SES-R06
+schema: 1
+repo: fitos-backend
+task: T13
+proposal: 04-03-exercises-free-session
+revision: 724a2aef157452f47ef547c2c857139542d46782
+base: 7d15cd4cd86c6be4c38b89bbd5e228532bda2dc3
+agreement: 14f25e8cdf67769262c6eda6bb4acff65bdd4d53a95c48a021cac2ee50320056
+task_definition:
+  id: T13
+  repo: fitos-backend
+  title: Pin session-api after the finish response clarification
+  depends_on:
+  - T12
+  addresses:
+  - T05
+  - T12
+  cases:
+  - SES-019
+  - SES-020
+  - SES-021
+  - SES-022
+  - SES-023
+  - SES-024
+  - SES-025
+  - SES-026
+  - SES-027
+  - SES-028
+  - SES-029
+  - SES-030
+  - SES-031
+  - SES-032
+  - SES-033
+  - SES-034
+review:
+  reason: 'Product owner decisions 2026-12-11: session-api finish session includes
+    id; Detalle link deferred (D26)'
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T05
+    repo: fitos-backend
+    reason: its contract point SES-019 pins the session-api revision, which changes
+      (the finish response session always includes id); the implemented task stays
+      as it is
+    source: declared
+  - task: T06
+    repo: fitos-backend
+    reason: depends on T05, whose case verification changes
+    source: declared
+  - task: T12
+    repo: fitos-backend
+    reason: its case SES-019 pins the session-api revision, which changes
+    source: declared
+  - task: T13
+    repo: fitos-backend
+    reason: 'new addressing task: covers every case of T05 and T12 and its SES-019
+      session-api contract point lets it sync the contract; no behavior change'
+    source: declared
+  - task: T11
+    repo: fitos-web
+    reason: its contract point SES-019 pins the session-api revision, which changes;
+      the implemented task stays as it is
+    source: declared
+  - task: T12
+    repo: fitos-web
+    reason: its case SES-019 pins the session-api revision, which changes
+    source: declared
+  - task: T13
+    repo: fitos-web
+    reason: 'new addressing task: covers every case of T11 and T12, vendors session-api
+      at the new revision and repins the vendoring test; no behavior change'
+    source: declared
+  decisions:
+  - finding: fitos-backend-T02-Ff3668f933f6e402ba2c4f9046f1f7390
+    decision: adapt
+state: implemented
+dependencies:
+  T12:
+    repo: fitos-backend
+    commit: a19603eef5fd5bb2b2a0acb3d4c574b2513b183e
+    tested: fe0f847b4259a33b3e8ba8a59567bb99459eee9b
+independent_review: &id001
+  examined:
+  - plan phase contracts (plan.yaml)
+  - plan.md shared context and phase section
+  - fitos-docs contracts/session-api.md at 0d58d41 vs 877ed140
+  - fitos-backend contracts.lock and contracts/session-api.md at 7d15cd4
+  - fitos-backend tests and app for revision pins
+  - tests/test_ses.py test names
+  - app/workouts/service.py finish and finished_detail
+  evidence:
+  - 'git diff of fitos-docs session-api.md 877ed140 vs 0d58d41: only adds one bullet
+    (finish response session always includes id with routine_id, routine_name, finished_at,
+    exercises) and the words ''with session.id always present'' in the finish table
+    row; no route, status code or error change. sha256 of the 0d58d41 file is 070d9263...
+    as in the request.'
+  - Backend copy at 7d15cd4 hashes to f583c988... which equals the contracts.lock
+    entry (revision 877ed140), so the sync only changes the markdown and the lock
+    entry.
+  - git grep -i 'session-api|session_api' at 7d15cd4 over tests and app returns nothing;
+    hash/revision assertions in tests are in test_ai_openapi (ai-api) and test_auth_contract
+    (copy vs lock, generic), so no test pins the session-api revision or sha.
+  - app/workouts/service.py finish returns session=finished_detail(...), which builds
+    dict(id=session.id, routine_id, routine_name, started_at, finished_at, ...); the
+    finish update keeps the draft row (draft_of=None), so id is the draft id. tests/test_ses.py::test_finishing_returns_the_summary
+    asserts answer['session']['id'] == draft['id']. No behavior change.
+  - 'tests/test_ses.py defines all 16 tests named in verification_parts (lines 513-710):
+    test_a_member_starts_a_free_session through test_deleting_a_free_session_removes_its_figures,
+    including test_ltima_vez_uses_free_sessions; names match plan.yaml exactly.'
+  - changes_data is false; the phase only touches contracts/session-api.md and contracts.lock;
+    no migration, model or data transformation involved; data_review candidates empty.
+    Inspection limited to the pinned tree and grep; I did not run the suite.
+  conclusion: 'The plan covers the reviewed scope: a contract-only sync of session-api
+    to 0d58d41 with no behavior or data change, covered by the 16 existing automated
+    SES tests and no pinning test to update.'
+phase_reviews:
+  contracts:
+    fingerprint: 3d275e558920dfd150267849e515a8655967db5e967977c153f5c755c4e39684
+    review: *id001
+markdown_sha256: 7ee6b00b96c6539b156ba5e058388c24502100d6c152455c750588b14535c655
+completed_phases:
+- contracts
+plan_check:
+  tested: 3ccf686e27a5d857c019c52aab37be140aa942fe
+  markdown_sha256: 7ee6b00b96c6539b156ba5e058388c24502100d6c152455c750588b14535c655
+  review:
+    examined:
+    - reviewed plan.md
+    - git diff 7d15cd4..3ccf686 (changed_paths)
+    - contracts.lock and contracts/session-api.md
+    - suite attempt 273974aaf9fb44c9 junit-0.xml
+    evidence:
+    - Changed paths are exactly contracts.lock, contracts/session-api.md and the T13
+      plan docs; no code or test changed, as planned.
+    - Attempt contract pins session-api 0d58d41/070d9263... matching the plan.
+    - 'junit: tests=515 failures=0 errors=0 skipped=0, including test_a_member_starts_a_free_session
+      (SES-019 contract point) and the other SES tests.'
+    conclusion: The change matches the single contracts phase; no missing work and
+      no behavior change.
+tested: 3ccf686e27a5d857c019c52aab37be140aa942fe
+configuration_specs_sha: c245a9edd12214d28065ea72b532d4d864467cfc
+local_attempts:
+- attempt: 273974aaf9fb44c9
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 3ccf686e27a5d857c019c52aab37be140aa942fe
+    contracts:
+      contracts:
+        session-api:
+          path: session-api.md
+          revision: 0d58d41773dfa20d6985034888ef7d8e6ee5b23e
+          sha256: 070d9263059a33ba58c356a4e67bd902b15c32cd4712138847e3e1d464ddc69f
+        history-api:
+          path: history-api.md
+          revision: 877ed140cb5cca1624d38586fec707a289180a89
+          sha256: b1264b28832c319fd0ab70a454d4840eb575a4f2591ae66ad318306c6d683688
+      points:
+        SES-019/task-part: 080dc340edeacbaa8ffb39dd5a0e2bb0178510be58c3f7e5d05a40a10c604da9
+        SES-020/task-part: 1d8b6c7ea5aed544990822645cf8e32d4bb8bb260b75235a1238566408260ac3
+        SES-021/task-part: 3997f3ae84e81333853fad65e0fe2fe09380a85b4617f103f7e120b05d079927
+        SES-022/task-part: de69209c352b14408194e952b424cbdf26bb0604fe54fcd2ce6e4b50491db0a2
+        SES-023/task-part: 82e528629c3ae194b48f75dd01a0eebe03fb0c6818fa75f1d0b5ee5a9fd36972
+        SES-024/task-part: b8652021bf28042606452af3b3b986efb4d15f97a73eeacb657fad006bb36623
+        SES-025/task-part: a16382a7142acf9df6025db0d1bd5a024caa0c58da61b49b205a5d58cd5e46bd
+        SES-026/task-part: 35f0cf826211ce22dc4e399afdd35e460f9ff0f0a33c83ccf94873bce63d0cd6
+        SES-027/task-part: 8ebdfec62751354a884eb5cba50e354a5c9449a3ee4b9b97e6a6818e5681ae31
+        SES-028/task-part: f6c7e03343b923f9ff774d793f7dabd4b153e8ab0a1f291dd80290fa79bc9bef
+        SES-029/task-part: 1aaeeb6c93bba9294b17cb527e434a2249d134c96125b30439263b967323b95a
+        SES-030/task-part: 6b6a627587d0500698f323c2c816020ca77c887e3f369bc47579c04618c33c31
+        SES-031/task-part: 1c85b892cb17c54854e56dc588e231807c859242f7cc41a8defaadcc809423ed
+        SES-032/task-part: 80c5fbeb6e59fb960301878afc51d1ec8ac1ec275a78903148f65f2e1015786a
+        SES-033/task-part: 33281f8a458dd4517ea2d27813a005cea7499e5707c42f43304c9aead4bb3031
+        SES-034/task-part: 7f3637598be2c1f3462956ac3a6cf6d55d812b5acd9f8dbbb81753900ff0aa72
+        TASK/phase-contracts: 880ac8f594c2fe0a400d1a4e96c8456485485ee5a6d7d6eac4896ac1f9c404f7
+    environment: {}
+  reports:
+    junit-0.xml: ec090140b4892ae7538585753a585a8c5c23368a442b7b466db48ca9f7da47ef
+  log: 0ff8761e934839c1f6aafa535e23e7dbd1ce2d61f1b0a7cbe7e9f3dcd45376ce
+  specs_sha: c245a9edd12214d28065ea72b532d4d864467cfc
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-04-03-exercises-free-session-T13-fitos-backend/67ef001067275e4dcb1fb29ed73d469e0ffe35c0935955305f70a31e54aecd68/273974aaf9fb44c9
