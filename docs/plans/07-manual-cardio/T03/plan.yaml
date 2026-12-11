@@ -1,0 +1,187 @@
+phases:
+- id: routine_kind
+  goal: Kind on routines, cardio targets, wrong_kind and kind_not_editable, duplicate,
+    contract
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/routines/schemas.py
+  - app/routines/service.py
+  - app/routines/router.py
+  - tests/test_rtn.py
+  - tests/test_rtn_openapi.py
+  - contracts/routines-api.md
+  - contracts.lock
+  tests:
+  - tests/test_rtn.py
+  - tests/test_rtn_openapi.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_member_creates_a_cardio_routine
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_cardio_item_needs_a_valid_target
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_routine_accepts_only_exercises_of_its_kind
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_the_kind_of_a_routine_cannot_change_and_a_duplicate_keeps_it
+- id: session_to_routine
+  goal: A cardio session is not saved as a routine
+  review_depends_on:
+  - routine_kind
+  changes_data: false
+  paths:
+  - app/routines/service.py
+  - tests/test_rtn.py
+  tests:
+  - tests/test_rtn.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_cardio_session_is_not_saved_as_a_routine
+verification_parts:
+- case: RTN-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_member_creates_a_cardio_routine
+- case: RTN-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_cardio_item_needs_a_valid_target
+- case: RTN-028
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_routine_accepts_only_exercises_of_its_kind
+- case: RTN-029
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_the_kind_of_a_routine_cannot_change_and_a_duplicate_keeps_it
+- case: RTN-030
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_rtn
+    name: test_a_cardio_session_is_not_saved_as_a_routine
+regression:
+- RTN-026
+- RTN-027
+- RTN-028
+- RTN-029
+- RTN-030
+schema: 1
+repo: fitos-backend
+task: T03
+proposal: 07-manual-cardio
+revision: 3a3402c5fa7651fd828ba70b405a61a0ba70cd61
+base: 8d644029b2dc60c39835d4d2a7052a34d83cd0f1
+agreement: c54cc1b99cdda7e186e2702d8110708804312821524df349bbb6508883f61032
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: 'Cardio routines: kind, duration and distance targets and the kind rules'
+  depends_on:
+  - T02
+  cases:
+  - RTN-026
+  - RTN-027
+  - RTN-028
+  - RTN-029
+  - RTN-030
+review: {}
+state: planned
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: e4944ad1075bf05465b0affb96d182c42ff7bcf8
+    tested: 5e2624234811511b0f61eddc55e55d06b47b2f6f
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (immutable artifacts, phases routine_kind and session_to_routine)
+  - cases RTN-026..RTN-030 via show.py
+  - contract routines-api at 9363ee2 (table, routine shape, kinds of routine, from-session
+    rules)
+  - decisions.md of propose/07-manual-cardio (D11, D16, D22, D26, D27, D28)
+  - 'pinned code 8d644029: app/routines/service.py, schemas.py, router.py, app/models.py,
+    app/errors.py, app/catalog/service.py, tests/test_rtn_openapi.py, tests/test_rtn.py
+    assertions'
+  evidence:
+  - 'Case coverage: RTN-026 -> test_a_member_creates_a_cardio_routine, RTN-027 ->
+    test_a_cardio_item_needs_a_valid_target, RTN-028 -> test_a_routine_accepts_only_exercises_of_its_kind,
+    RTN-029 -> test_the_kind_of_a_routine_cannot_change_and_a_duplicate_keeps_it (phase
+    routine_kind), RTN-030 -> test_a_cardio_session_is_not_saved_as_a_routine (phase
+    session_to_routine). Names are test_<title in snake case>, classname tests.test_rtn,
+    one test per case, none parameterized (D26); test_links, verification_parts and
+    regression in plan.yaml match them.'
+  - 'Contract: plan decisions 1-8 match routines-api: kind default strength / cardio,
+    invalid_kind, kind_not_editable only on PUT when kind differs, wrong_kind {exercise_ids},
+    invalid_target {item_index, fields:[{field, code}]} with required/range/decimals,
+    targets 60..86400 s and 0.01..1000 km with two decimals, list/detail carry kind,
+    items always carry the four targets with nulls where not applicable, duplicate
+    copies kind and targets with the '' (copia)'' suffix, unsupported_kind for cardio
+    sessions. The plan syncs contracts/routines-api.md and contracts.lock via the
+    helper.'
+  - 'Error order: pydantic shape errors (invalid_request) run before the service,
+    then invalid_kind, kind_not_editable, shape invalid_request, invalid_target, unknown_exercise,
+    exercise_archived, wrong_kind. 404/409 routine_archived come from the editable()/owned()
+    dependency first, as today. exercise_archived before wrong_kind is justified by
+    the EXC-041 test from T02 and does not contradict the contract (silent on order).
+    For sessions the order is 404, unsupported_kind, invalid_name, which matches from_session
+    (the 404 lookup requires finished_at and non-deleted, so a draft or other member''s
+    session stays 404).'
+  - 'Persistence: Routine.kind, RoutineExercise.target_duration_s and target_distance_km
+    (Numeric(6,2)) and nullable target_sets/target_reps already exist in models (T01
+    0021_cardio), so changes_data false is correct. Existing routines have the strength
+    server default and read as strength. Max 1000 fits Numeric(6,2). No migration
+    or backfill needed; no persisted change undeclared.'
+  - 'Regressions: service.save/detail are consumed only by the routines router and
+    from_session; snapshot.py and seed_demo write/read RoutineExercise directly. Existing
+    tests in test_rtn.py compare GET to the POST response (same code path, still equal)
+    and the strict series/reps assertions are kept. test_rtn_openapi.py asserts exact
+    properties of ExerciseResponse only for exercises, so it needs updating only for
+    the routine schemas, as planned. Out-of-scope findings (AI tools offering cardio
+    exercises, start_from_routine with range(None), workouts draft accepting cardio
+    ids) are correctly listed for T05/finding registration.'
+  - 'Observations that are not blocking: (a) the plan says a non-text kind gives invalid_kind
+    and a non-number target gives range, so the schema fields kind and the targets
+    must be permissive types (object/Any, not str/int/Decimal) or pydantic will answer
+    invalid_request first; the implementer should keep that in mind. (b) The RTN-028
+    test must give the wrong-kind items a form valid for the routine kind (cardio
+    item with a target, strength item with sets and reps) because shape and invalid_target
+    checks precede wrong_kind. (c) Pydantic-level errors such as a blank name precede
+    invalid_kind, so ''before any other content check'' applies to service-level checks
+    only.'
+  conclusion: The plan covers RTN-026 to RTN-030 and the requested phases routine_kind
+    and session_to_routine are consistent with routines-api@9363ee2, the decisions
+    and the pinned code. No missing case, wrong test name, contract gap, undeclared
+    data change or regression risk found; only implementation notes.
+  data_changes: []
+phase_reviews:
+  routine_kind:
+    fingerprint: a81d0ceabebc2dd3f40d8bc8646bd008c574a28e8d51ac458d9d329d8a2a90af
+    review: *id001
+  session_to_routine:
+    fingerprint: e4fd67647200afa08fc78edf7435ac53227d4fe2df08d54765f9d236b4eaa900
+    review: *id001
+markdown_sha256: 54996e3362662d7564fcca7d9766f0bb413be20cc82c59946b30f56c75dd5d8a
+completed_phases: []
