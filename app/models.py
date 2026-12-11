@@ -1,7 +1,8 @@
 import uuid
 from decimal import Decimal
 from sqlalchemy import (JSON, String, Text, Date, DateTime, ForeignKey, Uuid, Integer,
-                        Numeric, Boolean, Index, func)
+                        Numeric, Boolean, Index, func, text)
+from app.name_key import name_key
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from app import clock
 
@@ -46,10 +47,23 @@ class EmailToken(Base):
 class Exercise(Base):
     __tablename__ = 'exercises'
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    slug: Mapped[str] = mapped_column(String(100), unique=True, index=True)
-    name: Mapped[str] = mapped_column(String(255), unique=True, index=True)
-    muscle_group: Mapped[str] = mapped_column(String(32), nullable=False)
-    equipment: Mapped[str] = mapped_column(String(32), nullable=False)
+    slug: Mapped[str | None] = mapped_column(String(100), unique=True, index=True, nullable=True)
+    name: Mapped[str] = mapped_column(String(255), index=True)
+    muscle_group: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    equipment: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    member_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('members.id', name='fk_exercises_member_id'), nullable=True, index=True)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False, default='strength', server_default='strength')
+    name_key: Mapped[str] = mapped_column(String(255), nullable=False,
+                                          default=lambda ctx: name_key(ctx.get_current_parameters()['name']))
+    archived_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    __table_args__ = (
+        Index('uq_exercises_catalog_name_key', 'name_key', unique=True,
+              sqlite_where=text('member_id IS NULL'), postgresql_where=text('member_id IS NULL')),
+        Index('uq_exercises_member_name_key', 'member_id', 'name_key', unique=True,
+              sqlite_where=text('member_id IS NOT NULL'), postgresql_where=text('member_id IS NOT NULL')),
+    )
 
 
 class Routine(Base):
@@ -79,7 +93,7 @@ class WorkoutSession(Base):
     __tablename__ = 'workout_sessions'
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
-    routine_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('routines.id'), nullable=False, index=True)
+    routine_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('routines.id'), nullable=True, index=True)
     routine_name: Mapped[str] = mapped_column(String(255), nullable=False)
     started_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
     finished_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)

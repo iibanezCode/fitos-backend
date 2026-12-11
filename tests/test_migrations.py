@@ -111,7 +111,7 @@ def test_catalog_migration_seed_matches_the_seed_module(tmp_path, monkeypatch):
     schema = inspect(engine)
     for table in CATALOG_TABLES:
         assert {c['name'] for c in schema.get_columns(table)} == set(Base.metadata.tables[table].columns.keys())
-    assert {tuple(i['column_names']) for i in schema.get_indexes('exercises') if i['unique']} == {('name',), ('slug',)}
+    assert {tuple(i['column_names']) for i in schema.get_indexes('exercises') if i['unique']} == {('slug',), ('name_key',), ('member_id', 'name_key')}
     assert ('routine_id', 'position') in {tuple(i['column_names']) for i in schema.get_indexes('routine_exercises') if i['unique']}
     engine.dispose()
 
@@ -493,8 +493,8 @@ def test_body_measurements_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert 'body_measurements' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     heads = ScriptDirectory.from_config(config).get_heads()
-    assert heads == ['0014_community_profile']
-    assert ScriptDirectory.from_config(config).get_revision(heads[0]).down_revision == '0013_weekly_session_target'
+    assert heads == ['0015_custom_exercises']
+    assert ScriptDirectory.from_config(config).get_revision(heads[0]).down_revision == '0014_community_profile'
     assert 'body_measurements' in inspect(engine).get_table_names()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('body_measurements')}
     assert indexes['uq_body_measurements_member_date']['unique']
@@ -520,7 +520,7 @@ def test_weekly_session_target_migration_keeps_existing_data(tmp_path, monkeypat
         existing = {t: conn.execute(text(f'select * from {t} order by id')).all() for t in tables}
     assert 'weekly_session_targets' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
-    assert ScriptDirectory.from_config(config).get_heads() == ['0014_community_profile']
+    assert ScriptDirectory.from_config(config).get_heads() == ['0015_custom_exercises']
     engine.dispose()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('weekly_session_targets')}
     assert indexes['uq_weekly_session_targets_member_week']['unique']
@@ -548,7 +548,7 @@ def test_community_profile_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0014_community_profile']
+    assert script.get_heads() == ['0015_custom_exercises']
     assert script.get_revision('0014_community_profile').down_revision == '0013_weekly_session_target'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())

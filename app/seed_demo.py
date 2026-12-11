@@ -303,6 +303,7 @@ def reset(db):
         delete(WorkoutSession).where(WorkoutSession.member_id.in_(ids)),
         delete(RoutineExercise).where(RoutineExercise.routine_id.in_(routines)),
         delete(Routine).where(Routine.member_id.in_(ids)),
+        delete(Exercise).where(Exercise.member_id.in_(ids)),
         delete(EmailToken).where(EmailToken.member_id.in_(ids)),
         delete(Session).where(Session.member_id.in_(ids)),
         delete(Member).where(Member.id.in_(ids)),

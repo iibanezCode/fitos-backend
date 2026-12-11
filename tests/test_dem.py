@@ -198,6 +198,38 @@ def test_reset_covers_every_table_with_a_member_id():
         assert f'delete({model})' in source, name
 
 
+def test_reset_deletes_the_custom_exercises_of_demo_members(engine, seeded, fake_clock, allow):
+    late(fake_clock)
+    with DBSession(engine) as db:
+        demo, _ = populate(db, seed_demo.DEMO_EMAIL)
+        _, ordinary = populate(db, 'ordinary@example.com')
+        demo_id = db.scalar(select(Member.id).where(Member.email == seed_demo.DEMO_EMAIL))
+        other_id = db.scalar(select(Member.id).where(Member.email == 'ordinary@example.com'))
+        used = Exercise(name='Remo propio', member_id=demo_id)
+        unused = Exercise(name='Otro propio', member_id=demo_id)
+        theirs = Exercise(name='Remo ajeno', member_id=other_id)
+        db.add_all([used, unused, theirs]); db.flush()
+        routine = db.scalar(select(Routine).where(Routine.member_id == demo_id))
+        db.add(RoutineExercise(routine_id=routine.id, position=9, exercise_id=used.id, target_sets=1, target_reps=1))
+        workout = db.scalar(select(WorkoutSession).where(WorkoutSession.member_id == demo_id))
+        db.add(WorkoutSessionExercise(session_id=workout.id, position=9, exercise_id=used.id))
+        db.commit()
+        gone, kept = [used.id, unused.id], theirs.id
+    with engine.connect() as conn:
+        catalog_before = conn.execute(text('select * from exercises where member_id is null order by id')).fetchall()
+        conn.exec_driver_sql('PRAGMA foreign_keys=ON')
+    try:
+        assert run_seed(engine, '--reset') == 0
+    finally:
+        with engine.connect() as conn:
+            conn.exec_driver_sql('PRAGMA foreign_keys=OFF')
+    with DBSession(engine) as db:
+        assert all(db.get(Exercise, i) is None for i in gone)
+        assert db.get(Exercise, kept) is not None
+    with engine.connect() as conn:
+        assert conn.execute(text('select * from exercises where member_id is null order by id')).fetchall() == catalog_before
+
+
 def test_the_demo_member_has_routines_in_every_state(engine, seeded, fake_clock, client, allow):
     today = late(fake_clock)
     assert run_seed(engine) == 0
