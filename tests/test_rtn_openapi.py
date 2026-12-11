@@ -9,7 +9,7 @@ def test_openapi_describes_every_catalog_and_routine_route():
     assert paths['/api/routines']['post']['responses']['201']
     assert paths['/api/routines/{routine_id}']['put']['requestBody']['required']
     schemas = app.openapi()['components']['schemas']
-    assert set(schemas['ExerciseResponse']['properties']) == {'id', 'slug', 'name', 'custom'}
+    assert set(schemas['ExerciseResponse']['properties']) == {'id', 'slug', 'name', 'kind', 'custom'}
     assert schemas['RoutineInput']['properties']['exercises']['minItems'] == 1
     for action, status in (('duplicate', '201'), ('archive', '200'), ('restore', '200')):
         assert set(paths[f'/api/routines/{{routine_id}}/{action}']) == {'post'}

@@ -8,11 +8,11 @@ class ExerciseResponse(BaseModel):
     id: UUID
     slug: str | None
     name: str
+    kind: str
     custom: bool
 
 
 class ExerciseFull(ExerciseResponse):
-    kind: str
     archived: bool
     muscle_group: str | None
     equipment: str | None
@@ -43,10 +43,23 @@ class HistorySummary(BaseModel):
     best: SummaryBest | None
 
 
+class CardioLast(BaseModel):
+    performed_at: datetime
+    duration_s: int | None
+    distance_km: float | None
+
+
+class CardioSummary(BaseModel):
+    sessions: int
+    duration_s: int | None
+    distance_km: float | None
+    last: CardioLast | None
+
+
 class ExerciseDetail(ExerciseFull):
     used: bool
     routines: int
-    summary: HistorySummary
+    summary: HistorySummary | CardioSummary
 
 
 class LibraryResponse(BaseModel):

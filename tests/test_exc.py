@@ -172,7 +172,7 @@ def test_a_member_creates_a_custom_exercise(member_client, engine):
     assert library_names(member_client, archived='true') == ['archivo zeta']
     assert 'archivo zeta' not in library_names(member_client)
     names = library_names(member_client)
-    assert names == sorted(names, key=str.casefold) and len(names) == 61
+    assert names == sorted(names, key=str.casefold) and len(names) == 67
     items = member_client.get(EX + '/library').json()['items']
     assert all(i['muscle_group'] is None and i['equipment'] is None for i in items if not i['custom'])
     assert member_client.get(EX + '/library', params={'source': 'other'}).status_code == 422
@@ -203,7 +203,7 @@ def test_an_invalid_custom_exercise_is_rejected(member_client):
              ({'name': 'Ok', 'muscle_group': 'wings'}, 'muscle_group', 'invalid_value'),
              ({'name': 'Ok', 'equipment': 'rope'}, 'equipment', 'invalid_value'),
              ({'name': 'Ok', 'equipment': 3}, 'equipment', 'invalid_value'),
-             ({'name': 'Ok', 'kind': 'cardio'}, 'kind', 'invalid_value')]
+             ({'name': 'Ok', 'kind': 'yoga'}, 'kind', 'invalid_value')]
     for data, field, code in cases:
         result = member_client.post(EX, json=data, headers=headers(member_client))
         assert result.status_code == 422, data
@@ -373,8 +373,8 @@ def test_the_picker_offers_the_catalog_and_the_own_exercises(member_client, clie
     assert 'Remo archivado' not in names and 'Remo Zancada' not in names
     by_name = {r['name']: r for r in rows}
     assert by_name['Remo con barra']['custom'] is False
-    assert by_name['Remo Pendlay'] == {'id': mine['id'], 'slug': None, 'name': 'Remo Pendlay', 'custom': True}
-    assert all(set(r) == {'id', 'slug', 'name', 'custom'} for r in rows)
+    assert by_name['Remo Pendlay'] == {'id': mine['id'], 'slug': None, 'name': 'Remo Pendlay', 'kind': 'strength', 'custom': True}
+    assert all(set(r) == {'id', 'slug', 'name', 'kind', 'custom'} for r in rows)
 
 
 def routine_with(client, ids, name='Rutina propia'):
@@ -594,3 +594,153 @@ def test_the_detail_of_a_catalog_exercise_hides_muscle_group_and_equipment(membe
     assert detail['summary']['best'] == {'weight_kg': 82.5, 'reps': 3, 'date': '2026-12-08',
                                          'session_id': detail['summary']['best']['session_id']}
     assert other.get(f'{EX}/{bench}').json()['summary']['best']['weight_kg'] == 100.0
+
+
+# --- cardio exercises (propose 07-manual-cardio, T02) ---
+
+def cardio_session(engine, member_email, entries, finished=True, deleted=False, draft=False):
+    """Insert a cardio session with entries (exercise id, duration_s, distance_km) straight through the models."""
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    from sqlalchemy import select
+    from app.models import Member, WorkoutCardioEntry, WorkoutSession
+    with Session(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == member_email))
+        started = datetime(2026, 1, 1 + len(db.query(WorkoutSession).all()), 8, tzinfo=timezone.utc)
+        session = WorkoutSession(member_id=member.id, routine_name='Cardio', kind='cardio', started_at=started,
+                                 finished_at=started.replace(hour=9) if finished else None,
+                                 deleted_at=started if deleted else None, draft_of=member.id if draft else None)
+        db.add(session)
+        db.flush()
+        for position, (exercise, duration, distance) in enumerate(entries):
+            db.add(WorkoutCardioEntry(session_id=session.id, position=position, exercise_id=UUID(exercise),
+                                      duration_s=duration, distance_km=None if distance is None else Decimal(distance)))
+        db.commit()
+        return session.id
+
+
+def cardio_routine(engine, member_email, exercise):
+    from sqlalchemy import select
+    from app.models import Member, Routine, RoutineExercise
+    with Session(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == member_email))
+        routine = Routine(member_id=member.id, name='Rodaje', kind='cardio')
+        db.add(routine)
+        db.flush()
+        db.add(RoutineExercise(routine_id=routine.id, position=0, exercise_id=UUID(exercise), target_duration_s=1800))
+        db.commit()
+        return routine.id
+
+
+def catalog_cardio(client, slug):
+    return next(e for e in client.get(EX + '/library', params={'kind': 'cardio'}).json()['items'] if e['slug'] == slug)
+
+
+def test_the_catalog_has_six_cardio_exercises(member_client):
+    items = member_client.get(EX + '/library', params={'kind': 'cardio'}).json()['items']
+    assert [(i['name'], i['slug']) for i in items] == [
+        ('Bicicleta', 'cycling'), ('Caminar', 'walking'), ('Correr', 'running'),
+        ('Elíptica', 'elliptical'), ('Natación', 'swimming'), ('Remo', 'rowing')]
+    assert all(i['kind'] == 'cardio' and i['custom'] is False and i['muscle_group'] is None
+               and i['equipment'] is None and i['archived'] is False for i in items)
+    everything = member_client.get(EX + '/library').json()['items']
+    slugs = [i['slug'] for i in everything]
+    assert len(slugs) == len(set(slugs)) == 66
+    strength = member_client.get(EX + '/library', params={'kind': 'strength'}).json()['items']
+    assert len(strength) == 60 and 'bench-press' in {i['slug'] for i in strength}
+    assert {i['slug'] for i in strength} == {i['slug'] for i in member_client.get(EX).json()}
+
+
+def test_a_member_creates_a_custom_cardio_exercise(member_client, engine):
+    result = make(member_client, 'Remo en el río', kind='cardio')
+    assert result.status_code == 201, result.text
+    body = result.json()
+    assert body['slug'] is None and body['kind'] == 'cardio' and body['custom'] is True and body['archived'] is False
+    assert body['muscle_group'] is None and body['equipment'] is None
+    assert 'Remo en el río' in [e['name'] for e in member_client.get(EX, params={'kind': 'cardio'}).json()]
+    assert 'Remo en el río' in library_names(member_client)
+    assert 'Remo en el río' not in picker_names(member_client)
+    # an own exercise inherited before cardio with a catalog name stays editable when its name does not change
+    from app.models import Exercise, Member
+    with Session(engine) as db:
+        member = db.query(Member).one()
+        db.add(Exercise(member_id=member.id, name='Correr', name_key=name_key('Correr'), kind='strength'))
+        db.commit()
+        inherited = str(db.query(Exercise).filter(Exercise.member_id == member.id, Exercise.name == 'Correr').one().id)
+    kept = member_client.put(f'{EX}/{inherited}', json={'name': 'Correr', 'muscle_group': 'quads'}, headers=headers(member_client))
+    assert kept.status_code == 200 and kept.json()['muscle_group'] == 'quads'
+    renamed = member_client.put(f'{EX}/{inherited}', json={'name': 'Caminar'}, headers=headers(member_client))
+    assert renamed.status_code == 409 and renamed.json()['error']['code'] == 'duplicate_name'
+
+
+def test_a_cardio_exercise_takes_no_muscle_group_and_keeps_its_kind(member_client):
+    identity = make(member_client, 'Remo en el río', kind='cardio').json()['id']
+    first = make(member_client, 'Bote', kind='cardio', muscle_group='back')
+    assert first.status_code == 422
+    assert first.json() == {'error': {'code': 'invalid_exercise', 'fields': [{'field': 'muscle_group', 'code': 'not_applicable'}]}}
+    second = member_client.put(f'{EX}/{identity}', json={'name': 'Remo en el río', 'kind': 'strength'}, headers=headers(member_client))
+    assert second.status_code == 422
+    assert second.json() == {'error': {'code': 'invalid_exercise', 'fields': [{'field': 'kind', 'code': 'invalid_value'}]}}
+    assert library_names(member_client, source='mine') == ['Remo en el río']
+    stored = member_client.get(f'{EX}/{identity}').json()
+    assert stored['kind'] == 'cardio' and stored['name'] == 'Remo en el río'
+
+
+def test_the_picker_offers_one_kind_at_a_time(member_client):
+    make(member_client, 'Remo en el río', kind='cardio')
+    make(member_client, 'Remo Pendlay')
+    none = [e['name'] for e in member_client.get(EX, params={'q': 'remo'}).json()]
+    assert 'Remo Pendlay' in none and 'Remo con barra' in none and 'Remo' not in none and 'Remo en el río' not in none
+    cardio = member_client.get(EX, params={'q': 'remo', 'kind': 'cardio'}).json()
+    assert [e['name'] for e in cardio] == ['Remo', 'Remo en el río'] and all(e['kind'] == 'cardio' for e in cardio)
+    bad = member_client.get(EX, params={'q': 'remo', 'kind': 'run'})
+    assert bad.status_code == 422 and bad.json()['error']['code'] == 'invalid_request'
+    strength = member_client.get(EX + '/library', params={'kind': 'strength'}).json()['items']
+    assert strength and all(e['kind'] == 'strength' for e in strength) and 'Remo en el río' not in [e['name'] for e in strength]
+    assert member_client.get(EX + '/library', params={'kind': 'run'}).status_code == 422
+
+
+def test_a_used_cardio_exercise_is_archived_and_an_unused_one_deleted(member_client, engine):
+    used = make(member_client, 'Remo en el río', kind='cardio').json()['id']
+    track = make(member_client, 'Pista de atletismo', kind='cardio').json()['id']
+    free = make(member_client, 'Senderismo', kind='cardio').json()['id']
+    session = cardio_session(engine, 'a@example.com', [(used, 1800, '5.00')])
+    routine = cardio_routine(engine, 'a@example.com', track)
+    first, second = delete_exercise(member_client, used), delete_exercise(member_client, track)
+    assert first['outcome'] == 'archived' and first['exercise']['archived'] is True and first['exercise']['kind'] == 'cardio'
+    assert second['outcome'] == 'archived' and second['exercise']['id'] == track
+    assert delete_exercise(member_client, free) == {'outcome': 'deleted', 'exercise': None}
+    assert member_client.get(f'{EX}/{free}').status_code == 404
+    assert make(member_client, 'Senderismo', kind='cardio').status_code == 201
+    from app.models import Routine, RoutineExercise, WorkoutCardioEntry
+    with Session(engine) as db:
+        assert str(db.query(WorkoutCardioEntry).filter_by(session_id=session).one().exercise_id) == used
+        assert str(db.query(RoutineExercise).filter_by(routine_id=routine).one().exercise_id) == track
+    plain = routine_with(member_client, [member_client.get(EX).json()[0]['id']], 'De fuerza')
+    refused = member_client.put(f"/api/routines/{plain['id']}", headers=headers(member_client), json={'name': 'De fuerza', 'exercises': [
+        {'exercise_id': used, 'target_sets': 2, 'target_reps': 8}]})
+    assert refused.status_code == 422 and refused.json()['error']['code'] == 'exercise_archived'
+    draft = start(member_client, plain)
+    data = payload(draft)
+    data['exercises'][0]['exercise_id'] = track
+    saved = save(member_client, data)
+    assert saved.status_code == 422 and saved.json()['error']['code'] == 'exercise_archived'
+    restored = member_client.post(f'{EX}/{used}/restore', headers=headers(member_client))
+    assert restored.status_code == 200 and restored.json()['archived'] is False and restored.json()['kind'] == 'cardio'
+
+
+def test_the_detail_of_a_cardio_exercise_summarizes_its_sessions(member_client, engine):
+    running, swimming = catalog_cardio(member_client, 'running')['id'], catalog_cardio(member_client, 'swimming')['id']
+    cardio_session(engine, 'a@example.com', [(running, 1800, '5.00')])
+    cardio_session(engine, 'a@example.com', [(running, 2400, None)])
+    cardio_session(engine, 'a@example.com', [(running, 900, '1.00')], deleted=True)
+    cardio_session(engine, 'a@example.com', [(running, 600, '2.00')], finished=False, draft=True)
+    detail = member_client.get(f'{EX}/{running}').json()
+    assert detail['kind'] == 'cardio' and 'best' not in detail['summary']
+    summary = detail['summary']
+    assert summary['sessions'] == 2 and summary['duration_s'] == 4200 and summary['distance_km'] == 5.0
+    assert summary['last']['duration_s'] == 2400 and summary['last']['distance_km'] is None
+    assert summary['last']['performed_at'] == detail['last_performed_at']
+    nothing = member_client.get(f'{EX}/{swimming}').json()
+    assert nothing['summary'] == {'sessions': 0, 'duration_s': None, 'distance_km': None, 'last': None}
+    assert nothing['last_performed_at'] is None and 'best' not in nothing['summary']

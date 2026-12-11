@@ -81,4 +81,8 @@ def load(db):
         exercise_id = uuid5(NAMESPACE, item['slug'])
         if db.get(Exercise, exercise_id) is None:
             db.add(Exercise(id=exercise_id, **item))
+    for item in CARDIO:
+        exercise_id = uuid5(NAMESPACE, item['slug'])
+        if db.get(Exercise, exercise_id) is None:
+            db.add(Exercise(id=exercise_id, kind='cardio', **item))
     db.flush()
