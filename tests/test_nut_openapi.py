@@ -21,8 +21,8 @@ def test_openapi_describes_the_nutrition_routes():
 
 def test_the_lock_pins_the_nutrition_contract():
     lock = yaml.safe_load(Path('contracts.lock').read_text())['entries']['nutrition-api.md']
-    assert lock['revision'] == '337f60cb16b590fdd7a644cfbc320054ed57c01e'
-    assert lock['sha256'] == 'c7374adbd2535a92c4f352697fe9d5ca531cf21388d3f9a3c72cf295b8ce6fa2'
+    assert lock['revision'] == '4fa861d6146c2bf0a74ab11de914810007ccd8c4'
+    assert lock['sha256'] == 'f2e5b4549a894d75efa1b778f80af089ad7c5677570d54ec2e62283a637b468c'
     assert hashlib.sha256(Path('contracts/nutrition-api.md').read_bytes()).hexdigest() == lock['sha256']
 
 
