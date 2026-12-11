@@ -2,6 +2,7 @@ from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from app.auth.deps import current_member, optional_member
+from app.mail import get_mailer
 from app.community import blocks, friends, profiles, reports, service
 from app.community.schemas import Accepted, Blocks, Created, Friends, OwnProfile, Preview, Requests, SeenProfile, SentRequest
 from app.errors import ApiError
@@ -139,5 +140,5 @@ def delete_block(handle: str, member=Depends(current_member), db: Session = Depe
              responses={404: {'description': 'not_found'}, 409: {'description': 'report_open'},
                         422: {'description': 'invalid_report, self_report or invalid_request'},
                         429: {'description': 'rate_limited'}})
-def post_report(raw=Body(...), member=Depends(current_member), db: Session = Depends(get_db)):
-    return reports.create(db, member, raw)
+def post_report(raw=Body(...), member=Depends(current_member), db: Session = Depends(get_db), mailer=Depends(get_mailer)):
+    return reports.create(db, member, raw, mailer)

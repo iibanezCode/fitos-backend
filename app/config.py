@@ -12,4 +12,8 @@ class Settings:
     cookie_secure = os.getenv('FITOS_COOKIE_SECURE', 'false').lower() in ('true', '1', 'yes')
     public_profile_enabled = flag_from_env(os.getenv('FITOS_PUBLIC_PROFILE_ENABLED'))
 
+    @property
+    def operator_email(self):
+        return os.getenv('FITOS_OPERATOR_EMAIL') or 'operator@fitos.local'
+
 settings = Settings()
