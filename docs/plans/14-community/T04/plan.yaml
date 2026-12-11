@@ -1,0 +1,293 @@
+phases:
+- id: schema
+  goal: Add community_blocks and notifications without touching existing rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0018_food_brand_barcode; neither community_blocks nor notifications exists;
+    members, community_profiles, friend_requests, friendships and every other table
+    may hold rows.
+  transformation: Upgrade to 0019_blocks_notifications creates two new empty tables,
+    community_blocks (id, blocker_id and blocked_id FK to members, created_at; unique
+    pair) and notifications (id, member_id and actor_id FK to members, type, group_name,
+    request_id, is_read, created_at); no existing row is read or rewritten, so every
+    member starts with no blocks and no notifications (pending requests that exist
+    before the upgrade produce no retroactive notification). Downgrade drops both
+    tables and their data, for development only.
+  paths:
+  - alembic/versions/0019_blocks_notifications.py
+  - app/models.py
+  - tests/test_migrations.py
+  - tests/test_exc.py
+  tests:
+  - tests/test_migrations.py
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_blocks_and_notifications_migration_keeps_existing_data
+- id: seed_reset
+  goal: Make the demo seed reset delete blocks and notifications of demo members
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_covers_every_table_with_a_member_id
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_removes_demo_blocks_and_notifications
+- id: notifications
+  goal: Notification store, creation on request and acceptance, and the three /notifications
+    routes
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/community/notifications.py
+  - app/community/notifications_router.py
+  - app/community/schemas.py
+  - app/community/friends.py
+  - app/main.py
+  tests:
+  - tests/test_com.py
+- id: blocks
+  goal: Block routes, bidirectional enforcement in requests and profile lookup, and
+    cleanup of the pair
+  review_depends_on:
+  - schema
+  - notifications
+  changes_data: false
+  paths:
+  - app/community/blocks.py
+  - app/community/friends.py
+  - app/community/profiles.py
+  - app/community/router.py
+  - app/community/schemas.py
+  tests:
+  - tests/test_com.py
+- id: com_tests
+  goal: The nine new case tests and the COM-029 and COM-034 extensions against the
+    real routes
+  review_depends_on:
+  - notifications
+  - blocks
+  changes_data: false
+  paths:
+  - tests/test_com.py
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_block_works_at_once_in_both_directions
+verification_parts:
+- case: COM-036
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_block_works_at_once_in_both_directions
+- case: COM-037
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_block_prevents_requests
+- case: COM-038
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_blocks_are_listed_and_removed
+- case: COM-039
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_blocking_oneself_is_refused_and_repeating_is_harmless
+- case: COM-040
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_block_deletes_the_notifications_of_the_pair
+- case: COM-053
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_request_notifies_the_recipient
+- case: COM-054
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_acceptance_notifies_the_sender
+- case: COM-055
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_notifications_are_marked_read
+- case: COM-056
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_notifications_are_paged_newest_first
+- case: COM-029
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_declined_request_is_not_announced
+- case: COM-034
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_friend_is_removed_for_both
+schema: 1
+repo: fitos-backend
+task: T04
+proposal: 14-community
+revision: b764aa05442737da532b74483e800c556fd23414
+base: bd12cdad714af91ad675b798faacdb1054433da4
+agreement: 246c3f33ba396fae42d397a73c328a63fbe9b05375ac7c1eccabc793736021cc
+task_definition:
+  id: T04
+  repo: fitos-backend
+  title: Blocks and in-app notifications
+  depends_on:
+  - T03
+  cases:
+  - COM-036
+  - COM-037
+  - COM-038
+  - COM-039
+  - COM-040
+  - COM-053
+  - COM-054
+  - COM-055
+  - COM-056
+  - COM-029
+  - COM-034
+review:
+  reason: Record the decisions of the three findings of 14-community
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected: []
+  decisions:
+  - finding: fitos-backend-T01-Fc55fc8d89ef144f087b63f61a35b508d
+    decision: adapt
+  - finding: fitos-backend-T02-Fd2762ec4a72c463099117c7097e1bf95
+    decision: adapt
+  - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
+    decision: adapt
+state: planned
+dependencies:
+  T03:
+    repo: fitos-backend
+    commit: 8d48acf06069739e4e10b0b134c0f5d52a021f65
+    tested: 90a35fcf0f4e1aeeaf0cd510366f9fd3892225c3
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (immutable artifacts, sha256 in request) for phases schema,
+    seed_reset, notifications, blocks, com_tests
+  - 'contracts/community-api.md: friend-requests, Blocks, Notifications, profile 404
+    rules, audit section'
+  - propose/14-community decisions D29, D30, D33 and propose.yaml T04/T05 case assignment
+  - cases COM-029, COM-034, COM-036..COM-040, COM-053..COM-056 via show.py
+  - 'pinned fitos-backend: app/community/{friends,profiles,router}.py, app/errors.py,
+    app/seed_demo.py reset, tests/test_dem.py, tests/test_com.py, tests/test_migrations.py,
+    tests/test_exc.py, tests/test_auth_contract.py'
+  evidence:
+  - 'Case-to-test mapping: the 11 verification_parts names equal the case titles in
+    snake_case (e.g. COM-040 ''A block deletes the notifications of the pair'' ->
+    test_a_block_deletes_the_notifications_of_the_pair); COM-029 and COM-034 reuse
+    the existing T02 tests test_a_declined_request_is_not_announced (tests/test_com.py:275)
+    and test_a_friend_is_removed_for_both (:381), consistent with D33(b). The T02
+    COM-029 test already contains the placeholder assertion on /api/notifications
+    that T04 makes real.'
+  - 'Data: only 0019_blocks_notifications persists schema/data; no existing row is
+    read or rewritten, previous state (head 0018_food_brand_barcode; the 6 head assertions
+    in tests/test_migrations.py lines 503-656 and tests/test_exc.py:48 are the only
+    places naming 0018 and are in the schema phase paths), downgrade and the test
+    test_blocks_and_notifications_migration_keeps_existing_data are declared. Runtime
+    cancellation of pending requests on block is behaviour, not a migration, and is
+    covered by COM-036.'
+  - 'seed_reset: test_dem.py::test_reset_covers_every_table_with_a_member_id requires
+    the literal ''delete(Notification)'' in seed_demo.py for the new table with member_id;
+    community_blocks has no member_id column so its delete is extra but harmless.
+    Plan paths app/seed_demo.py and tests/test_dem.py suffice.'
+  - 'Contract checks: 404 for blocked sender and 409 blocked for blocking sender (friend-requests
+    row); block removes friendship and pending requests (plan cancels them, so lists
+    are empty and daily/target limits still count, as the contract says cancelled
+    ones count); notifications of the pair deleted; GET /blocks ordered created_at
+    desc; PUT 404/422 self_block/204 idempotent; DELETE 404; notification routes,
+    limit 1..50 default 20, cursor, unread_count total, read ids/all with 404 all-or-nothing
+    and 422 for both/neither all match plan decisions 4, 7, 8. Block audit events
+    (contract line 85, D29) are explicitly out of scope and owned by T05/COM-048 (propose.yaml
+    T05 depends on T04), so no gap.'
+  - 'Existing guard tests will keep passing: test_com.py COM-035-style test (line
+    ~397) requires every /api/community and /api/notifications route to be in the
+    contract tables, and the new blocks and notifications routes are listed there;
+    forbidden-word check does not match blocks/notifications/read.'
+  - 'Paths: notifications and blocks phases both touch friends.py and schemas.py,
+    which is declared in each; app/main.py (include_router) and app/models.py are
+    covered; profiles.seen_by(viewer_id) plus router.py cover the single profile entry
+    point. review_depends_on is coherent: seed_reset and notifications need schema,
+    blocks needs notifications (it deletes notifications) and schema, com_tests needs
+    notifications and blocks.'
+  - 'Limits of inspection: I read the code and plan statically and did not run the
+    suite or migration; I only list test_links for a subset of phases, but verification_parts
+    name all 11 case tests.'
+  conclusion: 'The plan covers the reviewed scope: all 11 cases have an automated,
+    correctly named test point, the single persisted-data change is declared with
+    previous states, transformation and tests, paths are sufficient and review_depends_on
+    is reasonable. Non-blocking observations only: COM-029 extension pins that bea''s
+    friend_request_received stays unread after a decline, which the contract does
+    not specify (plan records it as an open question); notification payload for friend_request_accepted
+    should contain only {handle} even though request_id is stored (COM-054 test should
+    assert exact payload).'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 2da0d8b7fadbca05ab4af364b04452a34fbbff152ea95b4622046e1c29c8c60c
+    review: *id001
+  seed_reset:
+    fingerprint: 63f93ac04c4f77ad0d6bf696575b381734a72eb7b270c658138c71e27b2a3f43
+    review: *id001
+  notifications:
+    fingerprint: 59314ecf932c6aa0d0875ce3c899fb4c5b05b3cf6fd3e24876fb5b96e69a737d
+    review: *id001
+  blocks:
+    fingerprint: 1445eb9b627bda5f2bfc327ece3a3a5c49a17d0a38805c4526df6aab1b753ffe
+    review: *id001
+  com_tests:
+    fingerprint: cebb9b5d901d328b1d3ff9f326815c16f1aa83abecda23ddaa8ad21bade68afb
+    review: *id001
+markdown_sha256: 275e09d38dbef5deff13d56c178dea9990a9c83621aac052e5e9365b61528e2c
+completed_phases: []
