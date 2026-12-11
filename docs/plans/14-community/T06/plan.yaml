@@ -150,7 +150,7 @@ review:
     decision: adapt
   - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T05:
     repo: fitos-backend
@@ -235,4 +235,76 @@ phase_reviews:
     fingerprint: 58e7b8ccd36e628e4163e1fdfbc525b16021e1c2e47582e941678789a0ecbdb8
     review: *id001
 markdown_sha256: 5e3dc594cb693791c2e71ced389a5b0466f2b2b9369c35dd14a18a95ac8236c3
-completed_phases: []
+completed_phases:
+- operator_email
+- purge
+- com_tests
+plan_check:
+  tested: 44903045dadd7f1ed80afad3d16d910a770bf812
+  markdown_sha256: 5e3dc594cb693791c2e71ced389a5b0466f2b2b9369c35dd14a18a95ac8236c3
+  review:
+    examined:
+    - plan.md phases operator_email, purge, com_tests
+    - diff of app/config.py, app/mail.py, app/community/reports.py, router.py, purge.py
+    - tests/test_com.py
+    - suite attempt 1ee92f000ac04f2c
+    evidence:
+    - 'operator_email: Settings.operator_email reads FITOS_OPERATOR_EMAIL with default
+      operator@fitos.local; Mailer.send_report in SmtpMailer/Outbox; reports.create
+      commits then notifies and sets operator_emailed, swallowing send errors; router
+      injects get_mailer; tests COM-049..052 pass'
+    - 'purge: purge.py sweeps, deletes notifications (owner or actor), anonymizes
+      reports (keeps id, reason, state, created_at, operator_emailed), deletes blocks,
+      requests, friendships, profile, no commit; COM-059..061 pass'
+    - 'com_tests: COM-035 test extended (no purge route, no report subroutes, purge
+      function present); T05 test updated to expect operator_emailed True; full suite
+      513 passed'
+    conclusion: The reviewed plan is fully implemented; no missing work or undeclared
+      data change. No migration and seed reset unchanged as planned; plan listed tests/conftest.py
+      as a possible path and it was not needed.
+    data_changes: []
+tested: 44903045dadd7f1ed80afad3d16d910a770bf812
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: 1ee92f000ac04f2c
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 44903045dadd7f1ed80afad3d16d910a770bf812
+    contracts:
+      contracts: {}
+      points:
+        COM-035/task-part: 32ebdbbb69ca9f86f6af700ecd0e0c7f67e5f4f51ef68c4e2f092d7ef59acbcf
+        COM-049/task-part: 7982d3772e45731600c75e61d52c9aeb76e8ab5121186bcd519f4133aa5a2b54
+        COM-050/task-part: dc3933878e3288c2bc03a9e7d6930b522ff5655e0b55ea5d8948f9ca10ed6705
+        COM-051/task-part: a9647e435ae63bd2166bbc589cedd75b6c60072d72a2311134efb6ee23975b3b
+        COM-052/task-part: 8c530c0d3e4b84a6a612c69693b8c94a6a569a32cc8cbdfecf7b049d9cc88bc3
+        COM-059/task-part: ed0a263c2516f5d0ac9631a2de4fc3c8862dd811a033e5993eb270a518802038
+        COM-060/task-part: bf702732b344e9d454f5d1bd86f104b04ef7d984f56c5c7d20ea0f64aa3cb65b
+        COM-061/task-part: 0c17fbfae1c3adae8eb2740d1c2297e7ead218a91221bad123a1f70406f42f20
+        TASK/phase-purge: add25f31db47b9c8e5f8946a4cf178624ca8df9f58b5ef0e03902c0b4277ccd0
+        TASK/phase-com_tests: 17f3f10198349163c0070a9b9662e85dabe055d6095cc3d80bf4d385e57de64d
+    environment: {}
+  reports:
+    junit-0.xml: 9db45db137be00728f6f19b3d4fda70578a2974b3f0aa4ea4864c81c97e11008
+  log: fb33fe23926c10bddae46cf7ce50e36b4536ea00e624c0ef63976738e794b0e6
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-14-community-T06-fitos-backend/3431c4496ddd6dabfa008b5392452abbdbe44dc3e9af9c9b906d0961df808992/1ee92f000ac04f2c
