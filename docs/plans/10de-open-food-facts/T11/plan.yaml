@@ -1,0 +1,442 @@
+schema: 1
+phases:
+- id: rules
+  goal: Liquid basis only after a number and a nameless product is not found
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/off/product.py
+  - app/off/router.py
+  - tests/test_off.py
+  tests:
+  - tests/test_off.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_with_no_name_is_not_found_and_cannot_be_saved
+- id: contracts
+  goal: Vendor food-search-api at 8700a03
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - contracts/food-search-api.md
+  - contracts.lock
+  tests:
+  - tests/test_off.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_is_found_by_its_barcode
+verification_parts:
+- case: OFF-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_every_request_to_the_service_carries_the_explicit_user_agent
+- case: OFF-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_the_service_url_comes_from_fitos_off_base_url
+- case: OFF-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_timeout_is_retried_once_and_then_reported_as_unavailable
+- case: OFF-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_429_is_honored_for_its_retry_after_seconds
+- case: OFF-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_repeated_failures_back_off_at_5_10_and_20_seconds
+- case: OFF-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_the_open_food_facts_routes_require_a_session
+- case: OFF-010
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_is_found_by_its_barcode
+- case: OFF-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_liquid_product_is_per_100_ml
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_only_a_number_followed_by_ml_cl_or_l_is_a_liquid
+- case: OFF-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_an_unknown_code_is_not_found_and_not_cached
+- case: OFF-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_malformed_barcode_is_rejected_without_calling_the_service
+- case: OFF-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_an_incomplete_product_is_labeled_and_keeps_its_gaps
+- case: OFF-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_values_that_do_not_add_up_are_flagged
+- case: OFF-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_found_product_is_cached_for_24_hours
+- case: OFF-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_an_old_cached_product_is_not_served_when_the_service_fails
+- case: OFF-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_searches_are_never_cached
+- case: OFF-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_search_returns_products_in_the_service_order
+- case: OFF-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_search_matches_the_brand
+- case: OFF-017
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_search_is_paged_by_20
+- case: OFF-018
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_query_shorter_than_2_or_longer_than_100_characters_is_rejected
+- case: OFF-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_search_with_no_products_is_empty_and_not_unavailable
+- case: OFF-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_products_with_no_name_or_code_are_left_out
+- case: OFF-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_an_unavailable_service_is_never_an_empty_search
+- case: OFF-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_is_saved_as_a_local_copy
+- case: OFF-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_copy_is_saved_with_corrected_values_and_stays_editable
+- case: OFF-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_with_missing_macros_is_saved_only_with_corrections
+- case: OFF-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_is_saved_once_per_member
+- case: OFF-028
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_saving_needs_the_product_from_the_cache_or_the_service
+- case: OFF-029
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_saved_product_is_logged_with_a_computed_snapshot
+- case: OFF-030
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_copy_belongs_to_its_member
+- case: OFF-031
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_copy_cannot_be_a_recipe_ingredient
+- case: OFF-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_looked_up_product_shows_the_member_s_copy
+- case: OFF-053
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_product_with_no_name_is_not_found_and_cannot_be_saved
+regression:
+- OFF-R01
+- OFF-R03
+- OFF-R07
+repo: fitos-backend
+task: T11
+proposal: 10de-open-food-facts
+revision: 0bfb246f163c9000c01917e70ffe571d8528eae1
+base: f668c4887da1838c8ad283b973bd5e8c567fbb8b
+agreement: 061bc48ed4c50c378df323f7eaf92c98cc2f48b21206842b92891531fa36aa8d
+task_definition:
+  id: T11
+  repo: fitos-backend
+  title: Liquid basis only after a number and a product with no name is not found
+  priority: 0
+  depends_on:
+  - T10
+  addresses:
+  - T01
+  - T02
+  - T04
+  - T10
+  cases:
+  - OFF-001
+  - OFF-002
+  - OFF-003
+  - OFF-004
+  - OFF-005
+  - OFF-009
+  - OFF-010
+  - OFF-011
+  - OFF-012
+  - OFF-013
+  - OFF-022
+  - OFF-023
+  - OFF-006
+  - OFF-007
+  - OFF-008
+  - OFF-015
+  - OFF-016
+  - OFF-017
+  - OFF-018
+  - OFF-019
+  - OFF-020
+  - OFF-021
+  - OFF-024
+  - OFF-025
+  - OFF-026
+  - OFF-027
+  - OFF-028
+  - OFF-029
+  - OFF-030
+  - OFF-031
+  - OFF-014
+  - OFF-053
+review:
+  reason: 'Product owner decision R03 (2026-12-11): liquid basis needs a number before
+    ml, cl or l and a product with no name is not found'
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T01
+    repo: fitos-backend
+    reason: OFF-011 changes and the new case of the nameless product belongs to it;
+      the implemented task stays as it is
+    source: declared
+  - task: T02
+    repo: fitos-backend
+    reason: its contract point OFF-015 pins the food-search-api revision, which changes
+    source: declared
+  - task: T04
+    repo: fitos-backend
+    reason: its contract point OFF-024 pins the food-search-api revision, which changes,
+      and saving by code answers 404 for a product with no name
+    source: declared
+  - task: T10
+    repo: fitos-backend
+    reason: covers the cases of T04 whose food-search-api revision changes
+    source: declared
+  - task: T03
+    repo: fitos-web
+    reason: its contract points OFF-010 and OFF-015 pin the food-search-api revision,
+      which changes
+    source: declared
+  - task: T05
+    repo: fitos-web
+    reason: its contract point OFF-024 pins the food-search-api revision, which changes
+    source: declared
+  - task: T06
+    repo: fitos-web
+    reason: depends on T05, whose case verification changes
+    source: declared
+  - task: T07
+    repo: fitos-web
+    reason: its contract point OFF-039 pins the food-search-api revision, which changes
+    source: declared
+  - task: T09
+    repo: fitos-web
+    reason: depends on T07, whose case verification changes
+    source: declared
+  - task: T10
+    repo: fitos-web
+    reason: covers the cases of T07 whose food-search-api revision changes
+    source: declared
+  - task: T11
+    repo: fitos-backend
+    reason: new task adapting T01, T02, T04 and T10 to the changed OFF-011, the new
+      nameless case and the new food-search-api revision
+    source: declared
+  - task: T11
+    repo: fitos-web
+    reason: new task adapting T03, T05, T07 and T10 to the new food-search-api revision
+    source: declared
+  decisions:
+  - finding: fitos-backend-T04-Fea1737765ee0460ba2bf9f8a03d5d850
+    decision: adapt
+  - finding: fitos-web-T10-F79b63127d4c24f2693af6846960424fe
+    decision: adapt
+state: planned
+dependencies:
+  T10:
+    repo: fitos-backend
+    commit: 6baaa68545603c7bd15ac50fafa034006fe6dacb
+    tested: 6ee4aa0cc3d35a001a8ccafd0a5d015818747c97
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phases rules, contracts, verification_parts, regression)
+  - app/off/product.py, router.py, saved.py, search.py, cache.py, contracts.lock and
+    contracts/food-search-api.md at f668c48
+  - tests/test_off.py at f668c48 (all tests, fixtures PRODUCTS, serve_all/save/find
+    helpers)
+  - decisions.md R03 and N01/N02
+  - propose.yaml T11 backend task and OFF-010/011/053 test links
+  - spec-deltas/delta_OFF.md OFF-R03, OFF-010, OFF-011, OFF-053
+  evidence:
+  - product.py LIQUID=(ml|cl|l)\s*$ matches any text ending in l; plan changes it
+    to \d\s*(ml|cl|l)\s*$ on the stripped quantity, which satisfies R03.1 and OFF-011
+    (1 l, 330 ml, 33 cl, 1,5L ml; 500 g, Pack de papel, l, none -> g). Existing test_string_numbers_and_booleans
+    uses '33 CL' (still ml) and BEBIDA uses '1 l'; other backend tests with basis
+    ml (test_rec_*, test_nut_*) build foods directly and do not use to_product.
+  - router.py load_raw is the single path for lookup and POST /foods/off, and calls
+    cache.store before any name check; plan adds has_name before store and on the
+    fresh-cache branch, so the nameless product is 404 on lookup, on save (overrides.name
+    irrelevant, load_raw runs after parse_request and copy_of, so an existing copy
+    still gives 409 first, which is coherent) and is never cached; search.py already
+    drops blank/absent names via _text, unchanged, and the plan's OFF-053 test asserts
+    it for absent and blank names.
+  - 'Test that fixes old behavior: test_a_product_without_a_name_is_saved_only_with_a_name
+    (422 then 201) is explicitly removed and folded into OFF-053; it is not linked
+    in propose.yaml. test_a_liquid_product_is_per_100_ml stays valid (BEBIDA ''1 l'',
+    INCOHERENT/GALLETAS no quantity). No other test uses nameless products on lookup/save
+    (grep product_name).'
+  - 'Test names: propose.yaml links OFF-011 -> test_a_liquid_product_is_per_100_ml
+    + test_only_a_number_followed_by_ml_cl_or_l_is_a_liquid and OFF-053 -> test_a_product_with_no_name_is_not_found_and_cannot_be_saved,
+    classname tests.test_off, suite default; plan verification_parts and phase test_links
+    use exactly these; every other verification_part name exists in tests/test_off.py
+    at the pinned commit; OFF-010 contract point test_a_product_is_found_by_its_barcode
+    exists.'
+  - 'Contracts: contracts.lock has food-search-api at 99667fe; no test pins that entry
+    (only test_nut_openapi/test_ai_openapi/test_auth_contract read the lock for their
+    own contracts), so syncing to 8700a03 through the helper breaks no test, as the
+    plan states. nutrition-api already at 4fa861d.'
+  - 'Persisted data: cache table shape unchanged; legacy cache rows with a nameless
+    product are neither migrated nor deleted, only ignored (404 until they expire
+    in 24 h, no service call in that window), and saved foods always have a validated
+    name, so no stored row changes meaning. changes_data false is correct.'
+  conclusion: 'The plan covers R03 (basis rule, nameless product not found on lookup/save/search,
+    never cached), the removal of the one old-behavior test, the linked test names
+    and the contract sync. Minor non-blocking notes: phase rules test_links lists
+    only the OFF-053 test, not the new OFF-011 test (both are covered by verification_parts);
+    a legacy cached nameless row stays in the table until it expires and gives 404
+    without calling the service in that window, which matches the plan''s ''fresh-cache
+    branch''. No blocking findings.'
+phase_reviews:
+  rules:
+    fingerprint: 4b6b00b4b63ff6c31b936245ec78a91f3fc36bdf2f68dca5056b6e1ccbac8048
+    review: *id001
+  contracts:
+    fingerprint: c4bc3306961764d96d9ba0c6923a15d4f47a6806620ea6216552a60abb7a9559
+    review: *id001
+markdown_sha256: b653b5c794d6707b958a9716c41b7ade98c1a7f64f1b54ff147407a71e6c1e7f
+completed_phases: []
