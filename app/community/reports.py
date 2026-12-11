@@ -1,9 +1,11 @@
+import json
 import math
 from datetime import timedelta
 
 from sqlalchemy import delete, func, select
 
 from app import clock
+from app.config import settings
 from app.community import friends, profiles, service
 from app.errors import ApiError
 from app.models import CommunityReport
@@ -50,7 +52,7 @@ def validate(raw):
     return raw['handle'].lower(), reason, note
 
 
-def create(db, member, raw):
+def create(db, member, raw, mailer=None):
     handle, reason, note = validate(raw)
     sweep(db)
     db.commit()
@@ -77,6 +79,27 @@ def create(db, member, raw):
     row = CommunityReport(reporter_id=member.id, reported_id=target, reported_handle=owner.handle, reason=reason,
                           note=note, snapshot=snapshot, state='open', created_at=now, operator_emailed=False)
     db.add(row)
-    service.audit(db, 'report_created', service.ensure(db, member).pseudonym, owner.pseudonym)
+    mine = service.ensure(db, member)
+    service.audit(db, 'report_created', mine.pseudonym, owner.pseudonym)
     db.commit()
+    if mailer is not None:
+        notify_operator(db, mailer, row, mine.handle)
     return {'id': str(row.id)}
+
+
+def body_of(row, reporter_handle):
+    return '\n'.join([
+        f'Reporte: {row.id}', f'Motivo: {row.reason}', f'Nota: {row.note or "-"}',
+        f'Reportante: {reporter_handle or "(sin handle)"}', f'Reportado: {row.reported_handle}',
+        f'Fecha: {clock.aware(row.created_at).isoformat()}',
+        f'Instantanea: {json.dumps(row.snapshot, ensure_ascii=False, sort_keys=True)}'])
+
+
+def notify_operator(db, mailer, row, reporter_handle):
+    """Email the operator after the report is stored; a failed send is recorded and never raised."""
+    try:
+        mailer.send_report(settings.operator_email, f'[FitOS] Nuevo reporte {row.id}', body_of(row, reporter_handle))
+    except Exception:
+        return
+    row.operator_emailed = True
+    db.commit()

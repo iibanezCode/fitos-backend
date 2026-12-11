@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from app.config import flag_from_env, settings
 from app.main import app
 from app.community import reports as report_rules
+from app.community.purge import purge_member_community
+from app.mail import SmtpMailer, get_mailer
 from app.models import CommunityAuditEvent, CommunityBlock, CommunityProfile, CommunityReport, FriendRequest, Friendship, Member, Notification
 from tests.test_acc_profile import profile as set_display_name
 from tests.test_auth_session import login
@@ -423,6 +425,8 @@ def test_there_are_no_followers_feed_search_or_messages(client_factory, outbox):
             found.add((method.upper(), re.sub(r'\{[^}]*\}', '{}', path.removeprefix('/api'))))
     assert ('POST', '/community/friend-requests') in found
     assert found <= allowed, found - allowed
+    assert not [p for _, p in found if 'purge' in p or p.startswith('/community/reports/')]
+    assert callable(purge_member_community)
     forbidden = ('follow', 'feed', 'rank', 'comment', 'message', 'search', 'director', 'suggest')
     assert not [p for _, p in found if any(word in p for word in forbidden)]
 
@@ -899,7 +903,7 @@ def test_a_report_is_stored_open_with_a_snapshot_and_audit(client_factory, outbo
     assert report(ana, 'bea', 'spam').status_code == 201
     [stored] = stored_reports(engine)
     assert stored.state == 'open' and stored.reported_handle == 'bea' and stored.note is None
-    assert stored.snapshot == seen and stored.operator_emailed is False
+    assert stored.snapshot == seen and stored.operator_emailed is True
     [event] = audit_events(engine, 'report_created')
     assert (event.actor, event.target) == (pseudonym(engine, 'ana'), pseudonym(engine, 'bea')) and event.at is not None
     assert len(event.actor) == len(event.target) == 32
@@ -1005,3 +1009,143 @@ def test_blocks_are_audited(client_factory, outbox, engine):
         assert (event.actor, event.target) == (mine, theirs) and len(mine) == len(theirs) == 32 and event.at is not None
         dump = ' '.join(str(getattr(event, c.name)) for c in CommunityAuditEvent.__table__.columns if c.name != 'id').lower()
         assert 'bea' not in dump.replace(theirs, '') and 'example.com' not in dump
+
+
+def free_port():
+    import socket
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+
+def test_the_operator_receives_the_report(client_factory, outbox, engine, monkeypatch):
+    monkeypatch.setenv('FITOS_OPERATOR_EMAIL', 'ops@example.test')
+    ana, bea = named(client_factory, outbox, 'ana'), named(client_factory, outbox, 'bea')
+    share(bea, 'Bea', display_name='friends')
+    befriend(ana, bea, 'bea')
+    result = report(ana, 'bea', 'impersonation', 'Usa mi foto')
+    assert result.status_code == 201
+    [(recipient, subject, body)] = outbox.operator_messages
+    [stored] = stored_reports(engine)
+    assert recipient == 'ops@example.test' and subject.startswith('[FitOS] Nuevo reporte') and str(stored.id) in subject
+    assert stored.operator_emailed is True
+    for text in (str(stored.id), 'impersonation', 'Usa mi foto', 'ana', 'bea', 'Bea', stored.created_at.strftime('%Y-%m-%d')):
+        assert text in body
+
+
+def test_the_operator_address_has_a_local_default(client_factory, outbox, monkeypatch):
+    from aiosmtpd.controller import Controller
+    monkeypatch.delenv('FITOS_OPERATOR_EMAIL', raising=False)
+
+    class Handler:
+        envelopes = []
+
+        async def handle_DATA(self, server, session, envelope):
+            self.envelopes.append(envelope)
+            return '250 OK'
+    ana, _ = named(client_factory, outbox, 'ana'), named(client_factory, outbox, 'bea')
+    port = free_port()
+    controller = Controller(Handler(), hostname='127.0.0.1', port=port)
+    controller.start()
+    app.dependency_overrides[get_mailer] = lambda: SmtpMailer('127.0.0.1', port)
+    try:
+        assert report(ana, 'bea', 'spam').status_code == 201
+    finally:
+        controller.stop()
+    [envelope] = Handler.envelopes
+    assert envelope.rcpt_tos == ['operator@fitos.local'] and b'Subject: [FitOS] Nuevo reporte' in envelope.content
+
+
+def test_a_failed_email_does_not_lose_the_report(client_factory, outbox, engine):
+    ana, _ = named(client_factory, outbox, 'ana'), named(client_factory, outbox, 'bea')
+    port = free_port()
+    app.dependency_overrides[get_mailer] = lambda: SmtpMailer('127.0.0.1', port)
+    result = report(ana, 'bea', 'harassment', 'Nota')
+    assert result.status_code == 201
+    [stored] = stored_reports(engine)
+    assert str(stored.id) == result.json()['id'] and stored.operator_emailed is False
+    assert len(audit_events(engine, 'report_created')) == 1
+
+
+def test_social_events_send_no_email(client_factory, outbox):
+    ana, bea, cris = (named(client_factory, outbox, h) for h in ('ana', 'bea', 'cris'))
+    before = (list(outbox.messages), list(outbox.operator_messages))
+    request_id = send(ana, 'bea').json()['id']
+    assert accept(bea, request_id).status_code == 200
+    declined = send(cris, 'bea').json()['id']
+    assert decline(bea, declined).status_code == 204
+    cancelled = send(cris, 'ana').json()['id']
+    assert cris.delete(f'{REQUESTS}/{cancelled}', headers=headers(cris)).status_code == 204
+    assert ana.delete(f'{FRIENDS}/bea', headers=headers(ana)).status_code == 204
+    assert block(ana, 'cris').status_code == 204
+    assert (outbox.messages, outbox.operator_messages) == before
+
+
+def build_purge_world(client_factory, outbox, engine):
+    clients = {h: named(client_factory, outbox, h) for h in ('ana', 'bea', 'cris', 'dan', 'eve', 'fay', 'gus')}
+    ana = clients['ana']
+    share(ana, 'Ana', display_name='friends')
+    befriend(ana, clients['bea'], 'bea')
+    befriend(clients['cris'], ana, 'ana')
+    assert send(clients['dan'], 'ana').status_code == 201
+    assert send(ana, 'eve').status_code == 201
+    assert block(ana, 'fay').status_code == 204
+    assert block(clients['gus'], 'ana').status_code == 204
+    return clients
+
+
+def test_the_purge_removes_the_community_data(client_factory, outbox, engine):
+    clients = build_purge_world(client_factory, outbox, engine)
+    ana_id = member_id(engine, 'ana')
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(Notification).where(
+            (Notification.member_id == ana_id) | (Notification.actor_id == ana_id))) >= 3
+        purge_member_community(db, ana_id)
+        db.commit()
+    with Session(engine) as db:
+        for model, columns in ((CommunityProfile, ('member_id',)), (FriendRequest, ('sender_id', 'recipient_id')),
+                               (Friendship, ('member_low_id', 'member_high_id')),
+                               (CommunityBlock, ('blocker_id', 'blocked_id')),
+                               (Notification, ('member_id', 'actor_id'))):
+            for column in columns:
+                assert db.scalar(select(func.count()).select_from(model).where(getattr(model, column) == ana_id)) == 0
+    assert 'ana' not in handles(clients['bea']) and 'ana' not in handles(clients['cris'])
+    assert put_handle(clients['dan'], 'ana').status_code == 200
+
+
+def test_the_purge_anonymizes_the_reports(client_factory, outbox, engine):
+    ana, bea, cris = (named(client_factory, outbox, h) for h in ('ana', 'bea', 'cris'))
+    assert report(ana, 'bea', 'harassment', 'Nota de ana').status_code == 201
+    assert report(cris, 'ana', 'spam', 'Nota de cris').status_code == 201
+    events = len(audit_events(engine, 'report_created'))
+    with Session(engine) as db:
+        purge_member_community(db, member_id(engine, 'ana'))
+        db.commit()
+    rows = stored_reports(engine)
+    assert sorted(r.reason for r in rows) == ['harassment', 'spam'] and len(rows) == 2
+    for row in rows:
+        assert (row.reporter_id, row.reported_id, row.reported_handle, row.snapshot, row.note) == (None,) * 5
+        assert row.state == 'open' and row.created_at is not None and row.id is not None
+    assert len(audit_events(engine, 'report_created')) == events == 2
+
+
+def test_the_purge_leaves_others_untouched(client_factory, outbox, engine):
+    ana, bea, cris = (named(client_factory, outbox, h) for h in ('ana', 'bea', 'cris'))
+    dan = named(client_factory, outbox, 'dan')
+    share(bea, 'Bea', display_name='friends')
+    befriend(bea, cris, 'cris')
+    befriend(dan, bea, 'bea')
+    assert block(cris, 'dan').status_code == 204
+    befriend(ana, bea, 'bea')
+    with Session(engine) as db:
+        ana_id = member_id(engine, 'ana')
+        bea_id = member_id(engine, 'bea')
+        unrelated = db.scalar(select(func.count()).select_from(Notification).where(
+            Notification.member_id == bea_id, (Notification.actor_id != ana_id) | Notification.actor_id.is_(None)))
+        assert unrelated >= 1
+        purge_member_community(db, ana_id)
+        db.commit()
+        assert db.scalar(select(func.count()).select_from(Notification).where(Notification.member_id == bea_id)) == unrelated
+    assert sorted(handles(bea)) == ['cris', 'dan'] and handles(cris) == ['bea']
+    assert blocked_handles(cris) == ['dan']
+    assert lookup(cris, 'bea').status_code == 200 and bea.get(PROFILE).json()['visibility']['display_name'] == 'friends'
