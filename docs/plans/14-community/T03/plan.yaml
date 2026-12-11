@@ -1,0 +1,257 @@
+phases:
+- id: projection
+  goal: Viewer relation, allowlist projection and effective visibility in one module
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/community/profiles.py
+  tests:
+  - tests/test_com.py
+- id: ip_limit
+  goal: Per-IP sliding counter of 60 requests per minute shared by the community routes
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/security/throttle.py
+  tests:
+  - tests/test_com.py
+- id: routes
+  goal: GET /community/profiles/{handle}, GET /community/profile/preview and the projected
+    friend list
+  review_depends_on:
+  - projection
+  - ip_limit
+  changes_data: false
+  paths:
+  - app/community/router.py
+  - app/community/schemas.py
+  - app/community/friends.py
+  - app/auth/deps.py
+  tests:
+  - tests/test_com.py
+- id: com_tests
+  goal: The thirteen case tests against the real routes
+  review_depends_on:
+  - routes
+  changes_data: false
+  paths:
+  - tests/test_com.py
+  tests:
+  - tests/test_com.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_friend_sees_the_friends_fields
+verification_parts:
+- case: COM-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_friend_sees_the_friends_fields
+- case: COM-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_private_profile_is_invisible_to_a_friend
+- case: COM-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_non_friend_sees_only_public_fields
+- case: COM-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_an_anonymous_visitor_sees_public_fields_and_noindex
+- case: COM-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_with_the_flag_off_public_means_friends
+- case: COM-017
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_profile_never_exposes_health_data
+- case: COM-018
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_streak_and_the_week_sessions_come_from_training
+- case: COM-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_friend_list_shows_what_each_friend_shares
+- case: COM-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_preview_shows_exactly_what_a_visitor_sees
+- case: COM-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_the_owner_sees_all_fields_of_their_own_profile
+- case: COM-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_profile_lookups_are_rate_limited_per_ip
+- case: COM-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_released_handle_is_not_found
+- case: COM-033
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_friends_are_listed_by_handle_without_ranking
+schema: 1
+repo: fitos-backend
+task: T03
+proposal: 14-community
+revision: b764aa05442737da532b74483e800c556fd23414
+base: a2e469ea0303e548c8e29227b286accd7bd0c13f
+agreement: 5a2bac5931cd137097b097f0dd4b6c69f8f0ec7bc987e01b9d96096b276970f0
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: Viewer projection, allowlist, preview and profile lookups
+  depends_on:
+  - T02
+  cases:
+  - COM-012
+  - COM-013
+  - COM-014
+  - COM-015
+  - COM-016
+  - COM-017
+  - COM-018
+  - COM-019
+  - COM-020
+  - COM-021
+  - COM-022
+  - COM-023
+  - COM-033
+review:
+  reason: Record the decisions of the three findings of 14-community
+  actor: Igor Ibañez
+  proposal_changed: false
+  affected: []
+  decisions:
+  - finding: fitos-backend-T01-Fc55fc8d89ef144f087b63f61a35b508d
+    decision: adapt
+  - finding: fitos-backend-T02-Fd2762ec4a72c463099117c7097e1bf95
+    decision: adapt
+  - finding: fitos-backend-T02-F7267248187554173b3f7ebd4d3ebc345
+    decision: adapt
+state: planned
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: d775f20773301998fbd2856a6b1fcca0f073762c
+    tested: cdb047a01d5b195c267a20f86dd95b35588f7979
+independent_review: &id001
+  examined:
+  - plan.yaml phases projection, ip_limit, routes, com_tests and plan.md shared context
+    and phase sections
+  - Cases COM-012..COM-023 and COM-033 in delta_COM.md
+  - contracts/community-api.md (viewing a profile, preview, friends list, 60/min IP
+    limit)
+  - decisions.md D02, D04, D13, D17, D18, D19, D21, D32, D33, D34
+  - 'Pinned fitos-backend code at a2e469e: app/community/{router,service,friends,schemas}.py,
+    app/security/{throttle,csrf}.py, app/auth/deps.py, app/progress/{service,streak,target}.py,
+    app/history/service.py, app/errors.py, app/models.py (CommunityProfile), tests/{conftest,test_com}.py'
+  - Proposal review decisions (three adapt findings) and T08 / COM-078 ownership of
+    the per-IP limit of PUT /handle and POST /friend-requests
+  evidence:
+  - All 13 cases have one automated verification_part each; test names equal test_<title
+    in snake case> (e.g. test_an_anonymous_visitor_sees_public_fields_and_noindex,
+    test_friends_are_listed_by_handle_without_ranking). The COM-033 name already exists
+    in tests/test_com.py at a2e469e, so T03 extends the same test as D33(b) requires.
+  - 'review_depends_on is acyclic and sensible: routes depends on projection and ip_limit,
+    com_tests on routes. Every phase has changes_data false; T03 adds no model, migration
+    or table (reads community_profiles, friendships, workout_sessions, weekly_session_targets),
+    so no previous_states or transformation are required.'
+  - 'Projection matches the contract table: self sees all, friend sees friends and
+    public, none sees public only with flag on; flag off treats stored public as friends
+    and gives anonymous and non-friends 404. Streak uses streak.streak(db, owner)[0]
+    (same as training_progress current_weeks) and sessions_this_week uses week_progress()[''sessions'']
+    with visible() in the owner''s timezone, as the contract says.'
+  - 'COM-018 scenario is consistent with streak(): clock Thursday 2026-01-08, last
+    complete week ends Sunday 2026-01-04, default target 3 gives run 4 over the four
+    earlier weeks; week_progress counts Mon 01-05 and Wed 01-07 only (Sunday 01-04
+    falls in the previous week).'
+  - optional_member reusing find_session without rotation is coherent with deps.py;
+    csrf_dependency already skips GET so GET /profiles/{handle} needs no CSRF change.
+    ApiError already carries a headers attribute used by the exception handler, so
+    404 and 429 can carry the noindex and no-store headers on the same code path (COM-013
+    identical bodies and headers).
+  - Invalid or missing 'as' on the preview produces 422 invalid_request through the
+    existing RequestValidationError handler. list_friends today returns profile {}
+    (friends.py), so the planned replacement with the friend projection closes the
+    T02 finding on COM-019/COM-033.
+  - 'The per-IP limit: the contract''s three-route limit is split as decided (D34,
+    COM-078, T08). T03 builds the shared counter and applies it only to GET /profiles/{handle},
+    which COM-022 covers; this matches the review decisions and the plan states T08
+    hooks the other two routes.'
+  - throttle.reset() already exists and tests/conftest.py autouse reset_throttles
+    calls it, so extending reset() to clear ip_hits keeps COM-022 isolated and is
+    covered by the plan.
+  conclusion: 'The plan covers the reviewed scope: all four phases, thirteen cases,
+    exact test names and the T02 findings adopted by the proposal review. No undeclared
+    persisted-data change (none found; no migration, model or stored-value rewrite).
+    Non-blocking notes for the implementer: (1) the limiter keys on request.client.host
+    as the login throttle does, but Docker runs uvicorn behind Caddy without trusted
+    forwarded IPs, so in that deployment every visitor shares one 60/min bucket; this
+    follows existing precedent and the single-process MVP assumption of the decisions,
+    but T08 or deployment work may want to address it; (2) profiles.py will import
+    friendship helpers from friends.py while friends.list_friends will import profiles.project,
+    so one import must be local to avoid a circular import; (3) data_review had no
+    candidates and the inspection was limited to the models, services and tests named
+    above.'
+  data_changes: []
+phase_reviews:
+  projection:
+    fingerprint: 82d2c0e290ffa4238f4c628ceee5f9cba5c684507106f85d9cebc08cf4317c46
+    review: *id001
+  ip_limit:
+    fingerprint: d898afeb2c506c7e3e4c6ea2c06ac61899cfe35c16dd2eacba8a26c3c1261b4d
+    review: *id001
+  routes:
+    fingerprint: 161261244c4994ad63d0506a59a49fbca0340720abfce4f2ef72c4304dbab396
+    review: *id001
+  com_tests:
+    fingerprint: 3a5c97a365beacfaeb589ed95c3d7b5082a07da6798016ae340217b462e942d7
+    review: *id001
+markdown_sha256: bb0a7d64d286d6a08fea0fe66077696379092fce7d060677f87178b2d6ca907a
+completed_phases: []
