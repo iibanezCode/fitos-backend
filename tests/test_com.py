@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import flag_from_env, settings
 from app.main import app
-from app.models import CommunityAuditEvent, CommunityProfile, FriendRequest, Friendship, Member
+from app.models import CommunityAuditEvent, CommunityBlock, CommunityProfile, FriendRequest, Friendship, Member, Notification
 from tests.test_acc_profile import profile as set_display_name
 from tests.test_auth_session import login
 from app.models import AiConversation, NutritionTarget, WorkoutSession
@@ -175,6 +175,8 @@ def test_the_avatar_is_generated_initials(client_factory, outbox):
 
 REQUESTS = '/api/community/friend-requests'
 FRIENDS = '/api/community/friends'
+NOTIFICATIONS = '/api/notifications'
+BLOCKS = '/api/community/blocks'
 
 
 def named(client_factory, outbox, handle, email=None):
@@ -283,8 +285,10 @@ def test_a_declined_request_is_not_announced(client_factory, outbox):
     assert bea.get(REQUESTS).json() == {'incoming': [], 'outgoing': []}
     assert decline(bea, request_id).status_code == 409
     assert 'declin' not in ana.get(REQUESTS).text.lower()
-    # No notification of any kind exists for the sender (notifications arrive with the notifications task).
-    assert 'friend_request' not in ana.get('/api/notifications').text
+    page = ana.get(NOTIFICATIONS).json()
+    assert page['items'] == [] and page['unread_count'] == 0 and ana.get(NOTIFICATIONS + '/unread-count').json() == {'unread_count': 0}
+    # Declining deletes nothing: the recipient keeps the notification of the request (the contract is silent here).
+    assert [n['type'] for n in bea.get(NOTIFICATIONS).json()['items']] == ['friend_request_received']
 
 
 def test_a_sender_cancels_a_request(client_factory, outbox):
@@ -383,6 +387,7 @@ def test_a_friend_is_removed_for_both(client_factory, outbox):
     bea = named(client_factory, outbox, 'bea')
     befriend(ana, bea, 'bea')
     assert handles(ana) == ['bea'] and handles(bea) == ['ana']
+    before = {ana: ana.get(NOTIFICATIONS).json()['items'], bea: bea.get(NOTIFICATIONS).json()['items']}
     result = ana.delete(f'{FRIENDS}/bea', headers=headers(ana))
     assert result.status_code == 204
     assert handles(ana) == [] and handles(bea) == []
@@ -391,6 +396,11 @@ def test_a_friend_is_removed_for_both(client_factory, outbox):
     assert ana.delete(f'{FRIENDS}/bea', headers=headers(ana)).status_code == 404
     assert bea.delete(f'{FRIENDS}/ana', headers=headers(bea)).status_code == 404
     assert ana.delete(f'{FRIENDS}/nadie', headers=headers(ana)).status_code == 404
+    for client in (ana, bea):
+        page = client.get(NOTIFICATIONS).json()
+        assert page['items'] == before[client] and page['unread_count'] == len(before[client])
+    assert lookup(bea, 'ana').status_code == 404
+    assert lookup(ana, 'bea').status_code == 404
 
 
 def test_there_are_no_followers_feed_search_or_messages(client_factory, outbox):
@@ -646,3 +656,197 @@ def test_a_released_handle_is_not_found(client_factory, outbox, fake_clock, monk
     old = lookup(bea, 'ana')
     assert old.status_code == 404 and old.json() == {'error': {'code': 'not_found'}} and 'location' not in old.headers
     assert lookup(bea, 'ana_fit').status_code == 200
+
+
+def block(client, handle):
+    return client.put(f'{BLOCKS}/{handle}', headers=headers(client))
+
+
+def unblock(client, handle):
+    return client.delete(f'{BLOCKS}/{handle}', headers=headers(client))
+
+
+def blocked_handles(client):
+    return [item['handle'] for item in client.get(BLOCKS).json()['items']]
+
+
+def notices(client):
+    return client.get(NOTIFICATIONS).json()
+
+
+def mark(client, body):
+    return client.post(f'{NOTIFICATIONS}/read', json=body, headers=headers(client))
+
+
+def add_notifications(engine, handle, count, start=NOW, actor=None):
+    owner = member_id(engine, handle)
+    with Session(engine) as db:
+        rows = [Notification(member_id=owner, actor_id=member_id(engine, actor) if actor else None,
+                             type='friend_request_accepted', group_name='social', is_read=False,
+                             created_at=start + timedelta(minutes=i)) for i in range(count)]
+        db.add_all(rows)
+        db.commit()
+        return [str(r.id) for r in rows]
+
+
+def test_a_block_works_at_once_in_both_directions(client_factory, outbox, engine, fake_clock):
+    ana, bea, cris, dan = (named(client_factory, outbox, h) for h in ('ana', 'bea', 'cris', 'dan'))
+    share(ana, 'Ana', display_name='friends')
+    share(bea, 'Bea', display_name='friends')
+    befriend(ana, bea, 'bea')
+    assert lookup(bea, 'ana').status_code == 200 and lookup(ana, 'bea').status_code == 200
+    assert send(cris, 'ana').status_code == 201 and send(ana, 'dan').status_code == 201
+    for handle in ('bea', 'cris', 'dan'):
+        result = block(ana, handle)
+        assert result.status_code == 204 and result.content == b'', handle
+    assert handles(ana) == [] and handles(bea) == []
+    for client in (ana, cris, dan):
+        assert client.get(REQUESTS).json() == {'incoming': [], 'outgoing': []}
+    assert lookup(bea, 'ana').status_code == 404 and lookup(ana, 'bea').status_code == 404
+    unknown = lookup(bea, 'nadie')
+    for blocked in (lookup(bea, 'ana'), lookup(ana, 'bea')):
+        assert blocked.json() == unknown.json() == {'error': {'code': 'not_found'}}
+        assert blocked.headers['cache-control'] == unknown.headers['cache-control'] == 'private, no-store'
+    anonymous = client_factory()
+    assert lookup(anonymous, 'bea').status_code == 404
+    # The cancelled requests still count toward the daily limit, and none is pending.
+    with Session(engine) as db:
+        states = {(r.status) for r in db.scalars(select(FriendRequest))}
+        assert states == {'accepted', 'cancelled'}
+    assert unblock(ana, 'bea').status_code == 204
+    assert lookup(bea, 'ana').status_code == 404 and handles(ana) == []
+    for client in (ana, bea):
+        assert client.get(BLOCKS).status_code == 200
+    anon = client_factory()
+    for call in (lambda: anon.get(BLOCKS), lambda: anon.put(f'{BLOCKS}/ana'), lambda: anon.delete(f'{BLOCKS}/ana')):
+        assert call().status_code == 401
+
+
+def test_a_block_prevents_requests(client_factory, outbox, engine):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    assert block(ana, 'bea').status_code == 204
+    unknown = send(bea, 'nadie')
+    refused = send(bea, 'ana')
+    assert refused.status_code == 404 and refused.json() == unknown.json() == {'error': {'code': 'not_found'}}
+    own = send(ana, 'bea')
+    assert own.status_code == 409 and own.json() == {'error': {'code': 'blocked'}}
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(FriendRequest)) == 0
+        assert db.scalar(select(func.count()).select_from(Notification)) == 0
+    # Blocked requests consume no quota: after unblocking, a request is accepted with all counters intact.
+    assert unblock(ana, 'bea').status_code == 204
+    assert send(ana, 'bea').status_code == 201
+
+
+def test_blocks_are_listed_and_removed(client_factory, outbox, fake_clock):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    named(client_factory, outbox, 'cris')
+    befriend(ana, bea, 'bea')
+    assert block(ana, 'bea').status_code == 204
+    fake_clock.advance(timedelta(minutes=1))
+    assert block(ana, 'cris').status_code == 204
+    listed = ana.get(BLOCKS).json()['items']
+    assert [i['handle'] for i in listed] == ['cris', 'bea'] and all(i['created_at'].endswith('Z') for i in listed)
+    assert bea.get(BLOCKS).json() == {'items': []}
+    assert unblock(ana, 'bea').status_code == 204
+    assert blocked_handles(ana) == ['cris']
+    assert handles(ana) == [] and handles(bea) == []
+    assert unblock(ana, 'bea').status_code == 404
+    assert unblock(ana, 'nadie').status_code == 404
+
+
+def test_blocking_oneself_is_refused_and_repeating_is_harmless(client_factory, outbox, engine):
+    ana = named(client_factory, outbox, 'ana')
+    named(client_factory, outbox, 'bea')
+    own = block(ana, 'ana')
+    assert own.status_code == 422 and own.json() == {'error': {'code': 'self_block'}}
+    nobody = block(ana, 'nadie')
+    assert nobody.status_code == 404 and nobody.json() == {'error': {'code': 'not_found'}}
+    assert block(ana, 'bea').status_code == 204 and block(ana, 'bea').status_code == 204
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(CommunityBlock)) == 1
+    assert blocked_handles(ana) == ['bea']
+
+
+def test_a_block_deletes_the_notifications_of_the_pair(client_factory, outbox):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    cris = named(client_factory, outbox, 'cris')
+    befriend(ana, bea, 'bea')
+    assert send(cris, 'bea').status_code == 201
+    assert [n['type'] for n in notices(ana)['items']] == ['friend_request_accepted'] and notices(ana)['unread_count'] == 1
+    assert notices(bea)['unread_count'] == 2
+    assert block(bea, 'ana').status_code == 204
+    page = notices(ana)
+    assert page['items'] == [] and page['unread_count'] == 0
+    page = notices(bea)
+    assert [n['payload']['handle'] for n in page['items']] == ['cris'] and page['unread_count'] == 1
+    assert bea.get(f'{NOTIFICATIONS}/unread-count').json() == {'unread_count': 1}
+
+
+def test_a_request_notifies_the_recipient(client_factory, outbox):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    request_id = send(ana, 'bea').json()['id']
+    page = notices(bea)
+    assert page['unread_count'] == 1 and page['next_cursor'] is None and len(page['items']) == 1
+    item = page['items'][0]
+    assert item['type'] == 'friend_request_received' and item['group'] == 'social' and item['read'] is False
+    assert item['payload'] == {'request_id': request_id, 'handle': 'ana'} and item['created_at'].endswith('Z')
+    assert set(item) == {'id', 'type', 'group', 'created_at', 'read', 'payload'}
+    assert bea.get(f'{NOTIFICATIONS}/unread-count').json() == {'unread_count': 1}
+    assert notices(ana)['items'] == []
+    anonymous = client_factory()
+    for call in (lambda: anonymous.get(NOTIFICATIONS), lambda: anonymous.get(f'{NOTIFICATIONS}/unread-count'),
+                 lambda: anonymous.post(f'{NOTIFICATIONS}/read', json={'all': True})):
+        assert call().status_code == 401
+
+
+def test_an_acceptance_notifies_the_sender(client_factory, outbox):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    request_id = send(ana, 'bea').json()['id']
+    assert [n['type'] for n in notices(bea)['items']] == ['friend_request_received']
+    assert accept(bea, request_id).status_code == 200
+    page = notices(ana)
+    assert [(n['type'], n['group'], n['payload'], n['read']) for n in page['items']] == [
+        ('friend_request_accepted', 'social', {'handle': 'bea'}, False)]
+    assert page['unread_count'] == 1
+    assert [n['type'] for n in notices(bea)['items']] == ['friend_request_received']
+
+
+def test_notifications_are_marked_read(client_factory, outbox, engine):
+    ana = named(client_factory, outbox, 'ana')
+    bea = named(client_factory, outbox, 'bea')
+    mine = add_notifications(engine, 'ana', 3)
+    theirs = add_notifications(engine, 'bea', 1)
+    assert notices(ana)['unread_count'] == 3
+    assert mark(ana, {'ids': [mine[0]]}).json() == {'unread_count': 2}
+    assert mark(ana, {'ids': [mine[0]]}).json() == {'unread_count': 2}
+    mixed = mark(ana, {'ids': [mine[1], theirs[0]]})
+    assert mixed.status_code == 404 and notices(ana)['unread_count'] == 2
+    assert mark(ana, {'ids': ['not-an-id']}).status_code == 404
+    assert mark(ana, {'all': True}).json() == {'unread_count': 0}
+    assert all(n['read'] for n in notices(ana)['items'])
+    assert mark(ana, {'ids': theirs}).status_code == 404 and notices(bea)['unread_count'] == 1
+    for body in ({'ids': mine, 'all': True}, {}, {'ids': []}, {'ids': mine * 20}, {'all': False}, {'ids': [1]}):
+        result = mark(ana, body)
+        assert result.status_code == 422 and result.json() == {'error': {'code': 'invalid_request'}}, body
+    assert notices(bea)['unread_count'] == 1
+
+
+def test_notifications_are_paged_newest_first(client_factory, outbox, engine):
+    ana = named(client_factory, outbox, 'ana')
+    ids = add_notifications(engine, 'ana', 25)
+    first = ana.get(NOTIFICATIONS).json()
+    assert [n['id'] for n in first['items']] == ids[::-1][:20] and first['next_cursor'] and first['unread_count'] == 25
+    second = ana.get(NOTIFICATIONS, params={'cursor': first['next_cursor']}).json()
+    assert [n['id'] for n in second['items']] == ids[::-1][20:] and second['next_cursor'] is None
+    assert len(ana.get(NOTIFICATIONS, params={'limit': 50}).json()['items']) == 25
+    small = ana.get(NOTIFICATIONS, params={'limit': 10}).json()
+    assert len(small['items']) == 10
+    for params in ({'limit': 0}, {'limit': 51}, {'limit': 'x'}, {'cursor': 'garbage'}):
+        result = ana.get(NOTIFICATIONS, params=params)
+        assert result.status_code == 422 and result.json() == {'error': {'code': 'invalid_request'}}, params

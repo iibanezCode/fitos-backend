@@ -18,7 +18,7 @@ from app.nutrition.calc import MACROS, compute, recipe_values
 from app.nutrition.recipes import recipe_items
 from app.config import settings
 from app.models import (
-    AiAction, AiConversation, AiMessage, Base, BodyMeasurement, CommunityProfile, EmailToken, Exercise, FriendRequest, Friendship, Member, NutritionEntry,
+    AiAction, AiConversation, AiMessage, Base, BodyMeasurement, CommunityBlock, CommunityProfile, EmailToken, Exercise, FriendRequest, Friendship, Member, Notification, NutritionEntry,
     NutritionFood, NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget,
     Routine, RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise,
     WorkoutSessionSet,
@@ -409,3 +409,22 @@ def test_reset_removes_demo_friend_requests_and_friendships(engine, seeded, fake
         assert [{f.member_low_id, f.member_high_id} for f in friendships] == [set(keep)]
         requests = db.scalars(select(FriendRequest)).all()
         assert [(r.sender_id, r.recipient_id) for r in requests] == [keep]
+
+
+def test_reset_removes_demo_blocks_and_notifications(engine, seeded, fake_clock, allow):
+    late(fake_clock)
+    with DBSession(engine) as db:
+        (demo, _), (other_demo, _) = populate(db, seed_demo.DEMO_EMAIL), populate(db, 'otro@demo.fitos.local')
+        (one, _), (two, _) = populate(db, 'one@example.com'), populate(db, 'two@example.com')
+        db.add_all([CommunityBlock(blocker_id=demo.id, blocked_id=one.id, created_at=NOW),
+                    CommunityBlock(blocker_id=one.id, blocked_id=other_demo.id, created_at=NOW),
+                    CommunityBlock(blocker_id=one.id, blocked_id=two.id, created_at=NOW)])
+        db.add_all([Notification(member_id=one.id, actor_id=demo.id, type='friend_request_received', group_name='social', created_at=NOW),
+                    Notification(member_id=demo.id, actor_id=two.id, type='friend_request_accepted', group_name='social', created_at=NOW),
+                    Notification(member_id=two.id, actor_id=one.id, type='friend_request_received', group_name='social', created_at=NOW)])
+        db.commit()
+        keep = (one.id, two.id)
+    assert run_seed(engine, '--reset') == 0
+    with DBSession(engine) as db:
+        assert [(b.blocker_id, b.blocked_id) for b in db.scalars(select(CommunityBlock))] == [keep]
+        assert [(n.member_id, n.actor_id) for n in db.scalars(select(Notification))] == [(two.id, one.id)]

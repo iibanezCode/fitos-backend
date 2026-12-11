@@ -1,7 +1,7 @@
 import uuid
 from decimal import Decimal
 from sqlalchemy import (JSON, String, Text, Date, DateTime, ForeignKey, Uuid, Integer,
-                        Numeric, Boolean, Index, func, text)
+                        Numeric, Boolean, Index, false, func, text)
 from app.name_key import name_key
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from app import clock
@@ -348,6 +348,34 @@ class Friendship(Base):
     __table_args__ = (
         Index('uq_friendships_pair', 'member_low_id', 'member_high_id', unique=True),
         Index('ix_friendships_high', 'member_high_id'),
+    )
+
+
+class CommunityBlock(Base):
+    __tablename__ = 'community_blocks'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    blocker_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    blocked_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        Index('uq_community_blocks_pair', 'blocker_id', 'blocked_id', unique=True),
+        Index('ix_community_blocks_blocked', 'blocked_id'),
+    )
+
+
+class Notification(Base):
+    __tablename__ = 'notifications'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('members.id'), nullable=True)
+    type: Mapped[str] = mapped_column(String(32), nullable=False)
+    group_name: Mapped[str] = mapped_column(String(16), nullable=False)
+    request_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    is_read: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False)
+    __table_args__ = (
+        Index('ix_notifications_member_created', 'member_id', 'created_at'),
+        Index('ix_notifications_actor', 'actor_id'),
     )
 
 

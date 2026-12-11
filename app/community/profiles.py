@@ -1,6 +1,6 @@
 from sqlalchemy import select
 
-from app.community import friends
+from app.community import blocks, friends
 from app.community.service import initials
 from app.config import settings
 from app.models import CommunityProfile, Member
@@ -51,9 +51,14 @@ def project(db, row, rel):
     return body
 
 
-def seen_by(db, row, rel):
-    """Body of GET /community/profiles/{handle} for a viewer, or None for not-found (no handle: none)."""
+def seen_by(db, row, rel, viewer_id=None):
+    """Body of GET /community/profiles/{handle} for a viewer, or None for not-found (no handle: none).
+
+    A block in either direction between the viewer and the owner is a not-found.
+    """
     if row is None or row.handle is None:
+        return None
+    if viewer_id is not None and viewer_id != row.member_id and blocks.between(db, viewer_id, row.member_id):
         return None
     body = project(db, row, rel)
     if body is None:
