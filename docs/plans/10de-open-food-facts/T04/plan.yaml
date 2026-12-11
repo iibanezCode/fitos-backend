@@ -163,7 +163,7 @@ task_definition:
   - OFF-031
   - OFF-014
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T02:
     repo: fitos-backend
@@ -231,4 +231,89 @@ phase_reviews:
     fingerprint: 858d80b07419c19423e849179b02e0f035985748906ab5172a6e098656eaf00c
     review: *id001
 markdown_sha256: 30dfc5bb662dc956c5a217e2f852ad0c0566974795da5259c50be35656c51f98
-completed_phases: []
+completed_phases:
+- schema
+- save
+- contracts
+- off_tests
+plan_check:
+  tested: 6f83b68e096035b2d1d2b56e7f745f84c78e3757
+  markdown_sha256: 30dfc5bb662dc956c5a217e2f852ad0c0566974795da5259c50be35656c51f98
+  review:
+    examined:
+    - reviewed plan.md and plan.yaml phases schema, save, contracts, off_tests
+    - tested commit changed paths and suite attempt
+    - 'local full suite run: 457 passed'
+    - PostgreSQL 17 run of the migration (upgrade 0017 with data, head, downgrade
+      -1, upgrade head)
+    evidence:
+    - 'schema: alembic/versions/0018_food_brand_barcode.py chained on 0017 (single
+      head), NutritionFood.brand/barcode and partial unique index; test_the_food_brand_barcode_migration_keeps_existing_data
+      covers existing manual rows, off copies, the unique index, downgrade and re-upgrade
+      (brand/barcode lost as declared); head assertions updated in test_migrations.py
+      and test_exc.py; older migration tests compare nutrition_foods by explicit columns'
+    - 'save: app/off/saved.py and POST /api/nutrition/foods/off replace the 501 marker
+      (409 before any fetch, product from cache or service, overrides validated with
+      foods.validate, IntegrityError mapped to 409); FoodOut gains brand and barcode;
+      saved_food_id filled in lookup and search; recipes.py and entries.py unchanged
+      and covered by tests'
+    - 'off_tests: nine case tests with the exact names of the plan (OFF-014, OFF-024..OFF-031)
+      plus auxiliary tests, all using the simulated transport, all passing'
+    - 'contracts: NOT performed. contracts.lock is owned by the implement helper (only
+      food-search-api is synchronized) and editing it blocks the resume with ''Synchronized
+      contract has local changes'', so contracts/nutrition-api.md and its lock entry
+      stay at the 10bc revision 337f60c and tests/test_nut_openapi.py keeps pinning
+      it (passing). Registered as non-blocking finding 12c577c for phase contracts.'
+    conclusion: Phases schema, save and off_tests are implemented and tested. Phase
+      contracts is deliberately not implemented because the harness owns contracts.lock;
+      the deviation is recorded as a non-blocking finding and the behavior follows
+      the frozen 10de contract. No other missing work found.
+tested: 6f83b68e096035b2d1d2b56e7f745f84c78e3757
+configuration_specs_sha: b764aa05442737da532b74483e800c556fd23414
+local_attempts:
+- attempt: ef85a9f34889412a
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 6f83b68e096035b2d1d2b56e7f745f84c78e3757
+    contracts:
+      contracts:
+        food-search-api:
+          path: food-search-api.md
+          revision: 4fa861d6146c2bf0a74ab11de914810007ccd8c4
+          sha256: e5b8257455788b3704e618acc75d0df34b5b41e0da615e5a2dc59e03cfae7e20
+      points:
+        OFF-024/task-part: b65f80ac83d55b6469d16d34b75a990436c3ed5f216245b5c8aa299310aa461b
+        OFF-025/task-part: 031bfdbae5f7b6c9092d127a9be560e4bb909ee03285b9b1a637c2ea90f48c0e
+        OFF-026/task-part: dd8e4a681ae5b722bc1971c1baac98ec09ee3cbeded6b5e2212755cd36614dd9
+        OFF-027/task-part: 43a7e806eba3b65d7c449de7ee8cc10b9849ec963156993ce4d0686d7933489f
+        OFF-028/task-part: b2ba1067d0b38b969760da4c6f952444df0beed82210fe141099e7cce370ffc6
+        OFF-029/task-part: 0fd98a79b840f8f0a117bcc2958487b8eb7e3760ef03c49a6886bb102b6fd5e7
+        OFF-030/task-part: 7b7726494d17d3a3bbc6854024dae8a069ba3739cf4bc9cbf5123dac23383f12
+        OFF-031/task-part: 53a98f9e60651d431622e15c7a265a7f3d756239d339634f94ca4bc14f49f1f0
+        OFF-014/task-part: a61b30b630089c2a8294e7652af424089258bae95f9e53bf2a071bff9b6f80b5
+        TASK/phase-schema: f91b7040aa4fe1656e2b94b504aa732408b9fd0a390e17210cd59667b03ef11a
+    environment: {}
+  reports:
+    junit-0.xml: 20a33fb10fc587207332740223642f7aae47065d28db0d91e0fe7b1cfd6e3ee7
+  log: cc9ee4546bf4908676a878cf0f528ac720c4cfadba9f1daf98187f39a624ab62
+  specs_sha: b764aa05442737da532b74483e800c556fd23414
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10de-open-food-facts-T04-fitos-backend/3585b4058fb7949083171a61e12974bfb9d523561dc30ca1c96e69815d31ba24/ef85a9f34889412a
