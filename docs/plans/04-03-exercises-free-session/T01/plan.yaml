@@ -1,0 +1,166 @@
+phases:
+- id: schema
+  goal: Migration 0015 and model for custom exercises, the name comparison key and
+    sessions without a routine
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0014_community_profile. exercises holds the 60 seeded catalog rows with slug,
+    muscle_group and equipment not null, a unique index ix_exercises_name on name
+    and a unique ix_exercises_slug; workout_sessions.routine_id is not null; members,
+    routines, routine_exercises, sessions, drafts and sets may hold rows that reference
+    catalog exercises.
+  transformation: Upgrade to 0015_custom_exercises adds to exercises member_id (nullable
+    FK to members), kind (not null, server default strength), name_key (backfilled
+    in the migration for every existing row with the key of its name - NFKD decomposed,
+    accents stripped, case-folded, trimmed, whitespace collapsed - then not null),
+    archived_at, created_at and updated_at (nullable, null for catalog rows); makes
+    slug, muscle_group and equipment nullable (batch_alter_table so SQLite recreates
+    the table); replaces the unique index on name by a plain index on name; creates
+    two partial unique indexes on name_key (catalog rows where member_id is null;
+    one per member on member_id, name_key where member_id is not null); makes workout_sessions.routine_id
+    nullable. No existing id, slug, name or reference is rewritten. Downgrade raises
+    before changing anything when a custom exercise (member_id not null) or a session
+    without routine (routine_id null, draft included) exists, with a message naming
+    both counts; otherwise it drops the partial indexes, restores the unique name
+    index, makes the three exercise columns and routine_id not null again and drops
+    the new columns.
+  paths:
+  - alembic/versions/0015_custom_exercises.py
+  - app/models.py
+  - app/name_key.py
+  - tests/test_exc.py
+  - tests/test_migrations.py
+  tests:
+  - tests/test_exc.py
+  - tests/test_migrations.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_migration_keeps_existing_data_and_prepares_custom_exercises
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_migration_can_be_downgraded_and_upgraded_again
+- id: seed_reset
+  goal: Make the demo seed reset delete custom exercises owned by demo members
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_covers_every_table_with_a_member_id
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_deletes_the_custom_exercises_of_demo_members
+verification_parts:
+- case: EXC-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_migration_keeps_existing_data_and_prepares_custom_exercises
+- case: EXC-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_exc
+    name: test_the_migration_can_be_downgraded_and_upgraded_again
+regression:
+- EXC-001
+- EXC-002
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: 04-03-exercises-free-session
+revision: 5fc95f470b8fa81db95415d2613a0c62a3ad5d2f
+base: e304dd8f7a61378d6f4703a3014a08ddc91c3ad7
+agreement: 027f68c81c56217d45b2c88442ba3e93326b087b634b6865cf2ccdc8ae6a5305
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: 'Migration: custom exercise columns, comparison key and sessions without
+    a routine'
+  cases:
+  - EXC-001
+  - EXC-002
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml y plan.md (fases schema y seed_reset, contexto compartido)
+  - 'propose 04-03-exercises-free-session: propose.yaml, delta_EXC.md (EXC-R07, EXC-001,
+    EXC-002) a 5fc95f4'
+  - contracts/exercises-api.md (slug null en propios, kind strength, muscle_group/equipment
+    null) a 5fc95f4
+  - 'fitos-backend e304dd8: app/models.py (Exercise, WorkoutSession), app/seed_demo.py
+    (reset), app/catalog/seed.py, alembic/env.py, alembic/versions/0003 y 0004, tests/test_migrations.py,
+    consumidores de routine_id (app/workouts, app/history, app/routines, app/progress,
+    app/ai)'
+  evidence:
+  - 'Cobertura: EXC-001 y EXC-002 tienen un test automatico cada uno (test_exc.py)
+    enlazado en verification_parts y test_links; el primero cubre conservacion de
+    id/slug/name, owner/archived nulos, kind strength, sesion sin rutina insertable,
+    mismo nombre en dos miembros y rechazo del duplicado del mismo miembro; el segundo
+    cubre downgrade/upgrade sin datos nuevos y rechazo con mensaje y filas intactas.'
+  - 'Datos persistidos: changes_data true en schema con previous_states (cabeza 0014,
+    60 filas sembradas, indice unico ix_exercises_name, routine_id no nulo), transformation
+    (backfill de name_key NFKD/casefold/strip, nullables, indices parciales, rutina
+    nullable, downgrade que se niega con recuentos) y test con datos existentes (miembro,
+    rutina, sesion terminada y borrador sobre ejercicios sembrados). seed_reset declara
+    changes_data false: solo cambia codigo de reset, correcto.'
+  - 'SQLite/batch: alembic/env.py no activa PRAGMA foreign_keys, asi que la recreacion
+    de exercises y workout_sessions con batch_alter_table no rompe las FK de routine_exercises,
+    workout_session_exercises ni workout_sessions; el repo ya usa el patron en 0004.
+    Crear los indices parciales fuera del batch, y eliminarlos antes del batch del
+    downgrade, evita depender de la reflexion de sqlite_where. Detalle a vigilar en
+    implementacion: en el downgrade hay que eliminar el indice plano ix_exercises_name
+    antes de recrearlo unico, y la FK member_id puede ir sin nombre en SQLite pero
+    conviene nombrarla para PostgreSQL.'
+  - 'Backfill: los 60 nombres del catalogo se verifican distintos tras la clave en
+    el test, asi que los indices parciales unicos se pueden crear; no existen ejercicios
+    propios previos que puedan colisionar. Duplicar la funcion en la migracion y en
+    app/name_key.py con test de igualdad evita deriva.'
+  - 'Consumidores de routine_id no nulo (HistoryResponse/DraftResponse/FinishResponse
+    routine_id: UUID, history/service.py:99, workouts/service.py:34 y 120, routines/service.py
+    last_performed): en e304dd8 la unica ruta de creacion de sesion es start_from_routine
+    (snapshot.py:10) y workouts/router.py:25 exige routine_id, por lo que ninguna
+    fila con routine_id nulo puede aparecer antes de T05; la decision 7 del plan (adaptarlos
+    en T05) es coherente. Riesgo residual bajo: una sesion libre insertada a mano
+    daria 500 en esas respuestas hasta T05.'
+  - 'Reset del seed demo: seed_demo.reset borra en orden hijo a padre; anadir delete(Exercise).where(Exercise.member_id.in_(ids))
+    tras WorkoutSessionExercise y RoutineExercise y antes de delete(Member) respeta
+    las FK, solo toca filas con dueno demo y el catalogo (member_id nulo) queda intacto.
+    Exercise ya esta importado en seed_demo.py. test_reset_covers_every_table_with_a_member_id
+    lo exigira y el test de comportamiento con PRAGMA foreign_keys=ON valida orden
+    y filtro.'
+  - 'Limitaciones: decisions.md (D05, D12, D16) existe en disco pero no en el commit
+    fijado 5fc95f4, por lo que sus decisiones solo se contrastaron a traves del texto
+    del plan y de EXC-R02/EXC-R07; los tests solo corren en SQLite, el comportamiento
+    de los indices parciales en PostgreSQL no se ejecuta.'
+  conclusion: El plan de T01 (schema y seed_reset) cubre EXC-001, EXC-002 y EXC-R07,
+    declara correctamente el cambio de datos persistidos con estados previos, transformacion
+    y tests con datos existentes, gestiona los riesgos de batch_alter_table en SQLite
+    y el reset del seed demo, y difiere con justificacion los consumidores de routine_id
+    no nulo a T05. Sin hallazgos bloqueantes.
+phase_reviews:
+  schema:
+    fingerprint: 7a38f3805dad5d1800cbdc3787cecee49cea060e7529efb533f7df5c03ccc3be
+    review: *id001
+  seed_reset:
+    fingerprint: af42c63a8ab328fe3874dbd2884d7b626168fd4d943eb34963b11be4a43f6168
+    review: *id001
+markdown_sha256: c18338a377e47e109259f5ac2284859b3a1e7ef25387a33e368f31035eeb8131
+completed_phases: []
