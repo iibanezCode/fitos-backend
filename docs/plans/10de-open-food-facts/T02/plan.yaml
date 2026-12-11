@@ -1,0 +1,241 @@
+phases:
+- id: schema
+  goal: Add the off_product_cache table without touching existing rows
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Head 0016_friend_requests; off_product_cache does not exist; members and every
+    other table may hold rows.
+  transformation: Upgrade to 0017_off_product_cache creates one new empty table off_product_cache
+    (code primary key, product JSON, fetched_at); no existing row is read or rewritten.
+    Downgrade drops the table and its cached products (public data, refetched on demand).
+  paths:
+  - alembic/versions/0017_off_product_cache.py
+  - app/models.py
+  - tests/test_migrations.py
+  - tests/test_exc.py
+  tests:
+  - tests/test_migrations.py
+  - tests/test_exc.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_the_off_product_cache_migration_keeps_existing_data
+- id: cache
+  goal: 24-hour shared cache of found products used by the lookup route
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/off/cache.py
+  - app/off/router.py
+  tests:
+  - tests/test_off.py
+- id: search
+  goal: GET /api/nutrition/off/search with validation, paging, filtering and no caching
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/off/search.py
+  - app/off/client.py
+  - app/off/router.py
+  tests:
+  - tests/test_off.py
+- id: off_tests
+  goal: The ten OFF case tests plus auxiliary ones
+  review_depends_on:
+  - cache
+  - search
+  changes_data: false
+  paths:
+  - tests/test_off.py
+  tests:
+  - tests/test_off.py
+verification_parts:
+- case: OFF-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_found_product_is_cached_for_24_hours
+- case: OFF-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_an_old_cached_product_is_not_served_when_the_service_fails
+- case: OFF-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_searches_are_never_cached
+- case: OFF-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_search_returns_products_in_the_service_order
+- case: OFF-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_search_matches_the_brand
+- case: OFF-017
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_search_is_paged_by_20
+- case: OFF-018
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_query_shorter_than_2_or_longer_than_100_characters_is_rejected
+- case: OFF-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_a_search_with_no_products_is_empty_and_not_unavailable
+- case: OFF-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_products_with_no_name_or_code_are_left_out
+- case: OFF-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_off
+    name: test_an_unavailable_service_is_never_an_empty_search
+regression:
+- OFF-006
+- OFF-007
+- OFF-008
+- OFF-015
+- OFF-016
+- OFF-017
+- OFF-018
+- OFF-019
+- OFF-020
+- OFF-021
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: 10de-open-food-facts
+revision: 5701ae96337c6111fb7ff60770868fd07790a5bd
+base: f782c4bf9039b96565488d91e5e7dc5c1ac53def
+agreement: 6dcdbcd90f3037fe9d4df1926875b33a9bed8e34bbdfc46a89cd57b1970f62db
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: Product cache and search by name or brand
+  priority: 8
+  depends_on:
+  - T01
+  cases:
+  - OFF-006
+  - OFF-007
+  - OFF-008
+  - OFF-015
+  - OFF-016
+  - OFF-017
+  - OFF-018
+  - OFF-019
+  - OFF-020
+  - OFF-021
+review: {}
+state: planned
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: c811229f9be513ed9489d4d7bac046f6e198e843
+    tested: 11f9129bdadd63119a948025f36728026b23cfb4
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phases schema, cache, search, off_tests; verification_parts;
+    regression)
+  - delta_OFF.md at fitos-docs 5701ae9 (OFF-006..008, OFF-015..021)
+  - contracts/food-search-api.md at fitos-docs 4fa861d (caching, resilience, search
+    route, 503 body, tests and fixtures)
+  - 'fitos-backend f782c4b: app/off/{client,router,config,product}.py, app/errors.py,
+    app/db.py, app/clock.py, app/models.py (timestamp columns), app/seed_demo.py'
+  - 'fitos-backend f782c4b: tests/test_off.py, tests/conftest.py (fake_clock), tests/test_migrations.py,
+    tests/test_exc.py, tests/test_dem.py'
+  evidence:
+  - Each of the 10 cases maps to one test with the exact name in verification_parts
+    (classname tests.test_off); the plan's per-case test descriptions match each case's
+    Given/When/Then (23:59 cached true without a request, 24:01 refetch and refresh,
+    25 h entry with 500 gives 503 and no product, two searches plus a lookup give
+    three requests, 3 products with the last complete false, brand search_terms with
+    page_size 20, 45 products paged 20/5 with 422 invalid_page and no request, blank/a/101
+    chars 422 invalid_query, empty items with total 0, four products with count 4
+    gives two items and total 4, timeout gives 503 reason timeout).
+  - 'Cache semantics match the contract: fresh only below 24 h (exact 24 h refetches),
+    only found products are cached, searches never read or write the cache, a stale
+    entry is never served on failure. fetched_at is normalized with clock.aware (SQLite
+    returns naive datetimes; clock.now is patched by fake_clock, so reads use the
+    application clock). The plan sets freshness from clock.now(); the existing model
+    default=clock.now is bound at import and would not follow fake_clock, so store()
+    must set fetched_at explicitly (the plan implies it; implementer should not rely
+    on a column default).'
+  - 'Search: client.fetch_json (read at f782c4b) runs gate.reset() right after a successful
+    _attempt, so the proposed optional validate hook before gate.reset() is needed
+    to make an unreadable search answer escalate n (5, 10) instead of resetting it;
+    the plan covers this with an auxiliary test. The T01 error envelope {error:{code,reason,retry_after_s}}
+    plus Retry-After is what the code and T01 tests use; the contract text shows a
+    flat body, and the plan states this is a documented review item and does not invent
+    another shape.'
+  - 'T01 regression: only test_repeated_failures_back_off_at_5_10_and_20_seconds looks
+    up the same code after a success (AVENA); advancing the clock 25 h before mode[''up'']=False
+    keeps OFF-005 semantics. The other T01 tests use distinct codes or failures, so
+    the cache does not change them. test_the_open_food_facts_routes_require_a_session
+    still passes because the search route stays authenticated.'
+  - 'Migration: head today is 0016_friend_requests; head assertions live at tests/test_migrations.py
+    lines 496, 523, 551, 583 and tests/test_exc.py line 48 (plus down_revision at
+    497); the plan covers them with ''se actualizan las aserciones de cabeza y las
+    que fallen'' and a new data-preserving upgrade/downgrade/upgrade test linked in
+    phase schema. The only schema change is one new empty table; no existing row is
+    read or rewritten; the downgrade drops only the cache (public data). changes_data,
+    previous_states and transformation are declared.'
+  - No member_id on off_product_cache, so test_reset_covers_every_table_with_a_member_id
+    (test_dem.py line 194, filters on 'member_id' in t.c) does not require a seed_demo
+    change; test_dem dump() over all tables is unaffected by an empty table. No other
+    test enumerates all tables.
+  conclusion: 'The plan covers the reviewed scope (phases schema, cache, search, off_tests)
+    and the ten assigned cases against the pinned contract and the code at f782c4b;
+    no blocking findings. The persisted-data change (new table 0017_off_product_cache)
+    is declared with previous states, transformation and a linked test. Limits of
+    the inspection: I read code and tests statically and did not run the suite or
+    a PostgreSQL migration.'
+  data_changes: []
+phase_reviews:
+  schema:
+    fingerprint: 2b49dc5809ee07c4d8bdf970aee2a7e703efa7839e572207799c99e38633531d
+    review: *id001
+  cache:
+    fingerprint: 121dd13c5903ca8da50ab0118a30b60e044ca261af9edfcc8d4e4725b6e4afee
+    review: *id001
+  search:
+    fingerprint: e7ebba2b222dac63434aa28938dbfe74d49e8ba78a97d30f4752d53a6c603259
+    review: *id001
+  off_tests:
+    fingerprint: 1b4f929d1fff343d841c056155bd77fde02a348c08a52963b00a40da46a38d9e
+    review: *id001
+markdown_sha256: 64b136ba96315847aa53e1cc12ce169124ef295c4010b5abee821d1913d7d07c
+completed_phases: []
