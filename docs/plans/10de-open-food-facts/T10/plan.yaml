@@ -126,7 +126,7 @@ review:
   decisions:
   - finding: fitos-backend-T04-Fea1737765ee0460ba2bf9f8a03d5d850
     decision: adapt
-state: implementing
+state: implemented
 dependencies:
   T04:
     repo: fitos-backend
@@ -171,4 +171,77 @@ phase_reviews:
     fingerprint: 06989ce6fc13ff7fdfd9ccafd6ce3ea096e0fb280a2a1eba6b4d56bfcb0f265a
     review: *id001
 markdown_sha256: 882d31ed87d4979e0ccbb046e722771d4840272e8157c75546127a57bbdb53df
-completed_phases: []
+completed_phases:
+- contracts
+plan_check:
+  tested: 6ee4aa0cc3d35a001a8ccafd0a5d015818747c97
+  markdown_sha256: 882d31ed87d4979e0ccbb046e722771d4840272e8157c75546127a57bbdb53df
+  review:
+    examined:
+    - reviewed plan.md
+    - git diff 1908a25..6ee4aa0
+    - contracts.lock
+    - tests/test_nut_openapi.py
+    - suite attempt fe1e686d2dcc4f9c junit-0.xml
+    evidence:
+    - Changed paths are exactly the planned contracts, contracts.lock and test_nut_openapi.py
+      plus the plan docs.
+    - 'Lock entries: nutrition-api 4fa861d6/f2e5b454..., food-search-api 99667fe7/7125d79e...,
+      matching the suite attempt contract pins.'
+    - Test constants repinned to 4fa861d6.../f2e5b454...; junit shows tests=514 failures=0
+      errors=0 skipped=0, including the nine T04 case tests in tests.test_off.
+    conclusion: The change matches the plan phase and its tests; no missing work,
+      no behavior change.
+tested: 6ee4aa0cc3d35a001a8ccafd0a5d015818747c97
+configuration_specs_sha: 959d85c5901a6c7d1e34a85549e3876e37294851
+local_attempts:
+- attempt: fe1e686d2dcc4f9c
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 6ee4aa0cc3d35a001a8ccafd0a5d015818747c97
+    contracts:
+      contracts:
+        food-search-api:
+          path: food-search-api.md
+          revision: 99667fe7d3fbfd96edda34ead32a620b61773b9a
+          sha256: 7125d79eab36711c4f55e0dac325090b5c6ac8939ffe2f5cf70bf9023a68ed5b
+        nutrition-api:
+          path: nutrition-api.md
+          revision: 4fa861d6146c2bf0a74ab11de914810007ccd8c4
+          sha256: f2e5b4549a894d75efa1b778f80af089ad7c5677570d54ec2e62283a637b468c
+      points:
+        OFF-024/task-part: 8be32f06da57f65cfbb1485b56607b746a267a1a23811a02ea1af779e1ab0a60
+        OFF-025/task-part: dcc21cbb532f3cee62fe69bc6185e1419239daa7a720e045623636d1a63dee23
+        OFF-026/task-part: 8d5cfd6826caacf0a0885802ddb4d545378db7053f55359b372cbe8c55a369d5
+        OFF-027/task-part: 77011aa2eec8dd7a73c3908354bd515f8de61339274bfd8f1abb3319d791926d
+        OFF-028/task-part: bd3331c309bac4eb812e8be3daedf0560b6e76d5956f1736c942fcb04c800cd1
+        OFF-029/task-part: 5af7754849346d0bc3bdc9158923fe13cdbb1156e1367c9d8b61ca25dbc0deb2
+        OFF-030/task-part: 804aca310fd42d8eb195af04a137b9de79b29bf57c59839c6c8685a40063c8ba
+        OFF-031/task-part: b6452a219ebb355a3fc5d5fa3e201863766fb61d38e55443f63533cf587fbcb5
+        OFF-014/task-part: 568c5a5c6a8560c0168205eb563ce0d104d503badb071c39e2af3a23129d3c40
+        TASK/phase-contracts: fda086161b8891888df12870056d56b8ae02673bf1e0ae2912d07188456fbaa9
+    environment: {}
+  reports:
+    junit-0.xml: 902e6748715c442e2e4544d59632f6416c356ad2eaef9a126c79ec00366259b2
+  log: e4dc39c6b2c28a94d0df823c439c04c535cc03b1d204d6c04c37ffa63712ac26
+  specs_sha: 959d85c5901a6c7d1e34a85549e3876e37294851
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-10de-open-food-facts-T10-fitos-backend/fe572facfa099e9f13c34a1553216822e08021ade87ae9ac52b64fa1c190cb6e/fe1e686d2dcc4f9c
