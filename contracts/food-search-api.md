@@ -58,7 +58,7 @@ The same shape is returned by the lookup and in the search items.
 
 Search items omit a product with no code or no `product_name`; `total` is still OFF's count.
 
-`503` body: `{code: "off_unavailable", reason, retry_after_s}` with the same value in the `Retry-After` header, where `reason` is `timeout` (no answer in time or no connection), `rate_limited` (OFF answered `429`) or `error` (`5xx` or an unreadable answer) and `retry_after_s` is the whole seconds left of the wait, at least 1.
+`503` body, in the common error envelope: `{"error": {"code": "off_unavailable", "reason", "retry_after_s"}}`, with the same value in the `Retry-After` header, where `reason` is `timeout` (no answer in time or no connection), `rate_limited` (OFF answered `429`) or `error` (`5xx` or an unreadable answer) and `retry_after_s` is the whole seconds left of the wait, at least 1.
 
 ## Saving a product as the member's food
 

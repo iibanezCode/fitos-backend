@@ -1,12 +1,12 @@
-# Nutrition API contract (proposes 10a and 10bc)
+# Nutrition API contract (proposes 10a, 10bc and 10de)
 
 Authenticated routes under `/api`. Every route answers `401` without a session. Values are decimals computed in code from unrounded inputs and serialized as JSON numbers with at most four decimals; only the web rounds for display (kcal whole numbers, macros and fiber one decimal with a Spanish comma).
 
 | Route | Request | Success | Failure |
 | --- | --- | --- | --- |
-| `GET /nutrition/foods?q=` | optional name filter, case-insensitive | `200 [{id, name, basis, kcal, protein, carbs, fat, fiber, serving_size, source}]` ordered by name, own foods only; `basis` is `g` or `ml`, values are per 100 of the basis, `fiber` and `serving_size` are `null` when absent, `source` is `manual` | `401` |
-| `POST /nutrition/foods` | `{name, basis, kcal, protein, carbs, fat, fiber?, serving_size?}` | `201` the food | `422 {code, fields}` for a blank name, a missing required macro or a negative value |
-| `PATCH /nutrition/foods/{id}` | any of the create fields | `200` the food | `404`, `422` |
+| `GET /nutrition/foods?q=` | optional name filter, case-insensitive | `200 [{id, name, basis, kcal, protein, carbs, fat, fiber, serving_size, source, brand, barcode}]` ordered by name, own foods only; `basis` is `g` or `ml`, values are per 100 of the basis, `fiber` and `serving_size` are `null` when absent, `source` is `manual` or `off` (a local copy of an Open Food Facts product), `brand` and `barcode` are `null` for a manual food | `401` |
+| `POST /nutrition/foods` | `{name, basis, kcal, protein, carbs, fat, fiber?, serving_size?}` | `201` the food with `source: manual`, `brand` null and `barcode` null | `422 {code, fields}` for a blank name, a missing required macro or a negative value |
+| `PATCH /nutrition/foods/{id}` | any of the create fields; `source`, `brand` and `barcode` are never changed | `200` the food, a copy with `source: off` staying `off` | `404`, `422` |
 | `DELETE /nutrition/foods/{id}` | none | `204`; entries already logged keep their snapshot | `404`, `409 food_in_recipe {recipes}` listing the names of the member's recipes that use it |
 | `GET /nutrition/meals` | none | `200 [{id, name, position}]`; the four defaults Desayuno, Comida, Cena, Snacks are created on first read | `401` |
 | `POST /nutrition/meals` | `{name}` | `201` the label at the end | `422 max_labels` with eight labels |
@@ -38,3 +38,7 @@ An entry belongs to the local `date` the member chose. A date after today in the
 | `GET /nutrition/targets` | none | `200 [target]` newest first, with `effective_to` null for the active one | `401` |
 
 `GET /nutrition/day` returns `target` as the target active on that date, or `null`; a future date takes the one active today. `remaining` is `null` without a target, otherwise `{kcal, protein, carbs, fat, fiber}` as target minus `totals`, negative when the target is exceeded, using zero for an empty day; `remaining.fiber` is `null` unless both the target and the totals have fiber. Past days keep the target they had; a new target never rewrites them. Recipes and targets of another member answer `404`.
+
+## Open Food Facts copies (propose 10de)
+
+A food saved from Open Food Facts is a local copy owned by the member, created by `POST /nutrition/foods/off` of `food-search-api`. It is listed, edited and deleted like any other food, keeps `source: off`, and carries the `brand` and `barcode` of the product. Logging it uses `POST /nutrition/entries` unchanged: the entry has `source: manual`, the copy's name and the snapshot of its values at that moment, so editing or deleting the copy never rewrites it. A food with `source: off` is not accepted as a recipe ingredient: `POST` and `PATCH /nutrition/recipes` answer `422 invalid_ingredients` for it, as for any food whose `source` is not `manual`. Search and barcode lookup, their errors and the 24-hour cache are in `food-search-api`.
