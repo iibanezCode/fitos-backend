@@ -49,7 +49,7 @@ review:
       plan of the task is rebuilt
     source: declared
   decisions: []
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -90,4 +90,60 @@ phase_reviews:
     fingerprint: e01d6205929cd7f8305749a8b848232aed3c70d762bbbe3d53958f3bf8073195
     review: *id001
 markdown_sha256: 2c74f485d5a9e2b7b48469339bfb946a04b82dcc625730438115889177a859ae
-completed_phases: []
+completed_phases:
+- report_with_block
+plan_check:
+  tested: 1f1ed21fb886ee6894163874ce782d846c4243f2
+  markdown_sha256: 2c74f485d5a9e2b7b48469339bfb946a04b82dcc625730438115889177a859ae
+  review:
+    examined:
+    - plan.md phase report_with_block
+    - git diff 7df975c..1f1ed21 (tests/test_com.py only)
+    - suite attempt 78ea7c3fae674f8b junit-0.xml
+    evidence:
+    - 'The diff adds test_a_report_is_filed_with_a_block_in_either_direction in tests.test_com:
+      ana blocks bea and reports (201), unblocks, bea blocks ana and reports (201),
+      asserts both stored open, snapshot None, two report_created audit events and
+      empty notices for both members'
+    - The JUnit lists that testcase with no failure; the suite ran 581 tests with
+      0 failures and 0 errors
+    - app/community/reports.py is unchanged, matching the plan
+    conclusion: The phase and the COM-079 task part are implemented as planned and
+      the linked test passes.
+tested: 1f1ed21fb886ee6894163874ce782d846c4243f2
+configuration_specs_sha: 3d947bf0402e822ee014f45ca6811df3df1094a4
+local_attempts:
+- attempt: 78ea7c3fae674f8b
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 1f1ed21fb886ee6894163874ce782d846c4243f2
+    contracts:
+      contracts: {}
+      points:
+        COM-079/task-part: 9e8242066403e0c29df361f1b1389f92d93668993f96cdf9b70f7fc60ea3b598
+        TASK/phase-report_with_block: 811f9a39f8e768117b5d214e175e958c0e32c874d168629b7a6a0f3d2d0938a8
+    environment: {}
+  reports:
+    junit-0.xml: 1a273f4aeb2d83117e57b077e372de67f0133ee019ff840c96354b1b2177c221
+  log: fe4c60907e6f5986e7895ff64d8c24a26f15e4f1df9662d22700f74a082948a7
+  specs_sha: 3d947bf0402e822ee014f45ca6811df3df1094a4
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-fixes-and-improvements-T01-fitos-backend/3b8afe36c2787c09c25a1ff743471e7d4afe8a6304e89476dc710b52f2d2daaf/78ea7c3fae674f8b
