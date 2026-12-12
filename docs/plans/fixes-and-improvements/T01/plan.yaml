@@ -1,0 +1,149 @@
+phases:
+- id: report_with_block
+  goal: A report is filed with a block in either direction (null snapshot, audit,
+    no notification), covered by one test
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - tests/test_com.py
+  - app/community/reports.py
+  tests:
+  - tests/test_com.py::test_a_report_is_filed_with_a_block_in_either_direction
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_filed_with_a_block_in_either_direction
+verification_parts:
+- case: COM-079
+  mode: automated
+  description: ana and bea with a block in one direction and then the other; both
+    reports answer 201, are stored open with its audit and a null snapshot (a block
+    hides the profile), and nobody is notified
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_com
+    name: test_a_report_is_filed_with_a_block_in_either_direction
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: fixes-and-improvements
+revision: 3d947bf0402e822ee014f45ca6811df3df1094a4
+base: b8abd3a0cdcd4865957973c27781c80cc5a14d7d
+agreement: 47f7dd3264dd38c7f855599a48c313c9e45555bb0f272a5c0399d995c2e77867
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: Report with a block in either direction answers 201
+  cases:
+  - COM-079
+review:
+  reason: Correct the snapshot of COM-079 to null when a block hides the profile
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T01
+    repo: fitos-backend
+    reason: The case COM-079 and its point change their expected snapshot, so the
+      plan of the task is rebuilt
+    source: declared
+  decisions: []
+state: implemented
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phase report_with_block, decisions, impact, regression)
+  - delta_COM.md COM-079 and propose.yaml task T01 / verification point / review block
+  - app/community/reports.py, profiles.py (seen_by), blocks.py at b8abd3a
+  - tests/test_com.py helpers and existing report tests at b8abd3a, tests/conftest.py
+  evidence:
+  - 'COM-079 clauses: two directions (ana blocks bea then bea blocks ana) are in plan
+    Decision 2 and the phase steps; both 201; stored open (state==''open''); audit
+    (two report_created events); snapshot null; neither member notified (notices helper).
+    All present.'
+  - reports.create does no block check; snapshot = profiles.seen_by(...), which returns
+    None when blocks.between(viewer, owner) is true in either direction (profiles.py:61),
+    so the snapshot is null and the plan's claim of no production change is correct.
+    Row is added open and service.audit('report_created') runs. Block deletes pair
+    social notifications and create() adds none, so notices stay empty.
+  - 'Second report bea->ana is a different reporter/target pair: no 409, daily limit
+    not hit; unblock helper exists (DELETE, 204).'
+  - Test name test_a_report_is_filed_with_a_block_in_either_direction is not present
+    at base (no collision); it matches exactly across plan.yaml phase tests, test_links,
+    verification_parts and propose.yaml (repo fitos-backend, suite default, classname
+    tests.test_com).
+  - 'Paths coherent: tests/test_com.py and app/community/reports.py exist at base;
+    reports.py listed only as contingency. plan.md decisions agree with the phase
+    section (same scenario, null snapshot, one test, existing test untouched). changes_data
+    false is right: no model, migration or stored-format change.'
+  - 'Non-blocking note: fake_clock is frozen in client_factory, so both reports share
+    created_at and stored_reports orders by created_at only; the existing block test
+    relies on the same ordering under sqlite, but the implementer could advance fake_clock
+    between reports or compare as a set to be robust. Not a plan defect. Limit: I
+    did not execute the tests.'
+  conclusion: The plan covers COM-079 fully and consistently with the pinned code;
+    the new test is expected to pass with no production change and no undeclared persisted-data
+    change.
+phase_reviews:
+  report_with_block:
+    fingerprint: e01d6205929cd7f8305749a8b848232aed3c70d762bbbe3d53958f3bf8073195
+    review: *id001
+markdown_sha256: 2c74f485d5a9e2b7b48469339bfb946a04b82dcc625730438115889177a859ae
+completed_phases:
+- report_with_block
+plan_check:
+  tested: 1f1ed21fb886ee6894163874ce782d846c4243f2
+  markdown_sha256: 2c74f485d5a9e2b7b48469339bfb946a04b82dcc625730438115889177a859ae
+  review:
+    examined:
+    - plan.md phase report_with_block
+    - git diff 7df975c..1f1ed21 (tests/test_com.py only)
+    - suite attempt 78ea7c3fae674f8b junit-0.xml
+    evidence:
+    - 'The diff adds test_a_report_is_filed_with_a_block_in_either_direction in tests.test_com:
+      ana blocks bea and reports (201), unblocks, bea blocks ana and reports (201),
+      asserts both stored open, snapshot None, two report_created audit events and
+      empty notices for both members'
+    - The JUnit lists that testcase with no failure; the suite ran 581 tests with
+      0 failures and 0 errors
+    - app/community/reports.py is unchanged, matching the plan
+    conclusion: The phase and the COM-079 task part are implemented as planned and
+      the linked test passes.
+tested: 1f1ed21fb886ee6894163874ce782d846c4243f2
+configuration_specs_sha: 3d947bf0402e822ee014f45ca6811df3df1094a4
+local_attempts:
+- attempt: 78ea7c3fae674f8b
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 1f1ed21fb886ee6894163874ce782d846c4243f2
+    contracts:
+      contracts: {}
+      points:
+        COM-079/task-part: 9e8242066403e0c29df361f1b1389f92d93668993f96cdf9b70f7fc60ea3b598
+        TASK/phase-report_with_block: 811f9a39f8e768117b5d214e175e958c0e32c874d168629b7a6a0f3d2d0938a8
+    environment: {}
+  reports:
+    junit-0.xml: 1a273f4aeb2d83117e57b077e372de67f0133ee019ff840c96354b1b2177c221
+  log: fe4c60907e6f5986e7895ff64d8c24a26f15e4f1df9662d22700f74a082948a7
+  specs_sha: 3d947bf0402e822ee014f45ca6811df3df1094a4
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-fixes-and-improvements-T01-fitos-backend/3b8afe36c2787c09c25a1ff743471e7d4afe8a6304e89476dc710b52f2d2daaf/78ea7c3fae674f8b

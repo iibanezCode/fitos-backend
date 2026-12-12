@@ -927,6 +927,23 @@ def test_a_report_is_filed_even_when_a_block_exists_in_either_direction(client_f
     assert blocked_handles(ana) == ['bea'] and blocked_handles(dan) == ['cris']
 
 
+def test_a_report_is_filed_with_a_block_in_either_direction(client_factory, outbox, engine):
+    ana, bea = named(client_factory, outbox, 'ana'), named(client_factory, outbox, 'bea')
+    assert block(ana, 'bea').status_code == 204
+    first = report(ana, 'bea', 'harassment')
+    assert first.status_code == 201
+    assert unblock(ana, 'bea').status_code == 204
+    assert block(bea, 'ana').status_code == 204
+    second = report(bea, 'ana', 'spam')
+    assert second.status_code == 201
+    stored = stored_reports(engine)
+    assert [(str(r.id), r.reported_handle, r.state) for r in stored] == [
+        (first.json()['id'], 'bea', 'open'), (second.json()['id'], 'ana', 'open')]
+    assert [r.snapshot for r in stored] == [None, None]
+    assert len(audit_events(engine, 'report_created')) == 2
+    assert notices(ana)['items'] == [] and notices(bea)['items'] == []
+
+
 def test_a_report_is_stored_open_with_a_snapshot_and_audit(client_factory, outbox, engine):
     ana, bea, cris = (named(client_factory, outbox, h) for h in ('ana', 'bea', 'cris'))
     share(bea, 'Bea', display_name='friends')
