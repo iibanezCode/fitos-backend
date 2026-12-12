@@ -49,7 +49,7 @@ review:
       plan of the task is rebuilt
     source: declared
   decisions: []
-state: planned
+state: implementing
 dependencies: {}
 independent_review: &id001
   examined:
