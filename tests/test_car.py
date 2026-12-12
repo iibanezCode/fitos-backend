@@ -64,7 +64,7 @@ def test_the_migration_keeps_existing_data_and_prepares_cardio(tmp_path, monkeyp
         before = rows(conn)
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0021_cardio']
+    assert script.get_heads() == ['0022_body_goal']
     assert script.get_revision('0021_cardio').down_revision == '0020_reports'
     with engine.connect() as conn:
         after = rows(conn)
@@ -136,6 +136,7 @@ def test_the_migration_can_be_downgraded_and_upgraded_again(tmp_path, monkeypatc
         cardio_data(conn, deleted=True)
     with engine.connect() as conn:
         held = rows(conn, TABLES + ('workout_cardio_entries',))
+    command.downgrade(config, '0021_cardio')  # step past 0022_body_goal so only the 0021 guard is tested
     with pytest.raises(RuntimeError) as error:
         command.downgrade(config, '0020_reports')
     message = str(error.value)
@@ -152,6 +153,7 @@ def test_the_migration_can_be_downgraded_and_upgraded_again(tmp_path, monkeypatc
     with engine.begin() as conn:
         conn.execute(text("insert into routines (id, member_id, name, created_at) values (:r, :m, 'Old', '2026-01-01')"), {'r': ROUTINE, 'm': M1})
         conn.execute(text("insert into routine_exercises (id, routine_id, position, exercise_id, target_sets, target_reps) values (:id, :r, 0, :e, 3, 8)"), {'id': '6' * 32, 'r': ROUTINE, 'e': running(conn)})
+    command.downgrade(config, '0021_cardio')  # step past 0022_body_goal so only the 0021 guard is tested
     with pytest.raises(RuntimeError) as error:
         command.downgrade(config, '0020_reports')
     assert '1 routine item(s)' in str(error.value)

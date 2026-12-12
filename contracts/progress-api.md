@@ -1,4 +1,4 @@
-# Progress API contract (propose 01, extended by 08ab, cardio in propose 07)
+# Progress API contract (propose 01, extended by 08ab, cardio in propose 07, weight goal in nature-overhaul)
 
 Authenticated routes under `/api`. Weights are kg and waist is cm, decimals allowed; the web converts for display. Dates are local `YYYY-MM-DD` dates in the member's current timezone. Every other member's data answers `404`, and every route answers `401` without a session.
 
@@ -21,7 +21,7 @@ A measurement is `{id, date, weight_kg, waist_cm, note}`: `weight_kg` is require
 | `POST /measurements` | `{date, weight_kg, waist_cm?, note?}` | `201 measurement` | `409 measurement_exists {id}`; `422 invalid_measurement {fields: [{field, code}]}` with code `required`, `range`, `decimals`, `too_long` or `future_date` |
 | `PUT /measurements/{id}` | `{date, weight_kg, waist_cm?, note?}` replaces the measurement | `200 measurement` | `404`; `409 measurement_exists {id}` when `date` belongs to another measurement; `422 invalid_measurement` |
 | `DELETE /measurements/{id}` | none | `204` | `404` |
-| `GET /progress/body` | none | `200 {from, to, count, latest, change_kg, trend, trend_window_days, waist_chart, delta_14d_kg}` | none |
+| `GET /progress/body` | none | `200 {from, to, count, latest, change_kg, trend, trend_window_days, waist_chart, delta_14d_kg, goal}` | none |
 
 `GET /progress/body` describes the window of the last 90 local days (`from` to `to`):
 
@@ -32,6 +32,23 @@ A measurement is `{id, date, weight_kg, waist_cm, note}`: `weight_kg` is require
 - `change_kg`: the last trend value minus the first trend value, rounded to one decimal, or `null` without at least two trend points.
 - `waist_chart`: `true` only when at least three measurements in the window have `waist_cm`.
 - `delta_14d_kg`: the latest weight minus the earliest weight among the measurements of the 14 local days ending today, rounded to one decimal, or `null` when fewer than three measurements fall in those 14 days.
+
+## Weight goal (nature-overhaul)
+
+A member has at most one weight goal and no goal history. `weight_kg` follows the measurement rule: from 20.0 to 500.0 with at most one decimal. The goal keeps a starting weight: `start_kg` is the weight of the latest measurement (most recent date overall) at the moment the goal is first set, and `set_on` is that local date. Changing an existing goal keeps `start_kg` and `set_on`; only removing the goal and setting a new one takes a new start. The start is a stored value: editing or deleting measurements later never changes it.
+
+| Route | Request | Success | Failure |
+| --- | --- | --- | --- |
+| `PUT /body/goal` | `{weight_kg}` | `200 {weight_kg, start_kg, set_on}` | `409 no_measurements` when the member has no measurement; `422 invalid_goal {fields: [{field, code}]}` with code `required`, `range` or `decimals`; nothing is saved on failure |
+| `DELETE /body/goal` | none | `204`, also when there is no goal | none |
+
+`goal` of `GET /progress/body` is `null` without a goal, otherwise `{weight_kg, start_kg, set_on, remaining_kg, progress, reached}`:
+
+- The current weight is the last `trend` value, or the `latest` weight when `trend` is `null`. With no measurement at all, `remaining_kg` and `progress` are `null` and `reached` is `false`.
+- The goal is a loss when `weight_kg` is below `start_kg` and a gain when it is above. `reached` is true when the current weight is at or below the goal for a loss, at or above it for a gain, and always when `weight_kg` equals `start_kg`.
+- `remaining_kg` is the absolute difference between the current weight and the goal, rounded to one decimal, and `0` when reached.
+- `progress` is `(start_kg − current) / (start_kg − weight_kg)` clamped to `0`–`1` and rounded to two decimals, and `1` when reached.
+- There is no projected date, prediction or expected-progress band.
 
 ## Weekly session target and streak (08b)
 

@@ -2,9 +2,9 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
-from app.progress import body, cardio, measurements, records, service, target
+from app.progress import body, cardio, goal, measurements, records, service, target
 from app.progress.measurements import raw_body
-from app.progress.schemas import (BodyProgress, CardioProgress, ExerciseProgression, ExerciseRef, Measurement, MeasurementList, Target, TodaySession,
+from app.progress.schemas import (BodyProgress, CardioProgress, ExerciseProgression, ExerciseRef, Goal, Measurement, MeasurementList, Target, TodaySession,
                                   RecordsResponse, TrainingProgress, VolumeResponse, WeekProgress)
 from app.security.csrf import csrf_dependency
 
@@ -61,6 +61,23 @@ def delete_measurement(measurement_id: str, member=Depends(current_member),
 @router.get('/progress/body', response_model=BodyProgress, response_model_by_alias=True)
 def body_progress(member=Depends(current_member), db: Session = Depends(get_db)):
     return body.body_summary(db, member)
+
+
+GOAL_BODY = {'required': True, 'content': {'application/json': {'schema': {
+    'type': 'object', 'required': ['weight_kg'],
+    'properties': {'weight_kg': {'type': 'number', 'minimum': 20.0, 'maximum': 500.0}}}}}}
+
+
+@router.put('/body/goal', response_model=Goal, openapi_extra={'requestBody': GOAL_BODY},
+            responses={409: {'description': 'no_measurements'}, 422: {'description': 'invalid_goal'}})
+def put_goal(raw=Depends(raw_body), member=Depends(current_member), db: Session = Depends(get_db)):
+    return goal.put(db, member, raw)
+
+
+@router.delete('/body/goal', status_code=204)
+def delete_goal(member=Depends(current_member), db: Session = Depends(get_db)):
+    goal.remove(db, member)
+    return Response(status_code=204)
 
 
 TARGET_BODY = {'required': True, 'content': {'application/json': {'schema': {

@@ -45,3 +45,16 @@ def test_openapi_describes_the_cardio_progress_route():
     assert '200' in paths['/api/progress/cardio']['get']['responses']
     assert set(app.openapi()['components']['schemas']['CardioProgress']['properties']) == {
         'weeks', 'sessions', 'duration_s', 'distance_km'}
+
+
+def test_openapi_describes_the_goal_routes():
+    paths = app.openapi()['paths']
+    assert set(paths['/api/body/goal']) == {'put', 'delete'}
+    assert {'200', '409', '422'} <= set(paths['/api/body/goal']['put']['responses'])
+    assert paths['/api/body/goal']['put']['requestBody']['required'] is True
+    assert '204' in paths['/api/body/goal']['delete']['responses']
+    schemas = app.openapi()['components']['schemas']
+    assert 'goal' in schemas['BodyProgress']['properties']
+    assert set(schemas['BodyGoalSummary']['properties']) == {
+        'weight_kg', 'start_kg', 'set_on', 'remaining_kg', 'progress', 'reached'}
+    assert set(schemas['Goal']['properties']) == {'weight_kg', 'start_kg', 'set_on'}
