@@ -2,6 +2,7 @@ from sqlalchemy import delete
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from app.models import NutritionMeal
+from tests.test_nut_foods import create as food_create
 from tests.test_rtn import member_client, headers
 from tests.test_auth_session import login
 
@@ -45,12 +46,20 @@ def test_labels_are_renamed_and_reordered_for_all_days(member_client, client_fac
     other.post('/api/auth/verify', json={'token': outbox.messages[-1][2]})
     assert login(other, email='labels@example.com').status_code == 200
     other_before = other.get(URL).json()
+    food = food_create(member_client)
+    for date in ('2026-01-01', '2025-12-31'):
+        entry = {'date': date, 'meal_id': before[3]['id'], 'food_id': food['id'], 'quantity': 50, 'unit': 'g'}
+        assert member_client.post('/api/nutrition/entries', json=entry, headers=headers(member_client)).status_code == 201
     result = patch(member_client, before[3]['id'], name='Merienda', position=2)
     assert result.status_code == 200, result.text
     after = result.json()
     assert [x['name'] for x in after] == ['Desayuno', 'Comida', 'Merienda', 'Cena']
     assert [x['id'] for x in after] == [before[i]['id'] for i in (0, 1, 3, 2)]
     assert other.get(URL).json() == other_before
+    for date in ('2026-01-01', '2025-12-31'):  # the existing entries appear under Merienda on every date
+        meals = member_client.get('/api/nutrition/day', params={'date': date}).json()['meals']
+        assert [m['name'] for m in meals] == ['Desayuno', 'Comida', 'Merienda', 'Cena']
+        assert len(meals[2]['entries']) == 1
 
 
 def test_default_labels_are_created_once(member_client, engine, monkeypatch):

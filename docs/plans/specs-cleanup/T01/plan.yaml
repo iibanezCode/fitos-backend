@@ -1,0 +1,257 @@
+phases:
+- id: reverify_cases
+  goal: Reverify the seven modified backend cases against the product and make the
+    NUT-008 test cover the entries under the renamed label
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - tests/test_nut_labels.py
+  tests:
+  - tests/test_dem.py::test_reset_removes_the_cardio_data_of_the_demo_member_only
+  - tests/test_nut_labels.py::test_four_meal_labels_exist_by_default
+  - tests/test_nut_labels.py::test_labels_are_renamed_and_reordered_for_all_days
+  - tests/test_nut_entries.py::test_a_future_date_is_read_only
+  - tests/test_nut_entries.py::test_editing_an_entry_recalculates_from_its_snapshot
+  - tests/test_nut_entries.py::test_deleting_an_entry_updates_the_day
+  - tests/test_nut_quick.py::test_an_incoherent_quick_entry_warns_but_saves
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_removes_the_cardio_data_of_the_demo_member_only
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_four_meal_labels_exist_by_default
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_labels_are_renamed_and_reordered_for_all_days
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_future_date_is_read_only
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_editing_an_entry_recalculates_from_its_snapshot
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_deleting_an_entry_updates_the_day
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_quick
+    name: test_an_incoherent_quick_entry_warns_but_saves
+verification_parts:
+- case: DEM-012
+  mode: automated
+  description: 'a seeded database with an ordinary member who also has a cardio session
+    and a cardio routine, run twice with --reset: the demo cardio sessions are recreated
+    (11) with no leftovers, no row of the old demo member survives and the ordinary
+    member snapshot is unchanged'
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_removes_the_cardio_data_of_the_demo_member_only
+- case: NUT-006
+  mode: automated
+  description: the labels read are Desayuno, Comida, Cena, Snacks in positions 0 to
+    3
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_four_meal_labels_exist_by_default
+- case: NUT-008
+  mode: automated
+  description: Snacks renamed to Merienda and moved before Cena; the order applies
+    to the member and not to another member, and the existing entries of Snacks (two
+    dates) now appear under Merienda
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_labels
+    name: test_labels_are_renamed_and_reordered_for_all_days
+- case: NUT-015
+  mode: automated
+  description: at 23:30 UTC on 31 December 2 January is rejected with 422 future_date
+    and 1 January is accepted
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_a_future_date_is_read_only
+- case: NUT-016
+  mode: automated
+  description: after the food is edited, changing the quantity to 100 g and moving
+    to another label recomputes from the snapshot (370 kcal)
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_editing_an_entry_recalculates_from_its_snapshot
+- case: NUT-017
+  mode: automated
+  description: the totals drop by the deleted values, the owner gets 204 and another
+    member gets 404
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_entries
+    name: test_deleting_an_entry_updates_the_day
+- case: NUT-020
+  mode: automated
+  description: 900 kcal with 10/10/5 g is saved (201) with coherence_warning true;
+    coherent entries do not warn
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_nut_quick
+    name: test_an_incoherent_quick_entry_warns_but_saves
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: specs-cleanup
+revision: b3aba115d2cf55e62ccc342d3bf86c8cfaceb249
+base: c3513108e61646f1052db47302b1855d3823340e
+agreement: 6a338645e97e550d63c09eac62d59d4854e2351feac9531d641697cbeb7645ab
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: Reverify the modified backend cases
+  cases:
+  - DEM-012
+  - NUT-006
+  - NUT-008
+  - NUT-015
+  - NUT-016
+  - NUT-017
+  - NUT-020
+review: {}
+state: implemented
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md (phase reverify_cases, verification_parts, shared context)
+  - specs-cleanup propose.yaml backend points for DEM-012, NUT-006, NUT-008, NUT-015,
+    NUT-016, NUT-017, NUT-020
+  - spec-deltas/delta_DEM.md and delta_NUT.md
+  - fitos-backend tests/test_dem.py, test_nut_labels.py, test_nut_entries.py, test_nut_quick.py
+    at c3513108
+  evidence:
+  - git show c3513108:tests/... confirmed def test_reset_removes_the_cardio_data_of_the_demo_member_only
+    (test_dem.py:502), test_four_meal_labels_exist_by_default and test_labels_are_renamed_and_reordered_for_all_days
+    (test_nut_labels.py), test_a_future_date_is_read_only (test_nut_entries.py:56),
+    test_editing_an_entry_recalculates_from_its_snapshot (:63), test_deleting_an_entry_updates_the_day
+    (:172), test_an_incoherent_quick_entry_warns_but_saves (test_nut_quick.py:19);
+    all module-level, unparametrized, so classnames tests.test_* and names match exactly.
+  - 'DEM-012: the test runs --reset twice with an ordinary member and demo refs, asserts
+    old demo refs are gone, 11 recreated cardio sessions, and an unchanged ordinary
+    snapshot; matches the corrected text.'
+  - 'NUT-006: asserts DEFAULTS order and positions 0..3. NUT-015: 23:30 UTC 31 Dec,
+    2 Jan gives future_date, 1 Jan gives 201. NUT-016: food patched to 100 kcal, then
+    100 g and meal Cena gives 370 and the new meal_id. NUT-017: totals 370 to 185,
+    owner 204, other member 404. NUT-020: 900/10/10/5 gives 201 and coherence_warning
+    true, coherent ones false. All match their deltas.'
+  - 'NUT-008 gap is real: test_labels_are_renamed_and_reordered_for_all_days logs
+    no entries and checks only names, order, ids and isolation from another member,
+    while the delta Then says existing entries appear under Merienda. That assertion
+    exists only in test_renamed_and_reordered_labels_apply_to_the_day (test_nut_entries.py),
+    which is not the linked test. No other case has an unmet clause (web-only clauses
+    belong to the fitos-web task).'
+  - 'Planned fix is feasible: tests/test_nut_entries.py already provides food_create/log/day
+    helpers and test_nut_quick.py already imports from it, and test_nut_entries does
+    not import test_nut_labels, so no import cycle. Only tests/test_nut_labels.py
+    changes, with no product code or schema change.'
+  - 'Data: the phase writes only through the public API in test databases; no migration,
+    model or seed change, so changes_data false is correct and no data_changes are
+    required. The plan.md remark that the helpers are ''already imported through tests.test_rtn''
+    is slightly imprecise but harmless.'
+  conclusion: The plan covers all seven assigned cases with existing, exactly named
+    tests, identifies the single real gap (NUT-008 entries under Merienda) and fixes
+    it within the linked test, declares no data change correctly, and review_depends_on
+    [] is sound. No findings.
+  data_changes: []
+phase_reviews:
+  reverify_cases:
+    fingerprint: 7729515d11f068898430bd84413aa43fefdd9cc0f7e1a727f6d4f6a30420aebb
+    review: *id001
+markdown_sha256: 31b393a4af14530b131df7facfdcde76cc7c419e1d61141c17771fff5dbe923a
+completed_phases:
+- reverify_cases
+plan_check:
+  tested: e8bc5db6d60093fb4f4961c7d48a29bbad2fe178
+  markdown_sha256: 31b393a4af14530b131df7facfdcde76cc7c419e1d61141c17771fff5dbe923a
+  review:
+    examined:
+    - request.json and plan.md artifact for phase reverify_cases and its seven test_links
+    - 'git diff c3513108..e8bc5db in fitos-backend (3 files: plan.md, plan.yaml, tests/test_nut_labels.py)'
+    - propose.yaml backend points for DEM-012, NUT-006, NUT-008, NUT-015, NUT-016,
+      NUT-017, NUT-020
+    - suite attempt 7f1491896cd44604 junit-0.xml
+    evidence:
+    - 'The diff touches only tests/test_nut_labels.py in code: test_labels_are_renamed_and_reordered_for_all_days
+      now creates a food, logs one Snacks entry on 2026-01-01 and 2025-12-31, renames
+      Snacks to Merienda at position 2, and asserts for both dates that the day meals
+      read Desayuno, Comida, Merienda, Cena with one entry under Merienda. This covers
+      the NUT-008 expected clause ''existing entries appear under Merienda'' (two
+      dates), alongside the existing checks of order and isolation from another member.'
+    - No product code, schema or seed changed, so changes_data false holds and no
+      data_changes are needed; the single phase is complete.
+    - The junit of the default suite at the tested commit reports tests=581, errors=0,
+      failures=0, skipped=0; all seven linked tests (test_dem test_reset_removes_the_cardio_data_of_the_demo_member_only,
+      test_nut_labels test_four_meal_labels_exist_by_default and test_labels_are_renamed_and_reordered_for_all_days,
+      test_nut_entries test_a_future_date_is_read_only, test_editing_an_entry_recalculates_from_its_snapshot,
+      test_deleting_an_entry_updates_the_day, test_nut_quick test_an_incoherent_quick_entry_warns_but_saves)
+      appear as passing testcases with matching classname and name.
+    - The other six cases (DEM-012, NUT-006, NUT-015, NUT-016, NUT-017, NUT-020) needed
+      no change, per the plan's independent review; the verification_parts descriptions
+      match the propose points and each maps to its existing test.
+    conclusion: 'The tested commit completes every plan phase and verification part:
+      the only real gap (NUT-008 entries under Merienda) is closed in the linked test,
+      all seven cases'' tests pass in the full suite, and nothing is missing or incomplete.'
+tested: e8bc5db6d60093fb4f4961c7d48a29bbad2fe178
+configuration_specs_sha: b3aba115d2cf55e62ccc342d3bf86c8cfaceb249
+local_attempts:
+- attempt: 7f1491896cd44604
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: e8bc5db6d60093fb4f4961c7d48a29bbad2fe178
+    contracts:
+      contracts: {}
+      points:
+        DEM-012/task-part: 27a50d3780b5847061982d4f8ff2452b27f7281b0219064bf01c561b9df37425
+        NUT-006/task-part: f96936b37c51b2e8e61d4e8e0ec431314096a7f8c5847689bf6ec1809f5037c3
+        NUT-008/task-part: 3ce2c2624db91294246823a514d40b5d004f2326604f6f9a807cad21f5be1f6c
+        NUT-015/task-part: 3e22d89e00ff2f007fce5b5ae2eb9f2aae5fb2aa925340ebd7679abcc119d286
+        NUT-016/task-part: 29afafc2367c0bf399a78009416d3cba06e79d9864e0f581e47c58e4f94d72b5
+        NUT-017/task-part: 558eb26c93982f55928396762c0531520cdd7bc9f3a4c72fe8691f9201aabbcd
+        NUT-020/task-part: 079474d72001eb1a872a738654ccb8e8f7b2d2c597d0fbfde956b45039eb79b5
+        TASK/phase-reverify_cases: 8b115ca3b6d64a0d44ab7ab9420f873b56ed4e8786afef77f3ed830927414fb8
+    environment: {}
+  reports:
+    junit-0.xml: 425dc13dc6228d2a341172ae8d39a954acedee6a7891f1da1d6b347e3f4b0473
+  log: 3dfc8696974074c5d3c26c5bf0b9186c72d4444f29ce3b6df6706ced16abd583
+  specs_sha: b3aba115d2cf55e62ccc342d3bf86c8cfaceb249
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-specs-cleanup-T01-fitos-backend/b7d325e9d58df03706a004b9b2bff70187a929d389390d0b51e928d1f986aade/7f1491896cd44604
