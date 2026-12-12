@@ -1,0 +1,19 @@
+findings:
+- id: fitos-backend-T01-Fe6090fdc7378439ca60a0b1982bef3b1
+  summary: 'fitos-backend develop (f8e3396) fails tests/test_auth_contract.py::test_contract_copies_match_the_lock:
+    contracts/exercises-api.md was edited by f8e3396 (propose 14 -> 15 wording) without
+    updating contracts.lock, which still pins 6b570b4 / 2547b761...; the copy now
+    matches fitos-docs 26c958428bbd2d0221fc6f18843d239fc05b1acd (sha256 4da3fef7863960ea7b2f3860c89c4c80e34c2d12058d977acce46832ea31a23a).
+    Outside T01 paths; not changed here.'
+  evidence: 'git show f8e3396:contracts/exercises-api.md | shasum -a 256 = 4da3fef7...a23a;
+    contracts.lock exercises-api.md sha256 2547b761...491c5; fitos-docs 26c9584 ''docs:
+    fix the propose number in the exercises contract'' has sha256 4da3fef7...a23a;
+    full suite in the T01 worktree: 593 passed, 1 failed (only this test).'
+  repo: fitos-backend
+  task: T01
+  source: e1debb2f84adbc51f43bc99b2513368737253efd
+  affected:
+  - - T01
+    - fitos-backend
+  blocks: false
+  actor: Igor Ibañez
