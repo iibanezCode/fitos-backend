@@ -66,4 +66,4 @@ Allowed `muscle_group` values: `back`, `biceps`, `calves`, `chest`, `core`, `glu
 ## Visibility, export and deletion
 
 - A custom exercise is visible and editable only by its owner: every other member gets `404` on the routes above and `422 unknown_exercise` when the id is sent in a routine or a draft. It is never shared through a professional template without an explicit snapshot (propose 13).
-- Custom exercises, cardio ones included, belong to the member's data: the export of propose 14 must include them and deleting the member deletes them. This propose writes no audit entry; the audit trail belongs to propose 15 and the model does not block it.
+- Custom exercises, cardio ones included, belong to the member's data: the export of propose 15 must include them and deleting the member deletes them. This propose writes no audit entry; the audit trail belongs to propose 15 and the model does not block it.
