@@ -1,0 +1,208 @@
+phases:
+- id: schema
+  goal: Tabla body_goals, modelo BodyGoal y migración 0022_body_goal tras 0021_cardio
+  review_depends_on: []
+  changes_data: true
+  previous_states:
+  - Cabeza 0021_cardio. No existe la tabla body_goals ni ninguna meta de peso guardada.
+    members tiene miembros (con o sin medidas); body_measurements guarda medidas de
+    peso (Numeric 4,1) por miembro y fecha, también anteriores a la ventana de 90
+    días; el resto de tablas (sesiones, rutinas, nutrición, comunidad, cardio) tienen
+    datos que no se tocan.
+  transformation: El upgrade a 0022_body_goal crea la tabla vacía body_goals (id Uuid
+    PK, member_id FK a members.id NOT NULL, weight_kg Numeric(4,1) NOT NULL, start_kg
+    Numeric(4,1) NOT NULL, set_on Date NOT NULL, created_at y updated_at DateTime
+    con zona NOT NULL) con el índice único uq_body_goals_member_id sobre member_id
+    (una meta como máximo por miembro). Ninguna fila existente se reescribe ni se
+    rellena una meta para miembros existentes. El downgrade cuenta las metas y, si
+    hay alguna, lanza RuntimeError antes de cambiar nada con un mensaje que da el
+    recuento («N weight goal(s)»); sin metas borra el índice y la tabla. seed_demo.reset
+    borra también las metas de los miembros demo (la regla de reset cubre toda tabla
+    con member_id).
+  paths:
+  - alembic/versions/0022_body_goal.py
+  - app/models.py
+  - app/seed_demo.py
+  - tests/test_migrations.py
+  - tests/test_car.py
+  - tests/test_exc.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_migrations.py
+  - tests/test_car.py
+  - tests/test_exc.py
+  - tests/test_dem.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_body_goal_migration_keeps_existing_data
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_body_goal_migration_downgrade_and_upgrade
+- id: goal_api
+  goal: PUT y DELETE /body/goal y goal en GET /progress/body con las cifras calculadas
+    en el servidor
+  review_depends_on:
+  - schema
+  paths:
+  - app/progress/goal.py
+  - app/progress/body.py
+  - app/progress/router.py
+  - app/progress/schemas.py
+  - tests/test_bdy_goal.py
+  - tests/test_progress_openapi.py
+  tests:
+  - tests/test_bdy_goal.py
+  - tests/test_progress_openapi.py
+  - tests/test_bdy.py
+  - tests/test_dem.py
+- id: contract
+  goal: Copia del contrato progress-api en la revisión congelada y su entrada en contracts.lock
+  review_depends_on: []
+  paths:
+  - contracts/progress-api.md
+  - contracts.lock
+  tests:
+  - tests/test_auth_contract.py
+verification_parts:
+- case: BDY-018
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy_goal
+    name: test_a_goal_is_set_with_the_latest_weight_as_its_start
+- case: BDY-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy_goal
+    name: test_an_invalid_goal_is_rejected
+- case: BDY-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy_goal
+    name: test_changing_the_goal_keeps_its_start
+- case: BDY-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy_goal
+    name: test_a_goal_can_be_removed
+- case: BDY-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_bdy_goal
+    name: test_the_server_computes_what_remains_for_a_loss_and_a_gain
+regression:
+- BDY-018
+- BDY-019
+- BDY-020
+- BDY-021
+- BDY-022
+- BDY-R02
+schema: 1
+repo: fitos-backend
+task: T01
+proposal: nature-overhaul
+revision: 391c56d6d84a3d2f567b9f97d8d435eb0022c740
+base: f8e3396950095936e7f0c793b28df6562b856143
+agreement: 8a0dc0dd59ee5513c642c415c8b1a01898d95969a8575e489bcd4d79cb48a7ab
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: 'Weight goal: model, routes and the goal in the body summary'
+  priority: 30
+  cases:
+  - BDY-018
+  - BDY-019
+  - BDY-020
+  - BDY-021
+  - BDY-022
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - request.json, plan.yaml and plan.md (immutable artifacts) for phases schema, goal_api,
+    contract
+  - 'frozen propose.yaml at fitos-docs 391c56d: task T01, contracts pin, points for
+    BDY-018..BDY-022 and DEM-013'
+  - spec delta delta_BDY.md (BDY-R02, BDY-R04, BDY-018..BDY-022) and decisions.md
+    D10, D18, D21
+  - contract progress-api.md at fitos-docs d6e23f3 (sha256 496c91eb...7b394) and the
+    backend copy plus contracts.lock at f8e3396
+  - 'pinned backend code f8e3396: app/progress/{body,measurements,router,schemas,target}.py,
+    app/models.py, app/errors.py, app/seed_demo.py, alembic/env.py, alembic/versions/0013
+    and 0021'
+  - 'pinned tests f8e3396: test_migrations.py, test_car.py, test_exc.py, test_dem.py,
+    test_bdy.py, test_progress_openapi.py, test_auth_contract.py, route-enumerating
+    tests (test_nut_access, test_auth_contract _post_paths)'
+  evidence:
+  - 'Test names in plan verification_parts equal the frozen propose points exactly
+    (tests.test_bdy_goal: test_a_goal_is_set_with_the_latest_weight_as_its_start,
+    test_an_invalid_goal_is_rejected, test_changing_the_goal_keeps_its_start, test_a_goal_can_be_removed,
+    test_the_server_computes_what_remains_for_a_loss_and_a_gain); goal_api describes
+    each one unparametrized; the schema test_links are also plain functions.'
+  - 'Computation rules in plan assumption 6 match the contract: current = last trend
+    value else latest weight, null figures and reached false without any measurement,
+    loss/gain by weight_kg vs start_kg, reached always when goal equals start, remaining_kg
+    absolute rounded to 0.1 and 0 when reached, progress clamped 0-1 rounded to 0.01
+    and 1 when reached. Hand-checked BDY-022: (81.9-79.3)/(81.9-77.0)=0.5306->0.53,
+    remaining 2.3; gain (64.0-66.0)/(64.0-70.0)=0.333->0.33, remaining 4.0; BDY-018
+    summary without trend gives remaining 4.9, progress 0.0.'
+  - Validation reuses measurements._number at f8e3396 (20.0-500.0, range before decimals,
+    bool/text -> range, raw_body parses floats as Decimal) so {} -> required, 19.9/500.1
+    -> range, 77.25 -> decimals; 409 no_measurements also on change; nothing written
+    before validation; DELETE always 204; routes carry no id and filter by session
+    member (BDY-018 checks other member goal null).
+  - start_kg/set_on taken from the latest measurement by date overall (same query
+    as body_summary latest_row), set_on = that measurement's date as BDY-018 requires;
+    change keeps start, delete+set takes the new latest (BDY-020 79.3 with its date).
+  - 'Migration 0022_body_goal: down_revision 0021_cardio (current single head at f8e3396),
+    empty table with unique uq_body_goals_member_id, no backfill; downgrade counts
+    goals and raises RuntimeError before any change, else drops index and table; tests
+    cover existing data (members, sessions, routines, body_measurements unchanged)
+    and the guarded downgrade/upgrade cycle. Head assertions in test_migrations/test_car/test_exc
+    are updated; test_car''s rejected 0021 downgrade is made deterministic by first
+    stepping down to 0021_cardio, which is needed because env.py runs all steps in
+    one transaction and SQLite DDL may not roll back.'
+  - seed_demo.reset gains delete(BodyGoal) before Member, required by test_dem::test_reset_covers_every_table_with_a_member_id;
+    populate adds a goal so the reset test proves demo goals go and ordinary ones
+    stay. No account deletion or export exists in app/ at f8e3396 (git grep), consistent
+    with D21 being satisfied by member_id ownership. No goal seeding (left to T02/DEM-013).
+  - 'Contract copy: diff between backend contracts/progress-api.md at f8e3396 (lock
+    revision 3d1b7c3) and fitos-docs d6e23f3 is only the title, the goal key in GET
+    /progress/body and the new Weight goal section; sha256 of d6e23f3 copy is 496c91eb...7b394
+    as in the propose pin; test_auth_contract::test_contract_copies_match_the_lock
+    checks it.'
+  - No exact-dict assertions on /progress/body in test_bdy.py/test_dem.py and no other
+    consumer of body_summary, so adding goal keeps BDY-R02 tests green; no schema-name
+    collision for Goal/BodyGoalSummary in app/.
+  conclusion: 'The plan covers the full reviewed scope of T01 (BDY-018..BDY-022) with
+    exact frozen test names, correct contract semantics, a declared and tested data
+    change (0022_body_goal with previous states, transformation, existing-data and
+    downgrade tests, plus demo reset coverage) and the contract copy/lock update,
+    without work outside the task scope. Limits: review is static (no tests executed);
+    SQLite/PostgreSQL transactional behaviour of the multi-step downgrade was judged
+    from env.py, not run.'
+phase_reviews:
+  schema:
+    fingerprint: cd7e7f5b52ef428ea023f523ceec5bbff596b758103f664dbca3f5b4e5d62a99
+    review: *id001
+  goal_api:
+    fingerprint: 7facbb30ce8ae4d26c28fd42912a0993d3c7e0fdfe197190c94a91f5a9cc272e
+    review: *id001
+  contract:
+    fingerprint: 03cde3adbdf9aa0d3eabde6ad32dc553e72707dec526b01a47d3a329307a91a5
+    review: *id001
+markdown_sha256: 6b57ee23880fd96ad071ce6513ee76402bfc688c9543769f3a7e1b17110980c2
+completed_phases: []
