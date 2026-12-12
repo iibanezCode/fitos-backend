@@ -130,7 +130,7 @@ task_definition:
   - NUT-017
   - NUT-020
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -179,4 +179,79 @@ phase_reviews:
     fingerprint: 7729515d11f068898430bd84413aa43fefdd9cc0f7e1a727f6d4f6a30420aebb
     review: *id001
 markdown_sha256: 31b393a4af14530b131df7facfdcde76cc7c419e1d61141c17771fff5dbe923a
-completed_phases: []
+completed_phases:
+- reverify_cases
+plan_check:
+  tested: e8bc5db6d60093fb4f4961c7d48a29bbad2fe178
+  markdown_sha256: 31b393a4af14530b131df7facfdcde76cc7c419e1d61141c17771fff5dbe923a
+  review:
+    examined:
+    - request.json and plan.md artifact for phase reverify_cases and its seven test_links
+    - 'git diff c3513108..e8bc5db in fitos-backend (3 files: plan.md, plan.yaml, tests/test_nut_labels.py)'
+    - propose.yaml backend points for DEM-012, NUT-006, NUT-008, NUT-015, NUT-016,
+      NUT-017, NUT-020
+    - suite attempt 7f1491896cd44604 junit-0.xml
+    evidence:
+    - 'The diff touches only tests/test_nut_labels.py in code: test_labels_are_renamed_and_reordered_for_all_days
+      now creates a food, logs one Snacks entry on 2026-01-01 and 2025-12-31, renames
+      Snacks to Merienda at position 2, and asserts for both dates that the day meals
+      read Desayuno, Comida, Merienda, Cena with one entry under Merienda. This covers
+      the NUT-008 expected clause ''existing entries appear under Merienda'' (two
+      dates), alongside the existing checks of order and isolation from another member.'
+    - No product code, schema or seed changed, so changes_data false holds and no
+      data_changes are needed; the single phase is complete.
+    - The junit of the default suite at the tested commit reports tests=581, errors=0,
+      failures=0, skipped=0; all seven linked tests (test_dem test_reset_removes_the_cardio_data_of_the_demo_member_only,
+      test_nut_labels test_four_meal_labels_exist_by_default and test_labels_are_renamed_and_reordered_for_all_days,
+      test_nut_entries test_a_future_date_is_read_only, test_editing_an_entry_recalculates_from_its_snapshot,
+      test_deleting_an_entry_updates_the_day, test_nut_quick test_an_incoherent_quick_entry_warns_but_saves)
+      appear as passing testcases with matching classname and name.
+    - The other six cases (DEM-012, NUT-006, NUT-015, NUT-016, NUT-017, NUT-020) needed
+      no change, per the plan's independent review; the verification_parts descriptions
+      match the propose points and each maps to its existing test.
+    conclusion: 'The tested commit completes every plan phase and verification part:
+      the only real gap (NUT-008 entries under Merienda) is closed in the linked test,
+      all seven cases'' tests pass in the full suite, and nothing is missing or incomplete.'
+tested: e8bc5db6d60093fb4f4961c7d48a29bbad2fe178
+configuration_specs_sha: b3aba115d2cf55e62ccc342d3bf86c8cfaceb249
+local_attempts:
+- attempt: 7f1491896cd44604
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: e8bc5db6d60093fb4f4961c7d48a29bbad2fe178
+    contracts:
+      contracts: {}
+      points:
+        DEM-012/task-part: 27a50d3780b5847061982d4f8ff2452b27f7281b0219064bf01c561b9df37425
+        NUT-006/task-part: f96936b37c51b2e8e61d4e8e0ec431314096a7f8c5847689bf6ec1809f5037c3
+        NUT-008/task-part: 3ce2c2624db91294246823a514d40b5d004f2326604f6f9a807cad21f5be1f6c
+        NUT-015/task-part: 3e22d89e00ff2f007fce5b5ae2eb9f2aae5fb2aa925340ebd7679abcc119d286
+        NUT-016/task-part: 29afafc2367c0bf399a78009416d3cba06e79d9864e0f581e47c58e4f94d72b5
+        NUT-017/task-part: 558eb26c93982f55928396762c0531520cdd7bc9f3a4c72fe8691f9201aabbcd
+        NUT-020/task-part: 079474d72001eb1a872a738654ccb8e8f7b2d2c597d0fbfde956b45039eb79b5
+        TASK/phase-reverify_cases: 8b115ca3b6d64a0d44ab7ab9420f873b56ed4e8786afef77f3ed830927414fb8
+    environment: {}
+  reports:
+    junit-0.xml: 425dc13dc6228d2a341172ae8d39a954acedee6a7891f1da1d6b347e3f4b0473
+  log: 3dfc8696974074c5d3c26c5bf0b9186c72d4444f29ce3b6df6706ced16abd583
+  specs_sha: b3aba115d2cf55e62ccc342d3bf86c8cfaceb249
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-specs-cleanup-T01-fitos-backend/b7d325e9d58df03706a004b9b2bff70187a929d389390d0b51e928d1f986aade/7f1491896cd44604
