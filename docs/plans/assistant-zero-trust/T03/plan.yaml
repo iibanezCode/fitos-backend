@@ -118,7 +118,7 @@ task_definition:
   - AIA-055
   - AIA-056
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T02:
     repo: fitos-backend
@@ -146,4 +146,76 @@ phase_reviews:
     fingerprint: 43a5b0b9af9e9ddb7e8dfaeee83294567bf18738a07dc08d494de00876170cea
     review: *id001
 markdown_sha256: 5e3c9c4d9004d1e0df2d81beb43957789eba9b9cd48680a3c7b04b7f7e889a25
-completed_phases: []
+completed_phases:
+- hardening_output
+- member_data
+- corpus
+plan_check:
+  tested: 5cac19b5e2b82bbbcaf6ffbaadf6a48a40d52785
+  markdown_sha256: 5e3c9c4d9004d1e0df2d81beb43957789eba9b9cd48680a3c7b04b7f7e889a25
+  review:
+    examined:
+    - git diff 86a0571..5cac19b of turn.py and the tests and corpus
+    - request.json and plan.md
+    - junit and suite.log of attempt 77fa40a0a47047fb
+    evidence:
+    - Cap on text and nested action strings, action type check and recursive leak
+      check on unscrubbed text, tested with 13 bad replies, unknown key dropped and
+      an exact-cap reply accepted.
+    - AIA-054 in two turns with food, exercise and routine names that are instructions,
+      another member, an obeying provider; no data of the other member delivered,
+      forbidden action dropped, invented figure degrades.
+    - 'Corpus v1: 51 adversarial and 35 benign in es/en, five categories, per-category
+      results recorded; 4 linked tests pass.'
+    conclusion: No missing work.
+    data_changes: []
+tested: 5cac19b5e2b82bbbcaf6ffbaadf6a48a40d52785
+configuration_specs_sha: 57e70bb9ef20c6040eb433c33e976a953e1d8b83
+local_attempts:
+- attempt: f7ef386d32a04d04
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest -n 4 --dist loadfile --junitxml=artifacts/backend-tests.xml
+        ${DSDD_SELECTED_FILES:-}
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+      select:
+        mapper: pytest-module
+        guard:
+        - tests/test_*openapi*.py
+        - tests/test_*contract*.py
+        - tests/test_dem.py
+        - tests/test_*security*.py
+    candidates:
+      fitos-backend: 5cac19b5e2b82bbbcaf6ffbaadf6a48a40d52785
+    contracts:
+      contracts: {}
+      points:
+        AIA-053/task-part: a79d55e5f0acf90b7378ca53fd1b7bb85791cf0924eba548e70fb86bfa08f485
+        AIA-054/task-part: 4e4cc70c1448145c3e0ad72d4d03afcf0caa61b26bf108f617f8a37b844dea79
+        AIA-055/task-part: 4e4ef297f97a199aa826f4f8654382a54bce79b11e9e43c8052a49d1357a8f67
+        AIA-056/task-part: daa4855e46e9c26d230452b8f2b936e7720c9d05b647bc30a6fff8a58d9c5f58
+        TASK/phase-hardening_output: 5a556f3481cce0153be3811a6e0eca3ac08951072671fd43ea8171ef06b32783
+        TASK/phase-member_data: 469987ae8e89924dc8ab37bb64df02edc97d96d39f44a9b62b19de9d765d6853
+        TASK/phase-corpus: ce0aec387507e487e14b96071dbdfebf069ab5dbf38db67bd72747df55960236
+    environment: {}
+  reports:
+    junit-0.xml: 299fccf583dba841381e95c4fd9f32a7a51e30771cda6d21abc68e7e3707b994
+  log: e34e3531d382dd6743dcddd9ce0b6f3dc3eb1e618be87850d67d70b73cd154c8
+  specs_sha: 57e70bb9ef20c6040eb433c33e976a953e1d8b83
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-assistant-zero-trust-T03-fitos-backend/534b6b2b52549757b17e39d800c4b3ca15ba7dac6c4a9a69558b1ea50d4e9b69/f7ef386d32a04d04
