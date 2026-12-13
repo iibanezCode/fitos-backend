@@ -37,7 +37,7 @@ def scripted(action, answer='He preparado una propuesta.'):
         def complete(self, operation, messages):
             self.calls.append(operation)
             if operation == 'planning':
-                return ProviderOk(json.dumps({'refusal': None, 'range': None, 'tools': []}))
+                return ProviderOk(json.dumps({'safety': 'safe', 'refusal': None, 'range': None, 'tools': []}))
             return ProviderOk(json.dumps({'text': answer, 'sources': [], 'action': action}))
     return Provider()
 
@@ -207,7 +207,7 @@ def test_real_provider_path_supports_action_turns_and_medical_refusal(assistant,
     assert entry.status_code == 201
     exercise = assistant.get('/api/exercises').json()[0]
     def plan(tools=None, span=None, refusal=None):
-        return {'refusal': refusal, 'range': span, 'tools': tools or []}
+        return {'safety': 'safe', 'refusal': refusal, 'range': span, 'tools': tools or []}
     outputs = [
         plan([{'name': 'nutrition_summary', 'arguments': {}}],
              {'from': '2026-01-01', 'to': '2026-01-01'}),

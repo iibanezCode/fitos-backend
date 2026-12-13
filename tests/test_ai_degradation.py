@@ -79,7 +79,7 @@ def test_a_failed_turn_is_not_stored_or_reused(chat, engine, monkeypatch):
     assert chat.get(f'{URL}/{conversation}').json()['messages'] == []
     assert chat.get(URL).json() == []
 
-    good = Scripted({'refusal': None, 'range': None, 'tools': []}, {'text': 'ok'})
+    good = Scripted({'safety': 'safe', 'refusal': None, 'range': None, 'tools': []}, {'text': 'ok'})
     app.dependency_overrides[get_provider] = lambda: good
     try:
         result = turn(chat, conversation, 'pregunta buena')
@@ -103,8 +103,8 @@ def test_responses_and_logs_carry_no_secrets_or_content(chat, monkeypatch, caplo
     def handler(request):
         body = json.loads(request.content)
         system = body['messages'][0]['content']
-        if system.startswith('You plan'):
-            content = {'refusal': None, 'range': None, 'tools': []}
+        if 'You plan' in system:
+            content = {'safety': 'safe', 'refusal': None, 'range': None, 'tools': []}
         else:
             content = {'text': 'Respuesta segura'}
         return httpx.Response(200, json={'choices': [{'message': {'content': json.dumps(content)}}],

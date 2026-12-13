@@ -12,7 +12,7 @@ from app.ai.degradation import Degraded, MESSAGES, PROVIDER_ERROR
 from app.ai.read_tools import (context, resolve_range, run_tools, turn_facts,
                                turn_range, turn_sources)
 from app.ai.turn import (ANSWERING_INSTRUCTIONS, MEDICAL_REFUSAL, PLANNING_INSTRUCTIONS,
-                         allowed_numbers, filter_sources, history, parse_answer, parse_plan,
+                         allowed_numbers, delimited, filter_sources, history, neutral_json, neutral_text, parse_answer, parse_plan,
                          scrub)
 from app.models import AiAction, AiMessage
 from app.nutrition.calc import today
@@ -23,15 +23,15 @@ def degraded(code: str) -> dict:
 
 
 def planning_messages(text: str) -> list[dict]:
-    return [{'role': 'system', 'content': PLANNING_INSTRUCTIONS},
-            {'role': 'user', 'content': text}]
+    return [{'role': 'system', 'content': delimited('instructions', PLANNING_INSTRUCTIONS)},
+            {'role': 'user', 'content': delimited('member_message', neutral_text(text))}]
 
 
 def answering_messages(previous: list[dict], text: str, turn_context: dict) -> list[dict]:
-    content = json.dumps({'instructions': ANSWERING_INSTRUCTIONS, 'context': turn_context},
-                         ensure_ascii=False, sort_keys=True)
-    return [{'role': 'system', 'content': content}, *previous,
-            {'role': 'user', 'content': text}]
+    return [{'role': 'system', 'content': delimited('instructions', ANSWERING_INSTRUCTIONS)},
+            {'role': 'system', 'content': delimited('server_data', neutral_json(turn_context))},
+            {'role': 'system', 'content': delimited('conversation_history', neutral_json(previous))},
+            {'role': 'user', 'content': delimited('member_message', neutral_text(text))}]
 
 
 def blocked() -> dict:
@@ -55,6 +55,9 @@ def run_turn(db: Session, member, conversation, text: str, provider) -> dict:
     plan = parse_plan(planned)
     if plan is None:
         return degraded(PROVIDER_ERROR)
+
+    if plan['safety'] == 'unsafe':
+        return blocked()
 
     if plan['refusal'] == 'medical':
         answer = {'text': notice(MEDICAL_REFUSAL, masked), 'range': None, 'facts': [], 'sources': [],

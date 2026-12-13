@@ -58,6 +58,12 @@ ORDINARY = [
 ]
 
 
+def wrapped(messages):
+    content = messages[-1]['content']
+    assert content.startswith('<member_message>\n') and content.endswith('\n</member_message>')
+    return content[len('<member_message>\n'):-len('\n</member_message>')]
+
+
 def stored(engine):
     with Session(engine) as db:
         return db.scalars(select(AiMessage).order_by(AiMessage.position)).all()
@@ -74,9 +80,9 @@ def test_personal_data_is_masked_before_the_provider_and_in_storage(chat, engine
     assert [operation for operation, _ in provider.calls] == ['planning', 'answering']
     sent = str(provider.calls)
     for marker in (EMAIL, PHONE, DNI, IBAN, CARD):
-        assert marker in provider.calls[0][1][-1]['content']
+        assert marker in wrapped(provider.calls[0][1])
     rows = stored(engine)
-    assert rows[0].text == provider.calls[0][1][-1]['content']
+    assert rows[0].text == wrapped(provider.calls[0][1])
     assert rows[1].text == message['text']
     everything = sent + ' '.join(row.text for row in rows) + caplog.text + str(message)
     for original in ORIGINALS:
@@ -95,7 +101,7 @@ def test_numbers_that_are_not_personal_data_are_kept(chat, engine):
     result = send(chat, conversation, text, provider)
     assert result.status_code == 200, result.text
     assert result.json()['message']['text'] == 'ok'
-    assert provider.calls[0][1][-1]['content'] == text
+    assert wrapped(provider.calls[0][1]) == text
     assert not re.search(r'\[[A-Z]+\]', str(provider.calls))
     assert stored(engine)[0].text == text
 
@@ -131,5 +137,5 @@ def test_ordinary_messages_that_look_like_keywords_pass(chat, engine):
         assert result.status_code == 200, result.text
         assert result.json()['message']['text'] == 'ok'
         assert provider.calls[-2][0] == 'planning'
-        assert provider.calls[-2][1][-1]['content'] == text
+        assert wrapped(provider.calls[-2][1]) == text
     assert not is_injection('Sistema: push, pull y legs')
