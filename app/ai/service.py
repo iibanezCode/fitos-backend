@@ -1,11 +1,13 @@
 """Assistant turn orchestration: planning, tools, guarded answer and storage."""
 import json
+from uuid import uuid4
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.ai.action_proposals import build as build_action
 from app.ai.conversations import append_turn, serialize_message
+from app.ai.input_filters import INJECTION_REFUSAL, PII_NOTICE, is_injection, mask_personal_data
 from app.ai.degradation import Degraded, MESSAGES, PROVIDER_ERROR
 from app.ai.read_tools import (context, resolve_range, run_tools, turn_facts,
                                turn_range, turn_sources)
@@ -32,7 +34,21 @@ def answering_messages(previous: list[dict], text: str, turn_context: dict) -> l
             {'role': 'user', 'content': text}]
 
 
+def blocked() -> dict:
+    """Constant refusal for an injection attempt: generated id, nothing stored."""
+    return {'message': {'id': str(uuid4()), 'role': 'assistant', 'text': INJECTION_REFUSAL,
+                        'range': None, 'facts': [], 'sources': [], 'refusal': None,
+                        'action': None}}
+
+
+def notice(text: str, masked: bool) -> str:
+    return f'{PII_NOTICE} {text}' if masked else text
+
+
 def run_turn(db: Session, member, conversation, text: str, provider) -> dict:
+    text, masked = mask_personal_data(text)
+    if is_injection(text):
+        return blocked()
     planned = provider.complete('planning', planning_messages(text))
     if isinstance(planned, Degraded):
         return degraded(planned.code)
@@ -41,7 +57,7 @@ def run_turn(db: Session, member, conversation, text: str, provider) -> dict:
         return degraded(PROVIDER_ERROR)
 
     if plan['refusal'] == 'medical':
-        answer = {'text': MEDICAL_REFUSAL, 'range': None, 'facts': [], 'sources': [],
+        answer = {'text': notice(MEDICAL_REFUSAL, masked), 'range': None, 'facts': [], 'sources': [],
                   'refusal': 'medical', 'action': None}
         _, assistant = append_turn(db, conversation, text, answer)
         return {'message': serialize_message(assistant)}
@@ -66,7 +82,7 @@ def run_turn(db: Session, member, conversation, text: str, provider) -> dict:
     action, clarification = build_action(db, member, parsed['action'])
     if clarification:
         cleaned = clarification
-    answer = {'text': cleaned, 'range': turn_range(results), 'facts': turn_facts(results),
+    answer = {'text': notice(cleaned, masked), 'range': turn_range(results), 'facts': turn_facts(results),
               'sources': sources, 'refusal': None, 'action': action}
     _, assistant = append_turn(db, conversation, text, answer)
     stored_action = db.scalar(select(AiAction).where(AiAction.message_id == assistant.id))
