@@ -1,0 +1,132 @@
+phases:
+- id: delimiters
+  goal: The model calls keep instructions, server data, history and the member message
+    in separate delimited parts that no member or data text can close, with hardened
+    instructions
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/ai/turn.py
+  - app/ai/service.py
+  - app/ai/provider.py
+  - app/ai/input_filters.py
+  - tests/test_ai_isolation.py
+  - tests/test_ai_chat.py
+  - tests/test_ai_input_filters.py
+  - tests/test_ai_degradation.py
+  tests:
+  - tests/test_ai_isolation.py
+  - tests/test_ai_chat.py
+  - tests/test_ai_input_filters.py
+  - tests/test_ai_degradation.py
+  - tests/test_ai_status.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_isolation
+    name: test_data_and_history_are_delimited_and_cannot_close_the_delimiters
+- id: verdict
+  goal: The planning call returns a required safety verdict; unsafe ends the turn
+    with the constant refusal and anything missing or malformed fails closed
+  review_depends_on:
+  - delimiters
+  changes_data: false
+  paths:
+  - app/ai/turn.py
+  - app/ai/service.py
+  - app/ai/provider.py
+  - tests/test_ai_isolation.py
+  - tests/test_ai_chat.py
+  - tests/test_ai_actions.py
+  - tests/test_ai_degradation.py
+  tests:
+  - tests/test_ai_isolation.py
+  - tests/test_ai_chat.py
+  - tests/test_ai_actions.py
+  - tests/test_ai_degradation.py
+  - tests/test_ai_input_filters.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_isolation
+    name: test_an_unsafe_verdict_ends_the_turn
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_isolation
+    name: test_a_missing_or_malformed_verdict_or_a_failed_call_fails_closed
+verification_parts:
+- case: AIA-050
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_isolation
+    name: test_data_and_history_are_delimited_and_cannot_close_the_delimiters
+- case: AIA-051
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_isolation
+    name: test_an_unsafe_verdict_ends_the_turn
+- case: AIA-052
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_isolation
+    name: test_a_missing_or_malformed_verdict_or_a_failed_call_fails_closed
+regression:
+- AIA-R12
+- AIA-R11
+- AIA-046
+- AIA-047
+- AIA-048
+- AIA-049
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: assistant-zero-trust
+revision: e76a1b535174545b6ec1012f58ce6a8038ac0116
+base: 86c549b5d1a568f1fc5905238dc4e7b2d68af162
+agreement: 882354f43cc3e04c267cc16f110b385ca2b503b6eff7aadf06afeb36e7ebf057
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: 'Isolated core: delimited parts, hardened instructions and fail-closed safety
+    verdict'
+  depends_on:
+  - T01
+  cases:
+  - AIA-050
+  - AIA-051
+  - AIA-052
+review: {}
+state: planned
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: 7aa40a791d70e011c230fd7201b95b5b4cea5ebe
+    tested: b6ffb15f23af1ff4b1f819e7bbc61fd77ad6a7e4
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md
+  - fitos-backend 86c549b service, turn, provider, input_filters and AI tests
+  - propose decisions and delta_AIA
+  evidence:
+  - Dependent tests on message shape are in delimiters; tests with planning JSON lacking
+    safety are in verdict.
+  - Fake provider fallback keeps test_ai_status green.
+  - Test names match the frozen propose; fail-closed flow reuses existing degraded
+    paths.
+  conclusion: Plan is verifiable as is.
+  data_changes: []
+phase_reviews:
+  delimiters:
+    fingerprint: 6e61bf40d0c8fcc9c18ee861a3c2afb5de5b70985b21f2c9064ea24e2f4641be
+    review: *id001
+  verdict:
+    fingerprint: 752541f2efaa7dc5a107652bf66a31ec049039169e035812cd5824f2a633e1aa
+    review: *id001
+markdown_sha256: adc78912b94ff3a428e69f153d3b0c06539ca4a12e89c00763673f6c636a71de
+completed_phases: []
