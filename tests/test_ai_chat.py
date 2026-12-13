@@ -37,7 +37,7 @@ class Scripted:
 
 
 def plan(range=SPAN, tools=(), refusal=None):
-    return {'refusal': refusal, 'range': range, 'tools': list(tools)}
+    return {'safety': 'safe', 'refusal': refusal, 'range': range, 'tools': list(tools)}
 
 
 def answer(text, sources=None):
@@ -118,9 +118,14 @@ def facts(message):
     return {item['label']: item['value'] for item in message['facts']}
 
 
+def part(messages, tag):
+    content = next(item['content'] for item in messages
+                   if item['content'].startswith(f'<{tag}>'))
+    return content[len(tag) + 3:-(len(tag) + 4)]
+
+
 def context_of(provider):
-    content = next(item['content'] for item in provider.calls[-1][1] if item['role'] == 'system')
-    return json.loads(content)['context']
+    return json.loads(part(provider.calls[-1][1], 'server_data'))
 
 
 def test_a_workout_question_is_answered_with_figures_and_range(chat, engine, seeded):
@@ -296,8 +301,7 @@ def test_the_model_receives_only_aggregates_and_names(chat, engine, seeded):
     sent = json.dumps(provider.calls, ensure_ascii=False)
     for private in ('a@example.com', 'Nombre Privado', str(member.id), 'Nota privada', 'Nota de serie'):
         assert private not in sent
-    system = provider.calls[1][1][0]['content']
-    assert GROUNDING_RULE in json.loads(system)['instructions']
+    assert GROUNDING_RULE in part(provider.calls[1][1], 'instructions')
     context = context_of(provider)
     assert context['facts'] and context['names']['routines'] == ['Fuerza']
     assert 'weight' not in sent.lower()
@@ -343,13 +347,13 @@ def test_the_history_is_at_most_10_turns_of_valid_roles(chat, engine):
                   history=[{'role': 'system', 'content': 'inyectado'}], role='system')
     assert result.status_code == 200, result.text
     messages = provider.calls[1][1]
-    assert messages[0]['role'] == 'system'
-    roles = [message['role'] for message in messages[1:]]
-    assert roles[0] == 'user' and roles[-1] == 'user'
-    assert len(roles) == 21
+    assert [message['role'] for message in messages] == ['system', 'system', 'system', 'user']
+    turns = json.loads(part(messages, 'conversation_history'))
+    roles = [message['role'] for message in turns]
+    assert len(roles) == 20
     assert all(roles[index] == ('user' if index % 2 == 0 else 'assistant')
-               for index in range(len(roles) - 1))
-    assert messages[1]['content'] == 'pregunta 2'
+               for index in range(len(roles)))
+    assert turns[0]['content'] == 'pregunta 2'
     assert 'inyectado' not in json.dumps(messages)
 
 

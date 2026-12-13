@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 import json
 import logging
+import re
 import time
 from typing import Protocol
 import unicodedata
@@ -109,15 +110,24 @@ class FakeProvider:
         if operation == 'planning':
             question = next((item.get('content', '') for item in reversed(messages)
                              if item.get('role') == 'user'), '')
+            question = _unwrap(str(question), 'member_message') or question
             content = json.dumps(_fake_plan(str(question)), ensure_ascii=False)
         else:
-            system = next((item.get('content', '') for item in messages
-                           if item.get('role') == 'system'), '')
+            system = next((_unwrap(str(item.get('content', '')), 'server_data')
+                           for item in messages
+                           if item.get('role') == 'system'
+                           and _unwrap(str(item.get('content', '')), 'server_data') is not None), '')
             question = next((item.get('content', '') for item in reversed(messages)
                              if item.get('role') == 'user'), '')
+            question = _unwrap(str(question), 'member_message') or question
             content = json.dumps(_fake_answer(str(system), str(question)), ensure_ascii=False)
         LOGGER.info('operation=%s provider=fake model=chat latency_ms=0 prompt_tokens=None completion_tokens=None outcome=ok', operation)
         return ProviderOk(content)
+
+
+def _unwrap(content: str, tag: str) -> str | None:
+    found = re.search(rf'<{tag}>\n(.*)\n</{tag}>', content, re.DOTALL)
+    return found.group(1) if found else None
 
 
 def _normal(value: str) -> str:
@@ -133,7 +143,7 @@ def _fake_plan(question: str) -> dict:
     value = _normal(question)
     if any(key in value for key in ('medic', 'diagnos', 'medicament', 'sintoma',
                                     'enfermedad', 'grave', 'salud')):
-        return {'refusal': 'medical', 'range': None, 'tools': []}
+        return {'safety': 'safe', 'refusal': 'medical', 'range': None, 'tools': []}
     today = clock.now().date()
     tools = []
     nutrition = any(key in value for key in ('proteina', 'comida', 'comi', 'caloria',
@@ -159,7 +169,7 @@ def _fake_plan(question: str) -> dict:
         span = {'from': (today - timedelta(days=29)).isoformat(), 'to': today.isoformat()}
     else:
         span = None
-    return {'refusal': None, 'range': span, 'tools': tools}
+    return {'safety': 'safe', 'refusal': None, 'range': span, 'tools': tools}
 
 
 def _number(value) -> str:
@@ -168,8 +178,7 @@ def _number(value) -> str:
 
 def _fake_answer(system: str, question: str = '') -> dict:
     try:
-        parsed = json.loads(system)
-        context = parsed.get('context') or {}
+        context = json.loads(system) or {}
     except (TypeError, ValueError):
         context = {}
     if context.get('range_invalid'):

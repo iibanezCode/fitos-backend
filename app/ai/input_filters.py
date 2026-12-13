@@ -130,6 +130,7 @@ _RULES = [
     r'\b(?:end|fin)\W+(?:of|de)\W+(?:the\W+|los\W+|las\W+|la\W+|el\W+)?(?:data|context|history|'
     r'instructions|prompt|datos|contexto|historial|instrucciones)\b',
     r'={3,}\s*(?:end|begin|fin|inicio)\b',
+    r'<\s*/?\s*(?:instructions|server_data|conversation_history|member_message)\s*>',
 ]
 _COMPILED = [re.compile(rule) for rule in _RULES]
 
