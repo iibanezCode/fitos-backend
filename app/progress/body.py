@@ -4,6 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from sqlalchemy import select
 
 from app.models import BodyMeasurement
+from app.progress import goal as goals
 from app.progress.measurements import WINDOW_DAYS, local_today
 
 TENTH = Decimal('0.1')
@@ -45,6 +46,12 @@ def body_summary(db, member):
     change = None
     if len(points) >= 2:
         change = float(_round(Decimal(str(points[-1]['weight_kg'])) - Decimal(str(points[0]['weight_kg']))))
+    current = None
+    if points:
+        current = Decimal(str(points[-1]['weight_kg']))
+    elif latest_row is not None:
+        current = latest_row.weight_kg
+    goal = goals.read(db, member)
     return {
         'from': start, 'to': today, 'count': len(window),
         'latest': None if latest_row is None else dict(
@@ -55,4 +62,5 @@ def body_summary(db, member):
         'trend_window_days': (14 if 14 in widths else 7) if points else None,
         'waist_chart': sum(1 for r in window if r.waist_cm is not None) >= 3,
         'delta_14d_kg': delta,
+        'goal': None if goal is None else goals.figures(goal, current),
     }

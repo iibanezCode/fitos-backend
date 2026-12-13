@@ -18,7 +18,7 @@ from app.nutrition.calc import MACROS, compute, recipe_values
 from app.nutrition.recipes import recipe_items
 from app.config import settings
 from app.models import (
-    AiAction, AiConversation, AiMessage, Base, BodyMeasurement, CommunityBlock, CommunityReport, CommunityProfile, EmailToken, Exercise, FriendRequest, Friendship, Member, Notification, NutritionEntry,
+    AiAction, AiConversation, AiMessage, Base, BodyGoal, BodyMeasurement, CommunityBlock, CommunityReport, CommunityProfile, EmailToken, Exercise, FriendRequest, Friendship, Member, Notification, NutritionEntry,
     NutritionFood, NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget,
     Routine, RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise,
     WorkoutCardioEntry, WorkoutSessionSet,
@@ -68,17 +68,18 @@ def populate(db, email):
     login = Session(member_id=member.id, token_hash=uuid.uuid4().hex, expires_at=NOW)
     measurement = BodyMeasurement(member_id=member.id, date=date(2026, 1, 1), weight_kg=Decimal('80.0'))
     weekly = WeeklySessionTarget(member_id=member.id, effective_from=date(2025, 12, 29), sessions_per_week=4)
+    goal = BodyGoal(member_id=member.id, weight_kg=Decimal('75.0'), start_kg=Decimal('80.0'), set_on=date(2026, 1, 1))
     community = CommunityProfile(member_id=member.id, pseudonym=uuid.uuid4().hex)
     cardio_exercise = db.scalars(select(Exercise).where(Exercise.kind == 'cardio')).first()
     cardio_routine = Routine(member_id=member.id, name='Cardio', kind='cardio')
     cardio_session = WorkoutSession(member_id=member.id, kind='cardio', routine_name='Cardio', started_at=NOW, finished_at=NOW)
-    db.add_all([action, token, login, measurement, weekly, community, cardio_routine, cardio_session]); db.flush()
+    db.add_all([action, token, login, measurement, weekly, goal, community, cardio_routine, cardio_session]); db.flush()
     cardio_item = RoutineExercise(routine_id=cardio_routine.id, position=1, exercise_id=cardio_exercise.id, target_duration_s=1800)
     cardio_entry = WorkoutCardioEntry(session_id=cardio_session.id, position=0, exercise_id=cardio_exercise.id,
                                       duration_s=1800, distance_km=Decimal('4.50'))
     db.add_all([cardio_item, cardio_entry]); db.flush()
     rows = [member, routine, routine_exercise, workout, session_exercise, workout_set, food, recipe, meal, target,
-            ingredient, entry, conversation, message, action, token, login, measurement, weekly, community,
+            ingredient, entry, conversation, message, action, token, login, measurement, weekly, goal, community,
             cardio_routine, cardio_session, cardio_item, cardio_entry]
     return member, [(type(r), r.id) for r in rows]
 

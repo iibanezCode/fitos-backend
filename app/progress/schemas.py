@@ -42,6 +42,18 @@ class TrendPoint(BaseModel):
     weight_kg: float
 
 
+class Goal(BaseModel):
+    weight_kg: float
+    start_kg: float
+    set_on: date
+
+
+class BodyGoalSummary(Goal):
+    remaining_kg: float | None
+    progress: float | None
+    reached: bool
+
+
 class BodyProgress(BaseModel):
     from_: date = Field(alias='from')
     to: date
@@ -52,6 +64,7 @@ class BodyProgress(BaseModel):
     trend_window_days: int | None
     waist_chart: bool
     delta_14d_kg: float | None
+    goal: BodyGoalSummary | None
     model_config = ConfigDict(populate_by_name=True)
 
 

@@ -505,7 +505,7 @@ def test_body_measurements_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert 'body_measurements' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     heads = ScriptDirectory.from_config(config).get_heads()
-    assert heads == ['0021_cardio']
+    assert heads == ['0022_body_goal']
     assert ScriptDirectory.from_config(config).get_revision('0018_food_brand_barcode').down_revision == '0017_off_product_cache'
     assert 'body_measurements' in inspect(engine).get_table_names()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('body_measurements')}
@@ -532,7 +532,7 @@ def test_weekly_session_target_migration_keeps_existing_data(tmp_path, monkeypat
         existing = {t: conn.execute(text(f'select {star(conn, t)} from {t} order by id')).all() for t in tables}
     assert 'weekly_session_targets' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
-    assert ScriptDirectory.from_config(config).get_heads() == ['0021_cardio']
+    assert ScriptDirectory.from_config(config).get_heads() == ['0022_body_goal']
     engine.dispose()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('weekly_session_targets')}
     assert indexes['uq_weekly_session_targets_member_week']['unique']
@@ -560,7 +560,7 @@ def test_community_profile_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0021_cardio']
+    assert script.get_heads() == ['0022_body_goal']
     assert script.get_revision('0014_community_profile').down_revision == '0013_weekly_session_target'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -592,7 +592,7 @@ def test_friend_requests_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0021_cardio']
+    assert script.get_heads() == ['0022_body_goal']
     assert script.get_revision('0016_friend_requests').down_revision == '0015_custom_exercises'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -628,7 +628,7 @@ def test_blocks_and_notifications_migration_keeps_existing_data(tmp_path, monkey
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0021_cardio']
+    assert script.get_heads() == ['0022_body_goal']
     assert script.get_revision('0019_blocks_notifications').down_revision == '0018_food_brand_barcode'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -672,7 +672,7 @@ def test_reports_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert 'community_reports' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0021_cardio']
+    assert script.get_heads() == ['0022_body_goal']
     assert script.get_revision('0020_reports').down_revision == '0019_blocks_notifications'
     engine.dispose()
     assert 'community_reports' in inspect(engine).get_table_names()
@@ -706,7 +706,7 @@ def test_the_off_product_cache_migration_keeps_existing_data(tmp_path, monkeypat
     assert 'off_product_cache' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0021_cardio']
+    assert script.get_heads() == ['0022_body_goal']
     assert script.get_revision('0017_off_product_cache').down_revision == '0016_friend_requests'
     engine.dispose()
     assert 'off_product_cache' in inspect(engine).get_table_names()
@@ -740,7 +740,7 @@ def test_the_food_brand_barcode_migration_keeps_existing_data(tmp_path, monkeypa
     assert 'barcode' not in {c['name'] for c in inspect(engine).get_columns('nutrition_foods')}
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0021_cardio']
+    assert script.get_heads() == ['0022_body_goal']
     assert script.get_revision('0018_food_brand_barcode').down_revision == '0017_off_product_cache'
     engine.dispose()
     with engine.connect() as conn:
@@ -773,4 +773,90 @@ def test_the_food_brand_barcode_migration_keeps_existing_data(tmp_path, monkeypa
     with engine.connect() as conn:
         assert conn.execute(text("select name, source, brand, barcode from nutrition_foods where source = 'off'")).all() == [
             ('Avena', 'off', None, None), ('Avena', 'off', None, None)]
+    engine.dispose()
+
+
+GOAL_TABLES = ('members', 'sessions', 'routines', 'body_measurements')
+GOAL_INSERT = ("insert into body_goals (id, member_id, weight_kg, start_kg, set_on, created_at, updated_at) "
+               "values (:id, :member, 77.0, 81.9, '2026-09-14', '2026-09-20', '2026-09-20')")
+
+
+def goal_database(tmp_path, monkeypatch):
+    """A database at 0021_cardio with a member, a session, a routine and two measurements."""
+    config, engine, _ = catalog_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0021_cardio')
+    with engine.begin() as conn:
+        conn.execute(text("insert into routines (id, member_id, name, notes, created_at) values (:id, :member, 'Old routine', null, '2026-01-01')"), {'id': '3'*32, 'member': '1'*32})
+        for n, (day, weight) in enumerate((('2026-09-10', 82.4), ('2026-09-14', 81.9))):
+            conn.execute(text("insert into body_measurements (id, member_id, date, weight_kg, waist_cm, note, created_at, updated_at) values (:id, :member, :day, :weight, null, 'old', '2026-09-14', '2026-09-14')"),
+                         {'id': f'{n + 4}' * 32, 'member': '1'*32, 'day': day, 'weight': weight})
+    return config, engine
+
+
+def goal_rows(engine):
+    with engine.connect() as conn:
+        return {t: conn.execute(text(f'select {star(conn, t)} from {t} order by id')).all() for t in GOAL_TABLES}
+
+
+def test_body_goal_migration_keeps_existing_data(tmp_path, monkeypatch):
+    from alembic.script import ScriptDirectory
+    from sqlalchemy.exc import IntegrityError
+    config, engine = goal_database(tmp_path, monkeypatch)
+    existing = goal_rows(engine)
+    assert len(existing['body_measurements']) == 2
+    assert 'body_goals' not in inspect(engine).get_table_names()
+    command.upgrade(config, 'head')
+    script = ScriptDirectory.from_config(config)
+    assert script.get_heads() == ['0022_body_goal']
+    assert script.get_revision('0022_body_goal').down_revision == '0021_cardio'
+    schema = inspect(engine)
+    assert {c['name'] for c in schema.get_columns('body_goals')} == {
+        'id', 'member_id', 'weight_kg', 'start_kg', 'set_on', 'created_at', 'updated_at'}
+    assert not any(c['nullable'] for c in schema.get_columns('body_goals') if c['name'] != 'id')
+    indexes = {i['name']: i for i in schema.get_indexes('body_goals')}
+    assert indexes['uq_body_goals_member_id']['unique'] and indexes['uq_body_goals_member_id']['column_names'] == ['member_id']
+    with engine.connect() as conn:
+        assert conn.execute(text('select count(*) from body_goals')).scalar_one() == 0
+    assert goal_rows(engine) == existing
+    with engine.begin() as conn:
+        conn.execute(text(GOAL_INSERT), {'id': 'a'*32, 'member': '1'*32})
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(GOAL_INSERT), {'id': 'b'*32, 'member': '1'*32})
+    except IntegrityError:
+        pass
+    else:
+        raise AssertionError('a second goal for the same member must fail')
+    with engine.connect() as conn:
+        assert conn.execute(text('select weight_kg, start_kg, set_on from body_goals')).one() == (77.0, 81.9, '2026-09-14')
+    assert goal_rows(engine) == existing
+    engine.dispose()
+
+
+def test_body_goal_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
+    import pytest
+    config, engine = goal_database(tmp_path, monkeypatch)
+    command.upgrade(config, 'head')
+    existing = goal_rows(engine)
+    with engine.begin() as conn:
+        conn.execute(text(GOAL_INSERT), {'id': 'a'*32, 'member': '1'*32})
+    with pytest.raises(RuntimeError) as error:
+        command.downgrade(config, '0021_cardio')
+    assert '1 weight goal(s)' in str(error.value)
+    with engine.connect() as conn:
+        assert conn.execute(text('select version_num from alembic_version')).scalar_one() == '0022_body_goal'
+        assert conn.execute(text('select count(*) from body_goals')).scalar_one() == 1
+    assert goal_rows(engine) == existing
+    with engine.begin() as conn:
+        conn.execute(text('delete from body_goals'))
+    command.downgrade(config, '0021_cardio')
+    assert 'body_goals' not in inspect(engine).get_table_names()
+    with engine.connect() as conn:
+        assert conn.execute(text('select version_num from alembic_version')).scalar_one() == '0021_cardio'
+    assert goal_rows(engine) == existing
+    command.upgrade(config, 'head')
+    assert 'body_goals' in inspect(engine).get_table_names()
+    with engine.connect() as conn:
+        assert conn.execute(text('select count(*) from body_goals')).scalar_one() == 0
+    assert goal_rows(engine) == existing
     engine.dispose()

@@ -303,6 +303,20 @@ class BodyMeasurement(Base):
     __table_args__ = (Index('uq_body_measurements_member_date', 'member_id', 'date', unique=True),)
 
 
+class BodyGoal(Base):
+    """The member's one weight goal; start_kg and set_on are kept when the goal changes."""
+    __tablename__ = 'body_goals'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False)
+    weight_kg: Mapped[Decimal] = mapped_column(Numeric(4, 1), nullable=False)
+    start_kg: Mapped[Decimal] = mapped_column(Numeric(4, 1), nullable=False)
+    set_on: Mapped[object] = mapped_column(Date, nullable=False)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    updated_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False,
+                                               default=clock.now, onupdate=clock.now)
+    __table_args__ = (Index('uq_body_goals_member_id', 'member_id', unique=True),)
+
+
 class WeeklySessionTarget(Base):
     __tablename__ = 'weekly_session_targets'
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
