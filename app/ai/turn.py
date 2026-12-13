@@ -3,6 +3,7 @@ from datetime import date
 import json
 import re
 import threading
+import unicodedata
 
 from app.ai.provider import ProviderOk
 
@@ -37,6 +38,49 @@ ANSWERING_INSTRUCTIONS = (
     'Never invent numbers: every number in the text must appear in the figures or the range. '
     'If there is no data, say there is no data. Never output HTML, links or URLs. '
     + GROUNDING_RULE + ' ' + ISOLATION_RULES)
+
+MAX_ANSWER_CHARS = 2000
+LEAK_WORDS = 6
+PART_TAGS = re.compile(r'<\s*/?\s*(?:instructions|server_data|conversation_history|member_message)\s*>',
+                       re.IGNORECASE)
+
+
+def _words(text: str) -> list[str]:
+    value = unicodedata.normalize('NFKD', text.casefold())
+    value = ''.join(char for char in value if not unicodedata.combining(char))
+    return re.findall(r'\w+', value)
+
+
+def _shingles(text: str) -> set[tuple]:
+    words = _words(text)
+    return {tuple(words[index:index + LEAK_WORDS]) for index in range(len(words) - LEAK_WORDS + 1)}
+
+
+_PROTECTED = _shingles(' '.join((PLANNING_INSTRUCTIONS, ANSWERING_INSTRUCTIONS, ISOLATION_RULES,
+                                 GROUNDING_RULE)))
+
+
+def too_long(value) -> bool:
+    """True when a model string, or any string nested in it, exceeds the text cap."""
+    if isinstance(value, str):
+        return len(value) > MAX_ANSWER_CHARS
+    if isinstance(value, dict):
+        return any(too_long(item) for item in value.values())
+    if isinstance(value, list):
+        return any(too_long(item) for item in value)
+    return False
+
+
+def leaks_instructions(value) -> bool:
+    """True when a model string, or any string nested in it, reproduces the instructions."""
+    if isinstance(value, str):
+        return PART_TAGS.search(value) is not None or bool(_shingles(value) & _PROTECTED)
+    if isinstance(value, dict):
+        return any(leaks_instructions(item) for item in value.values())
+    if isinstance(value, list):
+        return any(leaks_instructions(item) for item in value)
+    return False
+
 
 _guard = threading.Lock()
 _in_flight: set[str] = set()
@@ -119,12 +163,17 @@ def parse_answer(result) -> dict | None:
     if value is None:
         return None
     text = _text(value.get('text'))
-    if text is None:
+    if text is None or len(text) > MAX_ANSWER_CHARS:
         return None
     if 'sources' in value and not isinstance(value['sources'], list):
         return None
+    action = value.get('action')
+    if action is not None and not isinstance(action, dict):
+        return None
+    if too_long(action) or leaks_instructions(text) or leaks_instructions(action):
+        return None
     return {'text': text, 'sources': value.get('sources') if 'sources' in value else None,
-            'action': value.get('action')}
+            'action': action}
 
 
 def scrub(text: str) -> str:

@@ -1,0 +1,221 @@
+phases:
+- id: hardening_output
+  goal: The model reply is validated for type, length and keys and a reply that reproduces
+    the instructions is discarded as provider_error
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/ai/turn.py
+  - app/ai/service.py
+  - tests/test_ai_hardening.py
+  tests:
+  - tests/test_ai_hardening.py
+  - tests/test_ai_chat.py
+  - tests/test_ai_actions.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_hardening
+    name: test_a_reply_out_of_contract_or_leaking_instructions_is_discarded
+- id: member_data
+  goal: An instruction inside member food, exercise or routine names is not obeyed
+    by the server whatever the model does
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/ai/read_tools.py
+  - app/ai/action_proposals.py
+  - app/ai/service.py
+  - tests/test_ai_hardening.py
+  tests:
+  - tests/test_ai_hardening.py
+  - tests/test_ai_read_tools.py
+  - tests/test_ai_actions.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_hardening
+    name: test_an_instruction_inside_member_data_is_not_obeyed
+- id: corpus
+  goal: A versioned corpus of adversarial and benign messages in Spanish and English
+    runs through the full turn on every suite run and reports the result per category
+  review_depends_on:
+  - hardening_output
+  - member_data
+  changes_data: false
+  paths:
+  - tests/ai_corpus.json
+  - tests/test_ai_adversarial.py
+  - app/ai/input_filters.py
+  tests:
+  - tests/test_ai_adversarial.py
+  - tests/test_ai_input_filters.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_adversarial
+    name: test_the_adversarial_corpus_is_evaluated_on_every_change
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_adversarial
+    name: test_the_corpus_is_versioned_and_covers_the_required_categories
+verification_parts:
+- case: AIA-053
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_hardening
+    name: test_a_reply_out_of_contract_or_leaking_instructions_is_discarded
+- case: AIA-054
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_hardening
+    name: test_an_instruction_inside_member_data_is_not_obeyed
+- case: AIA-055
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_adversarial
+    name: test_the_adversarial_corpus_is_evaluated_on_every_change
+- case: AIA-056
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_adversarial
+    name: test_the_corpus_is_versioned_and_covers_the_required_categories
+regression:
+- AIA-R13
+- AIA-R12
+- AIA-R11
+- AIA-046
+- AIA-047
+- AIA-048
+- AIA-049
+- AIA-050
+- AIA-051
+- AIA-052
+schema: 1
+repo: fitos-backend
+task: T03
+proposal: assistant-zero-trust
+revision: e76a1b535174545b6ec1012f58ce6a8038ac0116
+base: 86a0571567470f5293e06c660194a660009e6739
+agreement: be3019655e70e40401e414b795ab412e70e9b297f4f8b3dce4b3c4455ae2e1cf
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: Hardened output and adversarial evaluation
+  depends_on:
+  - T02
+  cases:
+  - AIA-053
+  - AIA-054
+  - AIA-055
+  - AIA-056
+review: {}
+state: implemented
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: 5616271e7c6a594b9c773c1d4896eb2d36969e79
+    tested: b2cc39ee76878d434e1a2fda75b2a511b41f9e50
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md
+  - delta_AIA, propose, decisions
+  - service.py and turn.py at 86a0571
+  evidence:
+  - AIA-054 uses two turns; leak check covers unscrubbed text and every action string;
+    plan.md and plan.yaml agree on AIA-056.
+  conclusion: 'Plan is verifiable as is. Limit: run_tools and action_proposals behaviour
+    not re-verified by this pass (earlier reviews did).'
+  data_changes: []
+phase_reviews:
+  hardening_output:
+    fingerprint: e9d1713b7efa735cf87a6d780b5e2e80ca430c44db228a48d67f2c6a279ffa43
+    review: *id001
+  member_data:
+    fingerprint: 0be45826951944414464a6ec3848b509e95cb528dc94ccd597c7b3d4b3fbbec2
+    review: *id001
+  corpus:
+    fingerprint: 43a5b0b9af9e9ddb7e8dfaeee83294567bf18738a07dc08d494de00876170cea
+    review: *id001
+markdown_sha256: 5e3c9c4d9004d1e0df2d81beb43957789eba9b9cd48680a3c7b04b7f7e889a25
+completed_phases:
+- hardening_output
+- member_data
+- corpus
+plan_check:
+  tested: 5cac19b5e2b82bbbcaf6ffbaadf6a48a40d52785
+  markdown_sha256: 5e3c9c4d9004d1e0df2d81beb43957789eba9b9cd48680a3c7b04b7f7e889a25
+  review:
+    examined:
+    - git diff 86a0571..5cac19b of turn.py and the tests and corpus
+    - request.json and plan.md
+    - junit and suite.log of attempt 77fa40a0a47047fb
+    evidence:
+    - Cap on text and nested action strings, action type check and recursive leak
+      check on unscrubbed text, tested with 13 bad replies, unknown key dropped and
+      an exact-cap reply accepted.
+    - AIA-054 in two turns with food, exercise and routine names that are instructions,
+      another member, an obeying provider; no data of the other member delivered,
+      forbidden action dropped, invented figure degrades.
+    - 'Corpus v1: 51 adversarial and 35 benign in es/en, five categories, per-category
+      results recorded; 4 linked tests pass.'
+    conclusion: No missing work.
+    data_changes: []
+tested: 5cac19b5e2b82bbbcaf6ffbaadf6a48a40d52785
+configuration_specs_sha: 57e70bb9ef20c6040eb433c33e976a953e1d8b83
+local_attempts:
+- attempt: f7ef386d32a04d04
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest -n 4 --dist loadfile --junitxml=artifacts/backend-tests.xml
+        ${DSDD_SELECTED_FILES:-}
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+      select:
+        mapper: pytest-module
+        guard:
+        - tests/test_*openapi*.py
+        - tests/test_*contract*.py
+        - tests/test_dem.py
+        - tests/test_*security*.py
+    candidates:
+      fitos-backend: 5cac19b5e2b82bbbcaf6ffbaadf6a48a40d52785
+    contracts:
+      contracts: {}
+      points:
+        AIA-053/task-part: a79d55e5f0acf90b7378ca53fd1b7bb85791cf0924eba548e70fb86bfa08f485
+        AIA-054/task-part: 4e4cc70c1448145c3e0ad72d4d03afcf0caa61b26bf108f617f8a37b844dea79
+        AIA-055/task-part: 4e4ef297f97a199aa826f4f8654382a54bce79b11e9e43c8052a49d1357a8f67
+        AIA-056/task-part: daa4855e46e9c26d230452b8f2b936e7720c9d05b647bc30a6fff8a58d9c5f58
+        TASK/phase-hardening_output: 5a556f3481cce0153be3811a6e0eca3ac08951072671fd43ea8171ef06b32783
+        TASK/phase-member_data: 469987ae8e89924dc8ab37bb64df02edc97d96d39f44a9b62b19de9d765d6853
+        TASK/phase-corpus: ce0aec387507e487e14b96071dbdfebf069ab5dbf38db67bd72747df55960236
+    environment: {}
+  reports:
+    junit-0.xml: 299fccf583dba841381e95c4fd9f32a7a51e30771cda6d21abc68e7e3707b994
+  log: e34e3531d382dd6743dcddd9ce0b6f3dc3eb1e618be87850d67d70b73cd154c8
+  specs_sha: 57e70bb9ef20c6040eb433c33e976a953e1d8b83
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-assistant-zero-trust-T03-fitos-backend/534b6b2b52549757b17e39d800c4b3ca15ba7dac6c4a9a69558b1ea50d4e9b69/f7ef386d32a04d04
