@@ -128,7 +128,7 @@ task_definition:
   - BDY-021
   - BDY-022
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -205,4 +205,154 @@ phase_reviews:
     fingerprint: 03cde3adbdf9aa0d3eabde6ad32dc553e72707dec526b01a47d3a329307a91a5
     review: *id001
 markdown_sha256: 6b57ee23880fd96ad071ce6513ee76402bfc688c9543769f3a7e1b17110980c2
-completed_phases: []
+completed_phases:
+- schema
+- goal_api
+- contract
+plan_check:
+  tested: 8e1831f5ac703c84956fb16802628a0dbc70e68c
+  markdown_sha256: 6b57ee23880fd96ad071ce6513ee76402bfc688c9543769f3a7e1b17110980c2
+  review:
+    examined:
+    - request.json of operation 7e5e40c7b6294042 (inputs, plan phases, verification_parts,
+      changed_paths, suite_attempts) and the attached plan.md (sha256 6b57ee23...0980c2)
+    - 'git diff f8e3396..8e1831f5ac703c84956fb16802628a0dbc70e68c in fitos-backend:
+      alembic/versions/0022_body_goal.py, app/models.py, app/progress/{goal,body,router,schemas}.py,
+      app/seed_demo.py, contracts/progress-api.md, contracts.lock, tests/{test_bdy_goal,test_migrations,test_car,test_exc,test_dem,test_progress_openapi}.py,
+      docs/plans/nature-overhaul/T01/findings.yaml'
+    - app/progress/measurements.py at 8e1831f (raw_body, _number) reused by the goal
+      validation
+    - fitos-docs contracts/progress-api.md section 'Weight goal (nature-overhaul)'
+      and the pinned revision d6e23f338abd58537958ccd7894082d8f334e851; propose/nature-overhaul/spec-deltas/delta_BDY.md
+      cases BDY-018..BDY-022; show.py scope for T01/fitos-backend
+    - 'suite attempt 00614efc1e044480: junit-0.xml (sha256 60d3ef2c...07a8a, matches
+      the request) and suite.log'
+    - contracts.lock and every contracts/*.md digest at f8e3396 and at 8e1831f
+    evidence:
+    - 'Phase schema: BodyGoal model (body_goals: id, member_id FK NOT NULL, weight_kg/start_kg
+      Numeric(4,1), set_on Date, created_at/updated_at with clock.now and onupdate,
+      unique uq_body_goals_member_id) matches the plan. Migration 0022_body_goal has
+      down_revision 0021_cardio, creates the empty table and unique index without
+      backfill; downgrade counts goals and raises RuntimeError(''... N weight goal(s)
+      exist ...'') before any DDL, otherwise drops index and table. tests.test_migrations::test_body_goal_migration_keeps_existing_data
+      (start at 0021_cardio with member, session, routine, two measurements; rows
+      identical after upgrade; columns, NOT NULL, unique index, second goal for the
+      same member fails) and ::test_body_goal_migration_downgrade_and_upgrade (refused
+      downgrade with ''1 weight goal(s)'', version stays 0022 and data kept; clean
+      downgrade drops the table only; re-upgrade recreates it empty) are plain functions
+      and pass. Head assertions in test_migrations/test_car/test_exc moved to [''0022_body_goal''];
+      test_car steps down to 0021_cardio before its rejected 0020_reports downgrades
+      as planned.'
+    - 'Demo reset: seed_demo.reset adds delete(BodyGoal).where(member_id in ids) before
+      Member; test_dem.populate adds a BodyGoal so test_reset_removes_only_the_demo_data
+      and test_reset_covers_every_table_with_a_member_id cover goals (both pass).'
+    - 'Phase goal_api, routes: PUT /api/body/goal parses via raw_body and measurements._number(20.0..500.0,
+      required) -> 422 invalid_goal {fields:[{field:''weight_kg'',code}]} (non-dict/invalid
+      JSON -> required), then 409 no_measurements when the member has no measurement
+      (also when changing an existing goal), so nothing is written on failure; an
+      existing goal only changes weight_kg/updated_at (start kept); a new goal takes
+      start_kg/set_on from the latest measurement by date overall (set_on = that measurement''s
+      date); IntegrityError race handled as a change. DELETE always returns an empty
+      204. All queries filter by the session member.id; routes carry no id.'
+    - 'Phase goal_api, computation (goal.figures + body_summary): current = last trend
+      value (Decimal(str(points[-1]))) else latest_row weight else None; None -> remaining_kg/progress
+      null, reached false (checked before the equal-start rule); loss if weight_kg
+      < start_kg, gain if above; reached always when weight_kg == start_kg; reached
+      -> remaining 0, progress 1; otherwise remaining = |current - goal| rounded to
+      0.1 HALF_UP, progress = (start - current)/(start - goal) clamped 0..1 and rounded
+      to 0.01 HALF_UP. This matches the contract rule by rule. Hand check: (81.9-79.3)/4.9=0.5306->0.53,
+      2.3; (64-66)/(64-70)=0.333->0.33, 4.0.'
+    - 'Frozen tests in tests.test_bdy_goal exist with the exact names, unparametrized,
+      and test their cases: BDY-018 (81.9 on 14 Sep saved before 82.4 on 10 Sep, PUT
+      77.0 -> 200 {77.0, 81.9, ''2026-09-14''}, summary remaining 4.9/progress 0.0/reached
+      false, other member goal null); BDY-019 ({}, 19.9, 500.1, 77.25 -> required,
+      range, range, decimals; member without measurements -> 409 {error:{code:''no_measurements''}};
+      both summaries null and 0 rows in body_goals); BDY-020 (change to 75.0 and edit
+      81.9->82.0 keep start 81.9 with its date; delete then 76.0 -> start 79.3 with
+      its date); BDY-021 (member with and without goal both get empty 204 and goal
+      null, 0 rows); BDY-022 (asserts trend 79.3 -> 2.3/0.53/false; trend 76.8 ->
+      0/1/true; gain with trend null and latest 66.0 -> start 64.0, 4.0/0.33/false;
+      goal equal to start with a later 81.0 -> reached true, 0/1). Extra unlinked
+      tests from the plan also exist: no-measurement figures and 409 on change, progress
+      0 moving away, invalid change keeps the goal, 401 without session, 403 without
+      CSRF.'
+    - 'OpenAPI: router declares PUT with required requestBody and 200/409/422, DELETE
+      with 204; BodyProgress.goal: BodyGoalSummary | None, Goal schema; test_progress_openapi::test_openapi_describes_the_goal_routes
+      checks these and passes.'
+    - 'Phase contract: backend contracts/progress-api.md at 8e1831f is byte-identical
+      to fitos-docs d6e23f33:contracts/progress-api.md (diff empty, sha256 496c91eb...7b394),
+      and contracts.lock progress-api.md now pins revision d6e23f338abd58537958ccd7894082d8f334e851
+      with that sha256, equal to the propose pin in the suite inputs. No other lock
+      entry or contract copy changed.'
+    - 'Suite attempt 00614efc1e044480 (candidate 8e1831f, complete): 594 tests, 593
+      passed, 1 failure, 0 errors, 0 skipped. All five linked BDY tests, both schema
+      test_links, all test_bdy (BDY-R02 regression), test_dem, test_car, test_exc
+      and test_progress_openapi tests pass.'
+    - 'Lock test verdict: the only failure, tests/test_auth_contract.py::test_contract_copies_match_the_lock,
+      fails on exercises-api.md (actual 4da3fef7... vs lock 2547b761...). At base
+      f8e3396 the same mismatch already exists: git show f8e3396:contracts/exercises-api.md
+      hashes to 4da3fef7863960ea7b2f3860c89c4c80e34c2d12058d977acce46832ea31a23a while
+      f8e3396:contracts.lock pins 2547b761a42e195484bd60ed315853c114c6539cd4c30935145fe46d54c491c5;
+      commit f8e3396 itself (''docs: fix the propose number in the exercises contract'')
+      edited the copy without touching contracts.lock. T01 does not change contracts/exercises-api.md
+      or its lock entry (diff --stat empty), and the progress-api entry it does change
+      matches its file. The failure is pre-existing on develop and unrelated to T01;
+      it is recorded as non-blocking finding fitos-backend-T01-Fe6090fdc7378439ca60a0b1982bef3b1
+      in findings.yaml.'
+    conclusion: 'The tested commit 8e1831f implements every reviewed plan phase (schema,
+      goal_api, contract) and the tests each phase intended, with the frozen test
+      names for BDY-018..BDY-022 present, unparametrized and passing, computations
+      matching the progress-api Weight goal contract, a declared and tested data change
+      (0022_body_goal after 0021_cardio with existing-data and refusing-downgrade
+      tests) and demo reset coverage, and a byte-exact contract copy and lock entry.
+      No missing or incomplete T01 work was found. The single suite failure (lock
+      test on exercises-api.md) is pre-existing at f8e3396 and unrelated to T01. Limits:
+      tests were not re-run by this assessor (results read from the recorded junit);
+      the plan''s optional PostgreSQL upgrade/downgrade check is unlinked and was
+      not verified; the IntegrityError race path has no test, which the plan did not
+      require.'
+tested: 8e1831f5ac703c84956fb16802628a0dbc70e68c
+configuration_specs_sha: 2580be0afb0ea5da3669ac39e7c6e49350da6503
+local_attempts:
+- attempt: 00614efc1e044480
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: 8e1831f5ac703c84956fb16802628a0dbc70e68c
+    contracts:
+      contracts:
+        progress-api:
+          path: progress-api.md
+          revision: d6e23f338abd58537958ccd7894082d8f334e851
+          sha256: 496c91eb5472e474aa1903c5a6cd68c1440b7e30a8e4f2dc8d28df2a89e7b394
+      points:
+        BDY-018/task-part: 07cd37ea10eb4fd55e231c1b66a68d88da8f627a18c9ba7e49eb1a642f9246d9
+        BDY-019/task-part: 05517b464d602cf3093ba8076ea330eea144d5779a19177f39551f9e622a4367
+        BDY-020/task-part: 90c9a7e84c313547c8eec4b5282932bc3f8661db241e463cfdc2163c2a5954b8
+        BDY-021/task-part: bc0d05fde3411dd329b48fd16af5a007e03621a71cb020824c92579b07914ada
+        BDY-022/task-part: 65a529ae9404461f020dc4f498e21e482142abc0165496f3f34d1c2fc0b3a422
+        TASK/phase-schema: 30bb8533184520305aca8df9dd9a5198fe37411db1d1452d960862f318b2ba05
+    environment: {}
+  reports:
+    junit-0.xml: 60d3ef2c48140328fb16c1f81e76f6badc1af4686e5ddd8ce33899a583e07a8a
+  log: ea929ac9a96a39f96f88f4081497597652c357369ebcf10e17b14c49684a3389
+  specs_sha: 2580be0afb0ea5da3669ac39e7c6e49350da6503
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-nature-overhaul-T01-fitos-backend/0b0a3cc38eb3c8662cf155c50e64e612dcef1fea108219de4d6a0072a3962db5/00614efc1e044480
