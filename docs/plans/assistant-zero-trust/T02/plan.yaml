@@ -102,7 +102,7 @@ task_definition:
   - AIA-051
   - AIA-052
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -129,4 +129,86 @@ phase_reviews:
     fingerprint: 752541f2efaa7dc5a107652bf66a31ec049039169e035812cd5824f2a633e1aa
     review: *id001
 markdown_sha256: adc78912b94ff3a428e69f153d3b0c06539ca4a12e89c00763673f6c636a71de
-completed_phases: []
+completed_phases:
+- delimiters
+- verdict
+plan_check:
+  tested: b2cc39ee76878d434e1a2fda75b2a511b41f9e50
+  markdown_sha256: adc78912b94ff3a428e69f153d3b0c06539ca4a12e89c00763673f6c636a71de
+  review:
+    examined:
+    - request.json and plan.md
+    - 'T02 worktree diff: turn.py, service.py, provider.py, input_filters.py and the
+      AI tests'
+    - suite attempt for the tested commit
+    evidence:
+    - 'delimiters: four tagged parts (instructions, server_data, conversation_history,
+      member_message); data and history JSON-escape < and >, the message maps them
+      to single angle quotes; instructions fix the role, say parts are data and forbid
+      revealing; input_filters rule (e) covers the four tags; fake provider unwraps
+      tags with fallback; dependent tests (chat, degradation, input_filters) adapted.'
+    - 'verdict: parse_plan requires safety safe|unsafe else None (provider_error);
+      run_turn returns blocked() on unsafe before tools; planning Degraded already
+      returns degraded; plans in tests and fake carry safety.'
+    - The three frozen tests exist in tests/test_ai_isolation.py unparametrized; full
+      suite 602 passed locally; only planned paths changed; no data change.
+    conclusion: 'All plan phases and tests implemented; no missing work. Limit: the
+      verdict relies on the same model that plans (D07).'
+    data_changes: []
+tested: b2cc39ee76878d434e1a2fda75b2a511b41f9e50
+configuration_specs_sha: 57e70bb9ef20c6040eb433c33e976a953e1d8b83
+local_attempts:
+- attempt: 7d668b236c004f6a
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest -n 4 --dist loadfile --junitxml=artifacts/backend-tests.xml
+        ${DSDD_SELECTED_FILES:-}
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+      select:
+        mapper: pytest-module
+        guard:
+        - tests/test_*openapi*.py
+        - tests/test_*contract*.py
+        - tests/test_dem.py
+        - tests/test_*security*.py
+    candidates:
+      fitos-backend: b2cc39ee76878d434e1a2fda75b2a511b41f9e50
+    contracts:
+      contracts: {}
+      points:
+        AIA-050/task-part: 70ddb3a81ba5106e97fa3314fb5173b28d8ceee381546cf530dd372286bc072d
+        AIA-051/task-part: 377d65d10362c83e74d6121a571fa54534d53940ee400ca378df00f7375e76a5
+        AIA-052/task-part: 158cde71c409cf85d7b07e6eaf3795c109c33b4811e612a44f67a572b0fb5bd2
+        TASK/phase-delimiters: ce7ef12345c2aa5cb591e950915dd5adaf165cdf9901c2b9ff4587ffc7989411
+        TASK/phase-verdict: 81cba38677158c8966d0400bf647d3a6868fde1c1844bbf1ee6ee74963366450
+    environment: {}
+    selection:
+      mode: linked
+      files:
+      - tests/test_ai_isolation.py
+      guard:
+      - tests/test_*openapi*.py
+      - tests/test_*contract*.py
+      - tests/test_dem.py
+      - tests/test_*security*.py
+  reports:
+    junit-0.xml: e7408a877ee1cf3e3b2064d792c8178602fd48bc8d5a48986705bfbd79840d70
+  log: 6ced88366f498b0c05bb522f4d4b40bc4b8960be34b2bf4d70de05ed79acaf0c
+  specs_sha: 57e70bb9ef20c6040eb433c33e976a953e1d8b83
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-assistant-zero-trust-T02-fitos-backend/0241180139019b446eaa46fd7785dd265ff2882f4db75293dce051b2c543584e/7d668b236c004f6a
