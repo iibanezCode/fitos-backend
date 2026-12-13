@@ -1,0 +1,205 @@
+phases:
+- id: seed_goal
+  goal: The seed writes one weight goal for the demo member whose start is the first
+    seeded weight, below the latest weight and not reached
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py
+  - tests/test_bdy_goal.py
+  - tests/test_bdy.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_a_weight_goal
+verification_parts:
+- case: DEM-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_a_weight_goal
+regression:
+- DEM-013
+- DEM-007
+- DEM-008
+- DEM-010
+- DEM-R03
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: nature-overhaul
+revision: 391c56d6d84a3d2f567b9f97d8d435eb0022c740
+base: 1908cd407883b87a92aa42dad2d7c241ead1dc33
+agreement: c38a22e8f43cbe712b2f1a75208258569ff942b7da07757ed6fe144281f71ea4
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: Demo seed with a weight goal
+  priority: 29
+  depends_on:
+  - T01
+  cases:
+  - DEM-013
+review: {}
+state: implemented
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: ea3d2110efe6fd40d7ba71f734fe628e1c425e5c
+    tested: 8e1831f5ac703c84956fb16802628a0dbc70e68c
+independent_review: &id001
+  examined:
+  - request.json, plan.yaml and plan.md (immutable artifacts) for phase seed_goal
+  - frozen propose.yaml at fitos-docs 391c56d (T02 definition, DEM-013 point and test
+    name), spec delta delta_DEM.md (DEM-R03 modified, DEM-013) and decision D18
+  - 'pinned backend 1908cd4: app/seed_demo.py (seed, seed_progress, MEASUREMENT_OFFSETS,
+    WEIGHT_START/END, WEIGHT_NOISE, reset), app/progress/goal.py (figures, view),
+    app/progress/body.py (trend and latest), tests/test_dem.py (populate, late, run_seed,
+    dump, idempotence, reset and measurement tests)'
+  evidence:
+  - Test link and verification_parts use repo fitos-backend, suite default, classname
+    tests.test_dem, name test_the_demo_member_has_a_weight_goal, identical to the
+    frozen DEM-013 point; the plan describes it as a single unparametrized test.
+  - 'Recomputed the seed with the code at 1908cd4 (offsets -82..0 step 2, linear 84.0->79.5
+    plus the fixed noise, quantized) and body_summary''s trend rules for today 2026-01-01
+    (late): first measurement 84.3 on today-82 (inside the 90-day window, so GET /api/measurements
+    returns it), latest 79.3 today, last trend point 79.7 (7-day window 79.7, 80.0,
+    79.9, 79.3), lowest seeded weight 79.3. goal.figures with goal 77.0 and start
+    84.3 gives loss, reached false, remaining_kg 2.7, progress (84.3-79.7)/(84.3-77.0)=0.630
+    -> 0.63, matching the plan.'
+  - 'DEM-R03/D18: start_kg = first measurement''s quantized weight and set_on = its
+    date, goal 77.0 below the latest weight 79.3 and below every seeded weight, so
+    not reached; the figures come from the same server code (GET /api/progress/body
+    -> goal.figures).'
+  - 'Idempotence: seed() returns False without writing when the demo member exists,
+    and body_goals has a unique index per member; the new test and test_running_the_seed_twice_changes_nothing
+    compare full dumps including body_goals. Reset: reset() already has delete(BodyGoal)
+    from T01 and populate() already includes a goal; the plan adds an exactly-one-goal
+    assertion after --reset.'
+  - 'changes_data false: no migration, model or route change; the seed only inserts
+    rows for a newly created demo member, as in earlier seed tasks; no persisted-data
+    transformation found in the planned changes.'
+  conclusion: 'The plan fully covers DEM-013 for the backend with the exact frozen
+    test, satisfies DEM-R03 and D18, its expected figures are correct for the deterministic
+    seed and T01''s computation, and it stays within app/seed_demo.py and tests/test_dem.py
+    with no undeclared data change. Limits: static review, figures recomputed by a
+    local simulation of the pinned code, no tests executed. Implementation note (not
+    a finding): the second-run dump comparison in the new test must be taken after
+    the login and reads and immediately before the second run, since sign-in writes
+    session rows.'
+phase_reviews:
+  seed_goal:
+    fingerprint: e76b5abae279a04d7ff1c0c87413af265a8eb7767c71eb8bf25c24100d23b941
+    review: *id001
+markdown_sha256: 9edb8968c101ded24d469d223dae757b6af8ee4bfea5b956469df96d906f753f
+completed_phases:
+- seed_goal
+plan_check:
+  tested: b4c919371bc320d4f2b0c96c44df5e7661d5af8f
+  markdown_sha256: 9edb8968c101ded24d469d223dae757b6af8ee4bfea5b956469df96d906f753f
+  review:
+    examined:
+    - request.json of operation 20b4b239c6244cd0 (phase seed_goal, verification_parts,
+      regression list, changed_paths, suite_attempts) and the attached plan.md (sha256
+      9edb8968...f753f)
+    - 'git diff 1908cd4..b4c919371bc320d4f2b0c96c44df5e7661d5af8f in the T02 worktree:
+      app/seed_demo.py, tests/test_dem.py, docs/plans/nature-overhaul/T02/{plan.md,plan.yaml}'
+    - tests/test_dem.py helpers at b4c9193 (run_seed, dump over Base.metadata.sorted_tables,
+      late, login) and app/progress/measurements.py list_recent (90-day window) plus
+      the router
+    - 'fitos-docs propose/nature-overhaul/spec-deltas/delta_DEM.md: DEM-R03 (modified)
+      and DEM-013'
+    - 'suite attempt 154127a2ca284323: junit-0.xml (sha256 9683731d...a2f47c, matches
+      the request) and suite.log'
+    evidence:
+    - 'Scope: the only source and test changes are app/seed_demo.py and tests/test_dem.py
+      (the rest are the T02 plan records); no migration, contract, contracts.lock
+      or route change (diff --stat empty for alembic, contracts, contracts.lock),
+      consistent with changes_data false.'
+    - 'Seed: GOAL_WEIGHT = Decimal(''77.0'') added; seed_progress keeps the index-0
+      BodyMeasurement and adds BodyGoal(member_id, weight_kg=GOAL_WEIGHT, start_kg=first.weight_kg,
+      set_on=first.date) after the 42 measurements, before the existing flush; docstring
+      mentions the goal. Measurements themselves are unchanged (same values, dates
+      and note). This matches plan decision 1 and D18 (start and set_on = first seeded
+      measurement).'
+    - 'Hand check of the plan figures from the deterministic data (today 1 Jan 2026
+      via late): first weight 84.0+0.3 = 84.3 on today-82; latest (index 41) 79.5-0.2
+      = 79.3; 7-day trend at today uses indices 38..41 = 79.7, 80.0, 79.9, 79.3 ->
+      mean 79.725 -> 79.7; loss 77.0 < 84.3, not reached (79.7 > 77.0), remaining
+      2.7, progress (84.3-79.7)/(84.3-77.0) = 0.630 -> 0.63. 77.0 is below every seeded
+      weight, so the goal stays unreached.'
+    - 'Frozen test tests.test_dem::test_the_demo_member_has_a_weight_goal exists,
+      is a plain unparametrized function and checks DEM-013: empty database (engine/seeded
+      fixtures, catalog only), run_seed == 0, logs in as the demo member; the earliest
+      item of GET /api/measurements (90-day window includes today-82) equals goal
+      start_kg and set_on, set_on == today-82 and start_kg 84.3; goal weight 77.0
+      < latest weight < start (below the latest weight, a loss); reached False; remaining_kg
+      > 0 and equal to |last trend - 77.0| rounded to 0.1; 0 < progress < 1; concrete
+      values (2.7, 0.63); exactly one BodyGoal row for the demo member.'
+    - 'Idempotence: the test takes dump(engine) (all tables, including body_goals)
+      after the sign-in and reads and immediately before the second run_seed, then
+      asserts the second run returns 0 and the dump is identical, and the summary
+      goal is unchanged afterwards. This is the order the coordinator asked for and
+      avoids the session row written at login.'
+    - 'Reset: test_reset_removes_only_the_demo_data now asserts the reseeded demo
+      member has exactly one BodyGoal; reset itself was not changed (T01 already deletes
+      demo goals), and test_running_the_seed_twice_changes_nothing still compares
+      the full dump including body_goals.'
+    - 'Suite attempt 154127a2ca284323 (candidate b4c9193, complete): 595 tests, 595
+      passed, 0 failures, 0 errors, 0 skipped. All tests.test_dem tests (DEM-007,
+      DEM-008, DEM-010, DEM-013 and the rest), all tests.test_bdy_goal and tests.test_bdy
+      tests pass; test_auth_contract::test_contract_copies_match_the_lock now passes
+      since base 1908cd4 repoints the exercises-api lock entry.'
+    conclusion: 'The tested commit b4c9193 implements the single reviewed phase seed_goal
+      and its intended tests: the demo member gets one weight goal whose start and
+      date are the first seeded measurement, below the latest weight and not reached,
+      the frozen DEM-013 test exists unparametrized and checks what the case says
+      (including the second run changing nothing, with the dump taken just before
+      it), the reset test checks one goal, and only app/seed_demo.py and tests/test_dem.py
+      changed. The full suite passes. No missing or incomplete T02 work found. Limits:
+      tests were not re-run by this assessor (results read from the recorded junit);
+      figures were hand-checked against the deterministic seed constants rather than
+      executed.'
+tested: b4c919371bc320d4f2b0c96c44df5e7661d5af8f
+configuration_specs_sha: 2580be0afb0ea5da3669ac39e7c6e49350da6503
+local_attempts:
+- attempt: 154127a2ca284323
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest --junitxml=artifacts/backend-tests.xml
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+    candidates:
+      fitos-backend: b4c919371bc320d4f2b0c96c44df5e7661d5af8f
+    contracts:
+      contracts: {}
+      points:
+        DEM-013/task-part: aaf591e8427079fa2917c83df3fe3802257238368fe143bd0a1678f2489ab236
+        TASK/phase-seed_goal: 9d4d5a81de7bbcbbd1f3ad18bbe2ad4fd0dceb88b6361c0e0417dcd58d96dbf3
+    environment: {}
+  reports:
+    junit-0.xml: 9683731d6b7113f2c61bc572e3423c35c05516458ab0eabf5de9b8cb85a2f47c
+  log: 763f3060fc8b6443b5513c3a04be2e099b65be5aeaff87f7a7e9ae8ca40e7964
+  specs_sha: 2580be0afb0ea5da3669ac39e7c6e49350da6503
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-nature-overhaul-T02-fitos-backend/ac2b89f484c7bcb5c5c5fd5285ff1ca2f3f528f630b3dc9472d3ed2503bea0ce/154127a2ca284323

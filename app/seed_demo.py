@@ -85,6 +85,7 @@ HISTORY_WEEKS = 12
 SESSION_DAYS = (0, 2, 4)  # days after the Monday of each calendar week (Mon, Wed, Fri), one per active routine
 MEASUREMENT_OFFSETS = range(-82, 1, 2)  # days relative to today: 42 measurements, the last one today
 WEIGHT_START, WEIGHT_END = Decimal('84.0'), Decimal('79.5')
+GOAL_WEIGHT = Decimal('77.0')  # below every seeded weight: a loss not yet reached
 WAIST_START, WAIST_END = Decimal('92.0'), Decimal('87.5')
 WEIGHT_NOISE = ('0.3', '-0.2', '0.1', '-0.3', '0.2', '0', '-0.1', '0.25')  # kg, fixed pattern (no randomness)
 WAIST_NOISE = ('-0.2', '0.3', '0', '0.2', '-0.3', '0.1')  # cm
@@ -200,18 +201,24 @@ def seed_cardio(db, member, today):
 
 
 def seed_progress(db, member, today):
-    """Weight and waist measurements with a believable downward trend, and the weekly target of 3."""
+    """Weight and waist measurements with a believable downward trend, the weekly target of 3 and a
+    weight goal whose start is the first seeded weight (the goal API would take the latest one)."""
     last = len(MEASUREMENT_OFFSETS) - 1
+    first = None
     for index, offset in enumerate(MEASUREMENT_OFFSETS):
         share = Decimal(index) / Decimal(last)
         weight = WEIGHT_START + (WEIGHT_END - WEIGHT_START) * share + Decimal(WEIGHT_NOISE[index % len(WEIGHT_NOISE)])
         waist = None
         if index % 2 == 0:
             waist = WAIST_START + (WAIST_END - WAIST_START) * share + Decimal(WAIST_NOISE[index % len(WAIST_NOISE)])
-        db.add(BodyMeasurement(member_id=member.id, date=today + timedelta(days=offset),
-                               weight_kg=weight.quantize(Decimal('0.1')),
-                               waist_cm=None if waist is None else waist.quantize(Decimal('0.1')),
-                               note='Primera medición del plan.' if index == 0 else None))
+        measurement = BodyMeasurement(member_id=member.id, date=today + timedelta(days=offset),
+                                      weight_kg=weight.quantize(Decimal('0.1')),
+                                      waist_cm=None if waist is None else waist.quantize(Decimal('0.1')),
+                                      note='Primera medición del plan.' if index == 0 else None)
+        db.add(measurement)
+        if index == 0:
+            first = measurement
+    db.add(BodyGoal(member_id=member.id, weight_kg=GOAL_WEIGHT, start_kg=first.weight_kg, set_on=first.date))
     monday = today - timedelta(days=today.weekday())
     db.add(WeeklySessionTarget(member_id=member.id, sessions_per_week=TARGET_SESSIONS,
                                effective_from=monday - timedelta(days=7 * HISTORY_WEEKS)))

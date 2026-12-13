@@ -192,6 +192,7 @@ def test_reset_removes_only_the_demo_data(engine, seeded, fake_clock, allow):
             WorkoutSession.member_id == mine, WorkoutSession.kind == 'cardio')) == 10  # Thursday 1 Jan 00:30: no session today
         assert db.scalar(select(func.count()).select_from(BodyMeasurement).where(BodyMeasurement.member_id == mine)) == 42
         assert db.scalar(select(func.count()).select_from(WeeklySessionTarget).where(WeeklySessionTarget.member_id == mine)) == 1
+        assert db.scalar(select(func.count()).select_from(BodyGoal).where(BodyGoal.member_id == mine)) == 1
         assert db.scalar(select(func.count()).select_from(NutritionFood).where(NutritionFood.member_id == mine)) >= 10
         assert db.scalar(select(func.count()).select_from(NutritionRecipe).where(NutritionRecipe.member_id == mine)) == 2
         assert db.scalar(select(func.count()).select_from(NutritionTarget).where(NutritionTarget.member_id == mine)) == 1
@@ -354,6 +355,35 @@ def test_the_demo_member_has_measurements_and_a_streak(engine, seeded, fake_cloc
     assert run_seed(engine, '--reset') == 0
     login(client)
     assert read() == first
+
+
+def test_the_demo_member_has_a_weight_goal(engine, seeded, fake_clock, client, allow):
+    today = late(fake_clock)
+    assert run_seed(engine) == 0
+    login(client)
+    rows = client.get('/api/measurements').json()['items']
+    first = min(rows, key=lambda m: m['date'])
+    body = client.get('/api/progress/body').json()
+    goal = body['goal']
+    assert goal is not None
+    # the start and its date are the first seeded measurement, not the latest one the goal API would take
+    assert (goal['start_kg'], goal['set_on']) == (first['weight_kg'], first['date'])
+    assert goal['set_on'] == (today - timedelta(days=82)).isoformat() and goal['start_kg'] == 84.3
+    # a loss below the latest weight, not reached, with what remains computed from the current weight
+    assert goal['weight_kg'] == 77.0 and goal['weight_kg'] < body['latest']['weight_kg'] < goal['start_kg']
+    current = Decimal(str(body['trend'][-1]['weight_kg']))
+    assert goal['reached'] is False
+    assert goal['remaining_kg'] > 0 and Decimal(str(goal['remaining_kg'])) == abs(current - Decimal('77.0')).quantize(Decimal('0.1'))
+    assert 0 < goal['progress'] < 1
+    assert (goal['remaining_kg'], goal['progress']) == (2.7, 0.63)
+    with DBSession(engine) as db:
+        member = db.scalar(select(Member).where(Member.email == seed_demo.DEMO_EMAIL))
+        assert db.scalar(select(func.count()).select_from(BodyGoal).where(BodyGoal.member_id == member.id)) == 1
+    # a second run changes nothing (the dump is taken after signing in, which writes a session row)
+    before = dump(engine)
+    assert run_seed(engine) == 0
+    assert dump(engine) == before
+    assert client.get('/api/progress/body').json()['goal'] == goal
 
 
 def test_the_demo_member_has_a_target_foods_recipes_and_logged_days(engine, seeded, fake_clock, client, allow):
