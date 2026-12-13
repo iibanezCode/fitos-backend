@@ -1,0 +1,149 @@
+phases:
+- id: hardening_output
+  goal: The model reply is validated for type, length and keys and a reply that reproduces
+    the instructions is discarded as provider_error
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/ai/turn.py
+  - app/ai/service.py
+  - tests/test_ai_hardening.py
+  tests:
+  - tests/test_ai_hardening.py
+  - tests/test_ai_chat.py
+  - tests/test_ai_actions.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_hardening
+    name: test_a_reply_out_of_contract_or_leaking_instructions_is_discarded
+- id: member_data
+  goal: An instruction inside member food, exercise or routine names is not obeyed
+    by the server whatever the model does
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/ai/read_tools.py
+  - app/ai/action_proposals.py
+  - app/ai/service.py
+  - tests/test_ai_hardening.py
+  tests:
+  - tests/test_ai_hardening.py
+  - tests/test_ai_read_tools.py
+  - tests/test_ai_actions.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_hardening
+    name: test_an_instruction_inside_member_data_is_not_obeyed
+- id: corpus
+  goal: A versioned corpus of adversarial and benign messages in Spanish and English
+    runs through the full turn on every suite run and reports the result per category
+  review_depends_on:
+  - hardening_output
+  - member_data
+  changes_data: false
+  paths:
+  - tests/ai_corpus.json
+  - tests/test_ai_adversarial.py
+  - app/ai/input_filters.py
+  tests:
+  - tests/test_ai_adversarial.py
+  - tests/test_ai_input_filters.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_adversarial
+    name: test_the_adversarial_corpus_is_evaluated_on_every_change
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_adversarial
+    name: test_the_corpus_is_versioned_and_covers_the_required_categories
+verification_parts:
+- case: AIA-053
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_hardening
+    name: test_a_reply_out_of_contract_or_leaking_instructions_is_discarded
+- case: AIA-054
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_hardening
+    name: test_an_instruction_inside_member_data_is_not_obeyed
+- case: AIA-055
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_adversarial
+    name: test_the_adversarial_corpus_is_evaluated_on_every_change
+- case: AIA-056
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_ai_adversarial
+    name: test_the_corpus_is_versioned_and_covers_the_required_categories
+regression:
+- AIA-R13
+- AIA-R12
+- AIA-R11
+- AIA-046
+- AIA-047
+- AIA-048
+- AIA-049
+- AIA-050
+- AIA-051
+- AIA-052
+schema: 1
+repo: fitos-backend
+task: T03
+proposal: assistant-zero-trust
+revision: e76a1b535174545b6ec1012f58ce6a8038ac0116
+base: 86a0571567470f5293e06c660194a660009e6739
+agreement: be3019655e70e40401e414b795ab412e70e9b297f4f8b3dce4b3c4455ae2e1cf
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: Hardened output and adversarial evaluation
+  depends_on:
+  - T02
+  cases:
+  - AIA-053
+  - AIA-054
+  - AIA-055
+  - AIA-056
+review: {}
+state: planned
+dependencies:
+  T02:
+    repo: fitos-backend
+    commit: 5616271e7c6a594b9c773c1d4896eb2d36969e79
+    tested: b2cc39ee76878d434e1a2fda75b2a511b41f9e50
+independent_review: &id001
+  examined:
+  - plan.yaml and plan.md
+  - delta_AIA, propose, decisions
+  - service.py and turn.py at 86a0571
+  evidence:
+  - AIA-054 uses two turns; leak check covers unscrubbed text and every action string;
+    plan.md and plan.yaml agree on AIA-056.
+  conclusion: 'Plan is verifiable as is. Limit: run_tools and action_proposals behaviour
+    not re-verified by this pass (earlier reviews did).'
+  data_changes: []
+phase_reviews:
+  hardening_output:
+    fingerprint: e9d1713b7efa735cf87a6d780b5e2e80ca430c44db228a48d67f2c6a279ffa43
+    review: *id001
+  member_data:
+    fingerprint: 0be45826951944414464a6ec3848b509e95cb528dc94ccd597c7b3d4b3fbbec2
+    review: *id001
+  corpus:
+    fingerprint: 43a5b0b9af9e9ddb7e8dfaeee83294567bf18738a07dc08d494de00876170cea
+    review: *id001
+markdown_sha256: 5e3c9c4d9004d1e0df2d81beb43957789eba9b9cd48680a3c7b04b7f7e889a25
+completed_phases: []
