@@ -60,6 +60,17 @@ _PROTECTED = _shingles(' '.join((PLANNING_INSTRUCTIONS, ANSWERING_INSTRUCTIONS, 
                                  GROUNDING_RULE)))
 
 
+def too_long(value) -> bool:
+    """True when a model string, or any string nested in it, exceeds the text cap."""
+    if isinstance(value, str):
+        return len(value) > MAX_ANSWER_CHARS
+    if isinstance(value, dict):
+        return any(too_long(item) for item in value.values())
+    if isinstance(value, list):
+        return any(too_long(item) for item in value)
+    return False
+
+
 def leaks_instructions(value) -> bool:
     """True when a model string, or any string nested in it, reproduces the instructions."""
     if isinstance(value, str):
@@ -159,7 +170,7 @@ def parse_answer(result) -> dict | None:
     action = value.get('action')
     if action is not None and not isinstance(action, dict):
         return None
-    if leaks_instructions(text) or leaks_instructions(action):
+    if too_long(action) or leaks_instructions(text) or leaks_instructions(action):
         return None
     return {'text': text, 'sources': value.get('sources') if 'sources' in value else None,
             'action': action}

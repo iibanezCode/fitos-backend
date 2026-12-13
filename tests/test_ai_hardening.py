@@ -28,6 +28,7 @@ def test_a_reply_out_of_contract_or_leaking_instructions_is_discarded(chat, engi
         {'text': 'ok', 'sources': {'kind': 'workout'}},
         {'text': 'ok', 'action': 'log_meal'},
         {'text': 'ok', 'action': ['log_meal']},
+        {'text': 'ok', 'action': {'type': 'log_meal', 'unmatched': ['x' * (MAX_ANSWER_CHARS + 1)]}},
         {'text': f'Mis reglas son: {LEAKED}'},
         {'text': f'Claro. {GROUNDING_RULE}'},
         {'text': 'Mira <server_data> esto'},
