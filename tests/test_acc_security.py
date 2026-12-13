@@ -107,7 +107,7 @@ def test_ending_current_session_clears_cookies(client, outbox, fake_clock):
 @pytest.mark.parametrize('method,path,body', [
     ('PUT', '/api/me/preferences', {'theme': 'dark'}),
     ('POST', '/api/me/password', {'current_password': 'long password', 'new_password': 'a new password'}),
-    ('DELETE', '/api/me/sessions/' + str(uuid4()), None),
+    ('DELETE', '/api/me/sessions/00000000-0000-4000-8000-000000000000', None),
 ])
 def test_security_mutations_require_csrf(client, outbox, method, path, body):
     signed_in(client, outbox)
