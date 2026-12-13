@@ -87,7 +87,7 @@ task_definition:
   - AIA-048
   - AIA-049
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -111,4 +111,88 @@ phase_reviews:
     fingerprint: f37a9ca51884660354671e39dadd1a8246cdd423efdf45200b0fc19150b3ea64
     review: *id001
 markdown_sha256: 39aad4ffcfe6313bf6ae24ddd458578da2dda3c6dc67b0336392944078ca17eb
-completed_phases: []
+completed_phases:
+- filters
+- turn_wiring
+plan_check:
+  tested: b6ffb15f23af1ff4b1f819e7bbc61fd77ad6a7e4
+  markdown_sha256: 39aad4ffcfe6313bf6ae24ddd458578da2dda3c6dc67b0336392944078ca17eb
+  review:
+    examined:
+    - request.json and plan.md
+    - 'git diff 1b7e204..b6ffb15 in the T01 worktree: app/ai/input_filters.py, app/ai/service.py,
+      tests/test_ai_input_filters.py'
+    - suite attempt 518609fa4df244e3 (linked selection plus guard)
+    evidence:
+    - 'filters: input_filters.py provides mask_personal_data, is_injection, markers
+      [EMAIL] [TELEFONO] [DNI] [IBAN] [TARJETA], PII_NOTICE and INJECTION_REFUSAL
+      as planned; newlines preserved and rule (d) multiline; no new dependencies.'
+    - 'turn_wiring: run_turn masks first, checks injection on the masked text, returns
+      blocked() with uuid4 id and refusal null without append_turn or provider calls,
+      and prefixes PII_NOTICE to the medical, clarification and normal texts; masked
+      text is used for planning, answering and storage.'
+    - The four frozen tests exist unparametrized with the exact names; test_ai_chat.py
+      regression also passed locally (17 passed with the new file).
+    - Only app/ai/input_filters.py, service.py and the new test changed besides plan
+      records; no schema, contract or persisted-data change.
+    conclusion: 'All plan phases and intended tests are implemented; no missing work.
+      Limits: heuristic rules are measured only by the task corpora; known residual
+      false positive for a line starting with ''system:'' or ''developer:''.'
+    data_changes: []
+tested: b6ffb15f23af1ff4b1f819e7bbc61fd77ad6a7e4
+configuration_specs_sha: 57e70bb9ef20c6040eb433c33e976a953e1d8b83
+local_attempts:
+- attempt: 518609fa4df244e3
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest -n 4 --dist loadfile --junitxml=artifacts/backend-tests.xml
+        ${DSDD_SELECTED_FILES:-}
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+      select:
+        mapper: pytest-module
+        guard:
+        - tests/test_*openapi*.py
+        - tests/test_*contract*.py
+        - tests/test_dem.py
+        - tests/test_*security*.py
+    candidates:
+      fitos-backend: b6ffb15f23af1ff4b1f819e7bbc61fd77ad6a7e4
+    contracts:
+      contracts: {}
+      points:
+        AIA-046/task-part: 8c6ae6a9172d9103087e3bbca546fd281461e9ed50d66e3240738c03ee4292ce
+        AIA-047/task-part: ffbe0061f2e2a9770ed9e36d203496d373623066d4b3fda5df55cac7021f34de
+        AIA-048/task-part: f2ad6b72b459f672df5f2c3af94c91368b515776d99e83ec492c1516e6d44a38
+        AIA-049/task-part: ea89379f770a62507599db562278b727d80ca6d6753a4816bc5c80431e1d1b2e
+        TASK/phase-turn_wiring: 87013697cd64ebe659c3867feeeba07cd4693f2706d97306a4c8e96e2f30045d
+    environment: {}
+    selection:
+      mode: linked
+      files:
+      - tests/test_ai_input_filters.py
+      guard:
+      - tests/test_*openapi*.py
+      - tests/test_*contract*.py
+      - tests/test_dem.py
+      - tests/test_*security*.py
+  reports:
+    junit-0.xml: 5ca5c74a87885eb493111dff18f7a04188fe124d884fac2b0a317cec6de57209
+  log: e1f58681f1640e52d04527c8d128167d8b5379983650b0cfbf1d1272cc9a757c
+  specs_sha: 57e70bb9ef20c6040eb433c33e976a953e1d8b83
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-assistant-zero-trust-T01-fitos-backend/34c850a443e023ca16b849fe420e51f8d02fd291f46d7c0f160ade170affcc0e/518609fa4df244e3
