@@ -1,0 +1,101 @@
+phases:
+- id: seed_goal
+  goal: The seed writes one weight goal for the demo member whose start is the first
+    seeded weight, below the latest weight and not reached
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py
+  - tests/test_bdy_goal.py
+  - tests/test_bdy.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_a_weight_goal
+verification_parts:
+- case: DEM-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_member_has_a_weight_goal
+regression:
+- DEM-013
+- DEM-007
+- DEM-008
+- DEM-010
+- DEM-R03
+schema: 1
+repo: fitos-backend
+task: T02
+proposal: nature-overhaul
+revision: 391c56d6d84a3d2f567b9f97d8d435eb0022c740
+base: 1908cd407883b87a92aa42dad2d7c241ead1dc33
+agreement: c38a22e8f43cbe712b2f1a75208258569ff942b7da07757ed6fe144281f71ea4
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: Demo seed with a weight goal
+  priority: 29
+  depends_on:
+  - T01
+  cases:
+  - DEM-013
+review: {}
+state: planned
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: ea3d2110efe6fd40d7ba71f734fe628e1c425e5c
+    tested: 8e1831f5ac703c84956fb16802628a0dbc70e68c
+independent_review: &id001
+  examined:
+  - request.json, plan.yaml and plan.md (immutable artifacts) for phase seed_goal
+  - frozen propose.yaml at fitos-docs 391c56d (T02 definition, DEM-013 point and test
+    name), spec delta delta_DEM.md (DEM-R03 modified, DEM-013) and decision D18
+  - 'pinned backend 1908cd4: app/seed_demo.py (seed, seed_progress, MEASUREMENT_OFFSETS,
+    WEIGHT_START/END, WEIGHT_NOISE, reset), app/progress/goal.py (figures, view),
+    app/progress/body.py (trend and latest), tests/test_dem.py (populate, late, run_seed,
+    dump, idempotence, reset and measurement tests)'
+  evidence:
+  - Test link and verification_parts use repo fitos-backend, suite default, classname
+    tests.test_dem, name test_the_demo_member_has_a_weight_goal, identical to the
+    frozen DEM-013 point; the plan describes it as a single unparametrized test.
+  - 'Recomputed the seed with the code at 1908cd4 (offsets -82..0 step 2, linear 84.0->79.5
+    plus the fixed noise, quantized) and body_summary''s trend rules for today 2026-01-01
+    (late): first measurement 84.3 on today-82 (inside the 90-day window, so GET /api/measurements
+    returns it), latest 79.3 today, last trend point 79.7 (7-day window 79.7, 80.0,
+    79.9, 79.3), lowest seeded weight 79.3. goal.figures with goal 77.0 and start
+    84.3 gives loss, reached false, remaining_kg 2.7, progress (84.3-79.7)/(84.3-77.0)=0.630
+    -> 0.63, matching the plan.'
+  - 'DEM-R03/D18: start_kg = first measurement''s quantized weight and set_on = its
+    date, goal 77.0 below the latest weight 79.3 and below every seeded weight, so
+    not reached; the figures come from the same server code (GET /api/progress/body
+    -> goal.figures).'
+  - 'Idempotence: seed() returns False without writing when the demo member exists,
+    and body_goals has a unique index per member; the new test and test_running_the_seed_twice_changes_nothing
+    compare full dumps including body_goals. Reset: reset() already has delete(BodyGoal)
+    from T01 and populate() already includes a goal; the plan adds an exactly-one-goal
+    assertion after --reset.'
+  - 'changes_data false: no migration, model or route change; the seed only inserts
+    rows for a newly created demo member, as in earlier seed tasks; no persisted-data
+    transformation found in the planned changes.'
+  conclusion: 'The plan fully covers DEM-013 for the backend with the exact frozen
+    test, satisfies DEM-R03 and D18, its expected figures are correct for the deterministic
+    seed and T01''s computation, and it stays within app/seed_demo.py and tests/test_dem.py
+    with no undeclared data change. Limits: static review, figures recomputed by a
+    local simulation of the pinned code, no tests executed. Implementation note (not
+    a finding): the second-run dump comparison in the new test must be taken after
+    the login and reads and immediately before the second run, since sign-in writes
+    session rows.'
+phase_reviews:
+  seed_goal:
+    fingerprint: e76b5abae279a04d7ff1c0c87413af265a8eb7767c71eb8bf25c24100d23b941
+    review: *id001
+markdown_sha256: 9edb8968c101ded24d469d223dae757b6af8ee4bfea5b956469df96d906f753f
+completed_phases: []
