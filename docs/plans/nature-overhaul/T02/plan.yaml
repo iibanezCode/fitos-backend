@@ -47,7 +47,7 @@ task_definition:
   cases:
   - DEM-013
 review: {}
-state: planned
+state: implementing
 dependencies:
   T01:
     repo: fitos-backend
