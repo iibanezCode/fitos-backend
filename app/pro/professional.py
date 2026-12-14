@@ -7,7 +7,7 @@ from app.config import settings
 from app.db import get_db
 from app.errors import ApiError
 from app.models import Session as LoginSession
-from app.pro import service
+from app.pro import reads, service
 from app.pro.gate import gate
 from app.pro.schemas import AcceptBody, SignupBody
 from app.security import tokens
@@ -71,7 +71,22 @@ def clients(status: str = 'active', q: str | None = None, professional=Depends(c
 
 @router.get('/clients/{client_id}/summary')
 def client_summary(client_id: str, professional=Depends(current_professional), db: Session = Depends(get_db)):
-    return service.summary(db, professional, client_id)
+    return reads.summary(db, service.authorize_client(db, professional, client_id))
+
+
+def scope_read(scope, build):
+    """A read route for one scope: authorized on this request, then audited without health values."""
+    def read(relation=Depends(require_scope(scope)), professional=Depends(current_professional),
+             db: Session = Depends(get_db)):
+        body = build(db, reads.client_of(db, relation))
+        service.record_event(db, relation.member_id, 'read', professional.display_name, professional.id, scope)
+        db.commit()
+        return body
+    return read
+
+
+for _scope, _build in (('training', reads.training), ('nutrition', reads.nutrition), ('progress', reads.progress)):
+    router.add_api_route(f'/clients/{{client_id}}/{_scope}', scope_read(_scope, _build), methods=['GET'])
 
 
 @router.post('/clients/{client_id}/end')

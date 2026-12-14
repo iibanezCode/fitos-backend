@@ -1,0 +1,390 @@
+schema: 1
+phases:
+- id: scope_reads
+  goal: Per-scope read endpoints, the per-scope summary and the audited read events
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/pro/reads.py
+  - app/pro/professional.py
+  - app/pro/service.py
+  - tests/test_pro.py
+  tests:
+  - tests/test_pro.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_client_summary_shows_only_the_granted_scopes
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_training_scope_returns_sessions_routines_and_volume
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_nutrition_and_progress_scopes_return_only_their_data
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_nothing_outside_the_scopes_is_ever_returned
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_professional_read_is_audited_without_health_values
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_client_file_shows_tabs_only_for_granted_scopes
+- id: authorization
+  goal: Re-assert the authorization rules against the real scope routes and the list
+    filters
+  review_depends_on:
+  - scope_reads
+  changes_data: false
+  paths:
+  - tests/test_pro.py
+  tests:
+  - tests/test_pro.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_every_professional_route_is_a_safe_not_found_while_the_flag_is_off
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_scope_that_was_not_granted_is_denied
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_revoking_denies_the_next_request_at_once
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_removing_a_scope_denies_that_scope_at_once
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_member_who_is_not_a_client_looks_the_same_as_an_unknown_member
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_professional_routes_refuse_a_member_session_and_no_session
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_professional_lists_clients_and_searches_by_name
+- id: isolation
+  goal: Prove that Comunidad and the assistant neither touch nor expose professional
+    relations
+  review_depends_on:
+  - authorization
+  changes_data: false
+  paths:
+  - tests/test_pro.py
+  tests:
+  - tests/test_pro.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_comunidad_block_does_not_touch_a_professional_relation
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_comunidad_never_exposes_relations_or_scopes
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_assistant_never_exposes_relations_or_scopes
+verification_parts:
+- case: PRO-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_every_professional_route_is_a_safe_not_found_while_the_flag_is_off
+- case: PRO-018
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_scope_that_was_not_granted_is_denied
+- case: PRO-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_revoking_denies_the_next_request_at_once
+- case: PRO-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_removing_a_scope_denies_that_scope_at_once
+- case: PRO-021
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_member_who_is_not_a_client_looks_the_same_as_an_unknown_member
+- case: PRO-022
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_professional_routes_refuse_a_member_session_and_no_session
+- case: PRO-023
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_professional_lists_clients_and_searches_by_name
+- case: PRO-024
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_client_summary_shows_only_the_granted_scopes
+- case: PRO-025
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_training_scope_returns_sessions_routines_and_volume
+- case: PRO-026
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_nutrition_and_progress_scopes_return_only_their_data
+- case: PRO-027
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_nothing_outside_the_scopes_is_ever_returned
+- case: PRO-028
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_professional_read_is_audited_without_health_values
+- case: PRO-036
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_client_file_shows_tabs_only_for_granted_scopes
+- case: PRO-038
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_comunidad_block_does_not_touch_a_professional_relation
+- case: PRO-039
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_comunidad_never_exposes_relations_or_scopes
+- case: PRO-040
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_assistant_never_exposes_relations_or_scopes
+repo: fitos-backend
+task: T02
+proposal: 13a-professional-collaboration
+revision: 4f17a5cd25e44fd2bfbbfbbf0894cbd096d3b884
+base: fade301ea01d9abb2f0e0ee7bc5b99ee62bea5d0
+agreement: d7d8e1fadfbba84021d4a6fd7c6868a127cb10df27804b96525c41885de87620
+task_definition:
+  id: T02
+  repo: fitos-backend
+  title: Professional read endpoints per scope and isolation from Comunidad and the
+    assistant
+  depends_on:
+  - T01
+  cases:
+  - PRO-001
+  - PRO-018
+  - PRO-019
+  - PRO-020
+  - PRO-021
+  - PRO-022
+  - PRO-023
+  - PRO-024
+  - PRO-025
+  - PRO-026
+  - PRO-027
+  - PRO-028
+  - PRO-036
+  - PRO-038
+  - PRO-039
+  - PRO-040
+review: {}
+state: implemented
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: b6440eeb7d946ef7bbc4464f8724667687119372
+    tested: 0797057abfb4910e36ee93b419dee85e6e0391ff
+independent_review: &id001
+  examined:
+  - plan.yaml (3 phases, 16 verification_parts, test_links)
+  - plan.md (Phase sections and local decisions)
+  - propose.yaml fitos-backend points entries for the 16 cases
+  - spec-deltas/delta_PRO.md case texts
+  - contracts/professional-api.md professional routes
+  - 'pinned code at fade301: app/pro/professional.py, service.py, app/progress/records.py,
+    app/history/service.py, app/nutrition/targets.py, app/ai/read_tools.py, tests/test_pro.py'
+  evidence:
+  - All 16 assigned cases have one verification_parts entry (automated) and the 16
+    test names match the propose.yaml names exactly, classname tests.test_pro, suite
+    default; each name also appears once in a phase test_links
+  - 'plan.md has ## Phase scope_reads, authorization and isolation; review_depends_on
+    chain is [] -> scope_reads -> authorization, coherent with the test dependencies'
+  - Plan summary, scope routes, read audit (summary writes none), 403 scope_not_granted,
+    uniform 404 and list row keys id,name,scopes,status,started_at,ended_at match
+    delta texts and the contract
+  - 'Feasibility: authorize_client/require_scope/list_clients/record_event exist in
+    T01 code and are evaluated per request; records.weekly_volume, streak, active_target
+    and the visible() filter exist for reuse; the T01 probe fixture and summary-shape
+    assertion in test_revoking_denies... are correctly flagged for update; sessions/PRO-018,021,022,023
+    tests are new additions'
+  - changes_data false in all phases; only reads and audit rows via existing ProAuditEvent
+    table, no model or alembic change needed (head 0023 already holds the pro tables)
+  conclusion: The plan covers all assigned cases and phases with exact frozen test
+    links, is consistent with the deltas and the contract, is feasible on the pinned
+    code and needs no migration or persisted-data change.
+phase_reviews:
+  scope_reads:
+    fingerprint: 24be885e3792a8b58c6414e0a421f117ac31da9a240d3ee58338453f7211ea1b
+    review: *id001
+  authorization:
+    fingerprint: 24e232ce1ecf71d0a33b804becb8d086f374ea377a15ed9c7465bf7423300cb7
+    review: *id001
+  isolation:
+    fingerprint: c7cd24d5ce553f223f0077bf5ad01db1334f1608465f1a88a73b45c204ae3c84
+    review: *id001
+markdown_sha256: 572dc7600fed109067432a4236a84ded09ecaa3225236245fb6d01189f2215cf
+completed_phases:
+- scope_reads
+- authorization
+- isolation
+plan_check:
+  tested: ce0ede5d9bf815a3ba2269b1bc45778915a7c529
+  markdown_sha256: 572dc7600fed109067432a4236a84ded09ecaa3225236245fb6d01189f2215cf
+  review:
+    examined:
+    - plan.md phases scope_reads, authorization, isolation
+    - changed_paths of tested commit ce0ede5 against base fade301
+    - app/pro/reads.py, app/pro/professional.py, app/pro/service.py, tests/test_pro.py
+    - suite attempt aa01137d045c46b2 (linked test_pro.py plus guard files)
+    evidence:
+    - reads.py builds summary, training, nutrition and progress from explicit allowlists;
+      the three scope routes go through require_scope and write one read event after
+      authorization; the summary writes none and the T01 minimal summary was removed
+      from service.py
+    - tests/test_pro.py has one unparametrised test per assigned case with the exact
+      frozen name (16 cases); PRO-001, 019 and 020 were extended to the real scope
+      routes and the T01 probe route was removed
+    - isolation tests assert block, relation and reads independence, absence of relation/scope
+      words in Comunidad bodies and notifications, and no pro table or tool in app/ai
+    - 'the full backend suite ran locally: 640 passed'
+    conclusion: All plan phases and their linked tests are implemented; no missing
+      work found.
+tested: ce0ede5d9bf815a3ba2269b1bc45778915a7c529
+configuration_specs_sha: 85e533ab0355d9bc707d5a44fde610af973e4e80
+local_attempts:
+- attempt: aa01137d045c46b2
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest -n 4 --dist loadfile --junitxml=artifacts/backend-tests.xml
+        ${DSDD_SELECTED_FILES:-}
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+      select:
+        mapper: pytest-module
+        guard:
+        - tests/test_*openapi*.py
+        - tests/test_*contract*.py
+        - tests/test_dem.py
+        - tests/test_*security*.py
+    candidates:
+      fitos-backend: ce0ede5d9bf815a3ba2269b1bc45778915a7c529
+    contracts:
+      contracts:
+        professional-api:
+          path: professional-api.md
+          revision: 0153e45028cd06ca91dd3faa0d20187c9ac0e0d0
+          sha256: bf390a1efdedcfef7f2de47c1b7503ab80639bcd4cec34fb1096b2e24a1d6590
+      points:
+        PRO-001/task-part: c1a2690610a246672ecb63256fb2c471f7f67f7b923301b6ee6278b9fd3ea8e4
+        PRO-018/task-part: 6466f39c750fcb4d460e2699ac76699b8eb8b9e7f3c67981de29e564776078da
+        PRO-019/task-part: 2b57d90bd7f0b19186bb5d5c0f6030979642dceec045ee28bda40399c7d4fcd3
+        PRO-020/task-part: 85de6f64a22ec99abec053dfdce21f5ca99b49683d9fb31c078bd85e1dc45736
+        PRO-021/task-part: 6f987dc79087090faf9e2683d1619f521ce6012e6926562d6adf1b554d53dcc2
+        PRO-022/task-part: 50128422798f8bc22095ea4c64a5420db9480df744e553f079e0db0feef30e1f
+        PRO-023/task-part: eeb4248a9444d0143e1bc25f4e5153a3c1578c940594d1c408e3031051d08b5f
+        PRO-024/task-part: 66eddc7851b106661c1a6af5b7343d01f03612033e8625493680a5ea2877b91f
+        PRO-025/task-part: f4c83d65ce94e71f0204266208eeb4e62431848b502eec7874f8588348651646
+        PRO-026/task-part: 6dd581cb41fd1e6873d717e31599d2bf643fb5731c288bed5840cb02303cd871
+        PRO-027/task-part: 524ca57d4291f15e6112faf471f20d746c9bc50966978f33c2e4874ed5ba5ff4
+        PRO-028/task-part: a93b0a7ad1be402af00ae2bb7d961ab581080ebd2abcd5c678c673cf04f58b8b
+        PRO-036/task-part: fed91ff7589c97eb70fcf3153b5145b7d9cbc33d707903b5f96f96bbf7a4fd02
+        PRO-038/task-part: 26d962670ce997b6f5403d136379fa575d5835cfe1d4ee67d46cefaede6669d6
+        PRO-039/task-part: 9630e2e759e9cec6c715a30212c7671c0fe185d6f5ca05a3fb29e607f229695a
+        PRO-040/task-part: e9bc6e6b8e8d22d8bb8b180db191dd1cba81c7355f20324c32118cd2a0e94f7c
+        TASK/phase-scope_reads: cebf62246e97d48e579858d4521a3ec1b439aad1771638e2f32808ef9eef24cd
+        TASK/phase-authorization: 9886f801d651dfddc07c55523972b459c3975473b8187dc1382798dc79abd195
+        TASK/phase-isolation: a11e277b4a86fab6f22843ac5ff0c4f0bf3e61cbd7ef068617f0757c7ef32b34
+    environment: {}
+    selection:
+      mode: linked
+      files:
+      - tests/test_pro.py
+      guard:
+      - tests/test_*openapi*.py
+      - tests/test_*contract*.py
+      - tests/test_dem.py
+      - tests/test_*security*.py
+  reports:
+    junit-0.xml: f31b9996cec740651f9e8f322f0d23f72836d4cb371588f2d82ed486bb80bf39
+  log: dac1b17630089a8c442cc56e77e783be85326e12d9c36fd93e7525c1bdbd256d
+  specs_sha: 85e533ab0355d9bc707d5a44fde610af973e4e80
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-13a-professional-collaboration-T02-fitos-backend/d801f33da20d12277e2e97f6e7953a5f36742275c858fec959aacb760cf0d16f/aa01137d045c46b2

@@ -1,18 +1,14 @@
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth.deps import current_professional
 from app.config import settings
-from app.db import get_db
-from app.main import app
 from app.models import Member, ProAuditEvent, ProGrant, ProInvitation, ProRelation
 from app.pro import service
-from app.pro.professional import require_scope
 from app.security.passwords import hash_password
 from tests.test_auth_session import login
 from tests.test_com import member as make_member
@@ -113,6 +109,9 @@ def test_every_professional_route_is_a_safe_not_found_while_the_flag_is_off(clie
         ('get', CLIENTS, None),
         ('get', f'{CLIENTS}/{some}/summary', None),
         ('post', f'{CLIENTS}/{some}/end', None),
+        ('get', f'{CLIENTS}/{some}/training', None),
+        ('get', f'{CLIENTS}/{some}/nutrition', None),
+        ('get', f'{CLIENTS}/{some}/progress', None),
     ]
     for who in (ana, pro, anonymous):
         for method, url, body in calls:
@@ -376,10 +375,15 @@ def test_revoking_denies_the_next_request_at_once(client_factory, engine, outbox
     ana, pro, relation = active_relation(client_factory, engine, outbox)
     client = member_id(engine, 'ana@example.com')
     first = pro.get(f'{CLIENTS}/{client}/summary')
-    assert first.status_code == 200 and first.json() == {'client': {'id': client, 'name': 'Ana Ruiz'}, 'scopes': ['training', 'progress']}
+    assert first.status_code == 200 and first.json()['client'] == {'id': client, 'name': 'Ana Ruiz'}
+    assert first.json()['scopes'] == ['training', 'progress']
+    assert pro.get(f'{CLIENTS}/{client}/training').status_code == 200
     assert post(ana, f"{RELATIONS}/{relation['id']}/revoke").status_code == 200
-    second = pro.get(f'{CLIENTS}/{client}/summary')
-    assert second.status_code == 404 and second.json() == NOT_FOUND
+    reads = count(engine, ProAuditEvent)
+    for path in ('summary', 'training', 'progress', 'nutrition'):
+        second = pro.get(f'{CLIENTS}/{client}/{path}')
+        assert second.status_code == 404 and second.json() == NOT_FOUND, path
+    assert count(engine, ProAuditEvent) == reads
     assert pro.get('/api/pro/me').status_code == 200
     bob = make_member(client_factory, outbox, 'bob@example.com', 'Bob')
     stranger = pro.get(f"{CLIENTS}/{member_id(engine, 'bob@example.com')}/summary")
@@ -391,27 +395,15 @@ def test_revoking_denies_the_next_request_at_once(client_factory, engine, outbox
     assert bob.get(f'{CLIENTS}/{client}/summary').json()['error']['code'] == 'not_a_professional'
 
 
-@pytest.fixture
-def probe():
-    router = APIRouter()
-    for scope in ('training', 'progress'):
-        router.add_api_route(f'/api/pro/_probe/{{client_id}}/{scope}', lambda: {'ok': True}, methods=['GET'],
-                             dependencies=[Depends(require_scope(scope))])
-    before = len(app.router.routes)
-    app.include_router(router)
-    yield
-    del app.router.routes[before:]
-
-
-def test_removing_a_scope_denies_that_scope_at_once(client_factory, engine, outbox, flag, probe):
+def test_removing_a_scope_denies_that_scope_at_once(client_factory, engine, outbox, flag):
     ana, pro, relation = active_relation(client_factory, engine, outbox)
     client = member_id(engine, 'ana@example.com')
     for scope in ('training', 'progress'):
-        assert pro.get(f'/api/pro/_probe/{client}/{scope}').status_code == 200
+        assert pro.get(f'{CLIENTS}/{client}/{scope}').status_code == 200
     changed = ana.put(f"{RELATIONS}/{relation['id']}/scopes", json={'scopes': ['training']}, headers=headers(ana))
     assert changed.status_code == 200
-    assert pro.get(f'/api/pro/_probe/{client}/training').status_code == 200
-    denied = pro.get(f'/api/pro/_probe/{client}/progress')
+    assert pro.get(f'{CLIENTS}/{client}/training').status_code == 200
+    denied = pro.get(f'{CLIENTS}/{client}/progress')
     assert denied.status_code == 403 and denied.json() == {'error': {'code': 'scope_not_granted'}}
     assert pro.get(f'{CLIENTS}/{client}/summary').json()['scopes'] == ['training']
 
@@ -456,3 +448,309 @@ def test_the_member_lists_their_audit_events(client_factory, engine, outbox, fla
     rest = ana.get(f"{AUDIT}?cursor={first['next']}").json()
     assert len(rest['items']) == 7 and rest['next'] is None
     assert ana.get(f'{AUDIT}?cursor=x').status_code == 422
+
+
+# Professional reads per scope (T02)
+
+SECRETS = ('Receta secreta', 'Nota privada de rutina', 'Nota privada de serie', 'Nota privada de cardio',
+           'Nota privada de peso', 'ana_fit', 'Bio publica', 'ana@example.com')
+
+
+def seed_client(engine, email='ana@example.com'):
+    """A client with a strength session, a cardio session, two routines, nutrition, a target, measurements and private data."""
+    from datetime import date
+    from decimal import Decimal
+    from app.models import (BodyMeasurement, CommunityProfile, Exercise, NutritionEntry, NutritionMeal, NutritionRecipe,
+                            NutritionTarget, Routine, RoutineExercise, WorkoutCardioEntry, WorkoutSession,
+                            WorkoutSessionExercise, WorkoutSessionSet)
+    from app.catalog.seed import load
+    start = datetime(2025, 12, 30, 10, 0, tzinfo=timezone.utc)
+    with Session(engine) as db:
+        load(db)
+        db.flush()
+        mid = db.scalar(select(Member.id).where(Member.email == email))
+        strength = db.scalars(select(Exercise).where(Exercise.kind == 'strength', Exercise.member_id.is_(None))).first()
+        cardio = db.scalars(select(Exercise).where(Exercise.kind == 'cardio', Exercise.member_id.is_(None))).first()
+        routine = Routine(member_id=mid, name='Fuerza A', notes='Nota privada de rutina')
+        other = Routine(member_id=mid, name='Cardio B', kind='cardio', notes='Nota privada de rutina')
+        db.add_all([routine, other])
+        db.flush()
+        db.add(RoutineExercise(routine_id=routine.id, position=0, exercise_id=strength.id, target_sets=3, target_reps=8,
+                               notes='Nota privada de rutina'))
+        db.add(RoutineExercise(routine_id=other.id, position=0, exercise_id=cardio.id, target_duration_s=1800))
+        first = WorkoutSession(member_id=mid, routine_id=routine.id, routine_name='Fuerza A', started_at=start,
+                               finished_at=start + timedelta(minutes=45))
+        second = WorkoutSession(member_id=mid, routine_name='Carrera', kind='cardio', started_at=start + timedelta(days=1),
+                                finished_at=start + timedelta(days=1, minutes=30))
+        db.add_all([first, second])
+        db.flush()
+        row = WorkoutSessionExercise(session_id=first.id, position=0, exercise_id=strength.id, notes='Nota privada de serie')
+        db.add(row)
+        db.flush()
+        for position, (weight, reps) in enumerate(((60, 8), (62.5, 6))):
+            db.add(WorkoutSessionSet(session_exercise_id=row.id, position=position, weight_kg=Decimal(str(weight)),
+                                     reps=reps, completed=True))
+        db.add(WorkoutCardioEntry(session_id=second.id, position=0, exercise_id=cardio.id, duration_s=1800,
+                                  distance_km=Decimal('5.00'), avg_hr=150, notes='Nota privada de cardio'))
+        meal = NutritionMeal(member_id=mid, name='Comida', position=0)
+        db.add(meal)
+        db.flush()
+        recipe = NutritionRecipe(member_id=mid, name='Receta secreta', servings=Decimal(2))
+        db.add(recipe)
+        db.flush()
+        for day, kcal in ((date(2025, 12, 31), 500), (date(2025, 12, 31), 300), (date(2026, 1, 1), 700)):
+            db.add(NutritionEntry(member_id=mid, meal_id=meal.id, recipe_id=recipe.id, date=day, source='recipe',
+                                  name='Receta secreta', unit='g', quantity=100, kcal=kcal, protein=30, carbs=40, fat=10))
+        db.add(NutritionTarget(member_id=mid, kcal=2200, protein=150, carbs=250, fat=70, effective_from=date(2025, 12, 1)))
+        for day, weight, waist in ((date(2025, 12, 20), '82.0', '90.0'), (date(2025, 12, 31), '81.2', None)):
+            db.add(BodyMeasurement(member_id=mid, date=day, weight_kg=Decimal(weight),
+                                   waist_cm=None if waist is None else Decimal(waist), note='Nota privada de peso'))
+        db.add(CommunityProfile(member_id=mid, pseudonym='ana-pseudo', handle='ana_fit', bio='Bio publica',
+                                vis_bio='public', vis_display_name='public'))
+        db.commit()
+    return mid
+
+
+def scoped(client_factory, engine, outbox, scopes, **extra):
+    ana, pro, relation = active_relation(client_factory, engine, outbox, scopes=scopes, **extra)
+    return ana, pro, relation, member_id(engine, extra.get('member_email', 'ana@example.com'))
+
+
+def reads(engine):
+    return [e for e in rows(engine, ProAuditEvent) if e.kind == 'read']
+
+
+def test_the_client_summary_shows_only_the_granted_scopes(client_factory, engine, outbox, flag):
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('training', 'progress'))
+    seed_client(engine)
+    result = pro.get(f'{CLIENTS}/{client}/summary')
+    assert result.status_code == 200, result.text
+    body = result.json()
+    assert set(body) == {'client', 'scopes', 'training', 'progress'}
+    assert body['client'] == {'id': client, 'name': 'Ana Ruiz'} and body['scopes'] == ['training', 'progress']
+    assert body['training'] == {'last_session_at': '2025-12-31T10:00:00Z', 'sessions_last_30_days': 2}
+    assert body['progress']['latest_weight'] == 81.2 and body['progress']['latest_waist'] == 90.0
+    assert isinstance(body['progress']['streak_weeks'], int)
+    assert 'nutrition' not in body
+    assert reads(engine) == []
+
+
+def test_the_training_scope_returns_sessions_routines_and_volume(client_factory, engine, outbox, flag):
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('training',))
+    seed_client(engine)
+    result = pro.get(f'{CLIENTS}/{client}/training')
+    assert result.status_code == 200, result.text
+    body = result.json()
+    assert set(body) == {'sessions', 'routines', 'weekly_volume'}
+    cardio, strength = body['sessions']
+    assert (cardio['kind'], strength['kind']) == ('cardio', 'strength')
+    assert strength['routine_name'] == 'Fuerza A' and strength['sets'] == 2 and strength['volume_kg'] == 855.0
+    assert [s['weight_kg'] for s in strength['exercises'][0]['sets']] == [60.0, 62.5]
+    assert [s['reps'] for s in strength['exercises'][0]['sets']] == [8, 6]
+    assert cardio['distance_km'] == 5.0 and cardio['duration_s'] == 1800
+    assert cardio['entries'][0]['avg_hr'] == 150 and cardio['entries'][0]['pace_s_per_km'] == 360
+    assert [r['name'] for r in body['routines']] == ['Fuerza A', 'Cardio B']
+    assert body['routines'][0]['exercises'][0]['target_sets'] == 3
+    assert sum(w['volume_kg'] for w in body['weekly_volume']) == 855.0
+    assert sum(w['sessions'] for w in body['weekly_volume']) == 1
+    events = reads(engine)
+    assert len(events) == 1 and events[0].scope == 'training' and str(events[0].member_id) == client
+
+
+def test_the_nutrition_and_progress_scopes_return_only_their_data(client_factory, engine, outbox, flag):
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('nutrition', 'progress'))
+    seed_client(engine)
+    nutrition = pro.get(f'{CLIENTS}/{client}/nutrition')
+    assert nutrition.status_code == 200, nutrition.text
+    body = nutrition.json()
+    assert set(body) == {'days', 'target'}
+    assert body['days'] == [{'date': '2026-01-01', 'calories': 700.0, 'protein': 30.0, 'carbs': 40.0, 'fat': 10.0},
+                            {'date': '2025-12-31', 'calories': 800.0, 'protein': 60.0, 'carbs': 80.0, 'fat': 20.0}]
+    assert body['target'] == {'calories': 2200.0, 'protein': 150.0, 'carbs': 250.0, 'fat': 70.0, 'fiber': None}
+    progress = pro.get(f'{CLIENTS}/{client}/progress')
+    assert progress.status_code == 200, progress.text
+    data = progress.json()
+    assert set(data) == {'weight_trend', 'waist_trend', 'records', 'streak_weeks'}
+    assert data['weight_trend'] == [{'date': '2025-12-20', 'weight_kg': 82.0}, {'date': '2025-12-31', 'weight_kg': 81.2}]
+    assert data['waist_trend'] == [{'date': '2025-12-20', 'waist_cm': 90.0}]
+    assert data['records']['exercises'][0]['weight_kg'] == 62.5 and data['records']['best_session']['volume_kg'] == 855.0
+    assert 'sessions' not in data and 'days' not in data
+    assert [e.scope for e in reads(engine)] == ['nutrition', 'progress']
+
+
+def test_nothing_outside_the_scopes_is_ever_returned(client_factory, engine, outbox, flag):
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('training', 'nutrition', 'progress'))
+    seed_client(engine)
+    texts = [pro.get(f'{CLIENTS}/{client}/{path}').text for path in ('summary', 'training', 'nutrition', 'progress')]
+    assert all('"' in t and len(t) > 20 for t in texts)
+    for text in texts:
+        for secret in SECRETS:
+            assert secret not in text, secret
+        for key in ('"handle"', '"email"', '"notes"', '"bio"', '"recipe', '"profile"'):
+            assert key not in text, key
+    assert pro.get(f'{CLIENTS}').text.count('ana@example.com') == 0
+
+
+def test_a_professional_read_is_audited_without_health_values(client_factory, engine, outbox, flag, fake_clock):
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('training',))
+    seed_client(engine)
+    fake_clock.advance(timedelta(hours=1))
+    assert pro.get(f'{CLIENTS}/{client}/training').status_code == 200
+    events = reads(engine)
+    assert len(events) == 1
+    event = events[0]
+    assert (event.kind, event.scope, event.professional_name, str(event.member_id)) == ('read', 'training', 'Coach', client)
+    assert event.at.replace(tzinfo=None) == fake_clock.now().replace(tzinfo=None)
+    assert {c.name for c in ProAuditEvent.__table__.columns} == {'id', 'member_id', 'professional_id', 'professional_name', 'kind', 'scope', 'at'}
+    listed = ana.get(AUDIT).json()['items'][0]
+    assert listed['kind'] == 'read' and listed['scope'] == 'training' and listed['professional'] == {'name': 'Coach'}
+    assert set(listed) == {'id', 'at', 'kind', 'professional', 'scope'}
+    for value in ('855', '60.0', 'Fuerza', '2200'):
+        assert value not in str(listed)
+
+
+def test_the_client_file_shows_tabs_only_for_granted_scopes(client_factory, engine, outbox, flag):
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('nutrition', 'progress'))
+    seed_client(engine)
+    summary = pro.get(f'{CLIENTS}/{client}/summary').json()
+    assert summary['scopes'] == ['nutrition', 'progress'] and set(summary) == {'client', 'scopes', 'nutrition', 'progress'}
+    assert summary['nutrition']['days_logged_last_7'] == 2 and summary['nutrition']['target']['calories'] == 2200.0
+    assert pro.get(f'{CLIENTS}/{client}/nutrition').status_code == 200
+    assert pro.get(f'{CLIENTS}/{client}/progress').status_code == 200
+    denied = pro.get(f'{CLIENTS}/{client}/training')
+    assert denied.status_code == 403 and denied.json() == {'error': {'code': 'scope_not_granted'}}
+    for scope in ('training', 'nutrition', 'progress'):
+        for method in ('post', 'put', 'patch', 'delete'):
+            result = getattr(pro, method)(f'{CLIENTS}/{client}/{scope}', headers=headers(pro))
+            assert result.status_code in (404, 405), (method, scope)
+    assert [e.scope for e in reads(engine)] == ['nutrition', 'progress']
+
+
+def test_a_scope_that_was_not_granted_is_denied(client_factory, engine, outbox, flag):
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('training',))
+    seed_client(engine)
+    for scope in ('nutrition', 'progress'):
+        result = pro.get(f'{CLIENTS}/{client}/{scope}')
+        assert result.status_code == 403 and result.json() == {'error': {'code': 'scope_not_granted'}}, scope
+    assert reads(engine) == []
+    assert pro.get(f'{CLIENTS}/{client}/training').status_code == 200
+    assert [e.scope for e in reads(engine)] == ['training']
+
+
+def test_a_member_who_is_not_a_client_looks_the_same_as_an_unknown_member(client_factory, engine, outbox, flag):
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('training', 'nutrition', 'progress'))
+    make_member(client_factory, outbox, 'bob@example.com', 'Bob')
+    other = member_id(engine, 'bob@example.com')
+    for path in ('summary', 'training', 'nutrition', 'progress'):
+        stranger = pro.get(f'{CLIENTS}/{other}/{path}')
+        unknown = pro.get(f'{CLIENTS}/{uuid.uuid4()}/{path}')
+        assert stranger.status_code == unknown.status_code == 404, path
+        assert stranger.json() == unknown.json() == NOT_FOUND
+    assert reads(engine) == []
+
+
+def test_professional_routes_refuse_a_member_session_and_no_session(client_factory, engine, outbox, flag):
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('training',))
+    anonymous = client_factory()
+    for path in ('', f'/{client}/summary', f'/{client}/training', f'/{client}/nutrition', f'/{client}/progress'):
+        none = anonymous.get(f'{CLIENTS}{path}')
+        assert none.status_code == 401 and none.json()['error']['code'] == 'unauthenticated', path
+        member = ana.get(f'{CLIENTS}{path}')
+        assert member.status_code == 403 and member.json()['error']['code'] == 'not_a_professional', path
+    assert reads(engine) == []
+
+
+def test_the_professional_lists_clients_and_searches_by_name(client_factory, engine, outbox, flag):
+    pro = professional(client_factory, engine)
+    for email, name in (('ana@example.com', 'Ana Ruiz'), ('luis@example.com', 'Luis Gil'), ('eva@example.com', 'Eva Mora')):
+        active_relation(client_factory, engine, outbox, member_email=email, name=name, pro=pro)
+    eva = member_id(engine, 'eva@example.com')
+    assert post(pro, f'{CLIENTS}/{eva}/end').status_code == 200
+    active = pro.get(CLIENTS).json()
+    assert sorted(c['name'] for c in active['items']) == ['Ana Ruiz', 'Luis Gil']
+    assert active['active_count'] == 2 and active['limit'] == 20
+    assert [c['name'] for c in pro.get(f'{CLIENTS}?q=ana').json()['items']] == ['Ana Ruiz']
+    ended = pro.get(f'{CLIENTS}?status=ended').json()['items']
+    assert [c['name'] for c in ended] == ['Eva Mora'] and ended[0]['status'] == 'ended'
+    for item in active['items'] + ended:
+        assert set(item) == {'id', 'name', 'scopes', 'status', 'started_at', 'ended_at'}
+        assert item['started_at'] is not None
+    assert pro.get(f'{CLIENTS}?status=other').status_code == 422
+
+
+# Isolation from Comunidad and the assistant (T02)
+
+def test_a_comunidad_block_does_not_touch_a_professional_relation(client_factory, engine, outbox, flag):
+    from app.models import CommunityBlock, CommunityProfile
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('training',))
+    seed_client(engine)
+    pro_id = member_id(engine, 'coach@example.com')
+    with Session(engine) as db:
+        db.add(CommunityProfile(member_id=uuid.UUID(pro_id), pseudonym='coach-pseudo', handle='coach_pro'))
+        db.commit()
+    assert ana.put('/api/community/blocks/coach_pro', headers=headers(ana)).status_code == 204
+    blocks = [(b.blocker_id, b.blocked_id) for b in rows(engine, CommunityBlock)]
+    assert len(blocks) == 1
+    assert [r.status for r in rows(engine, ProRelation)] == ['active']
+    assert pro.get(f'{CLIENTS}/{client}/training').status_code == 200
+    assert post(ana, f"{RELATIONS}/{relation['id']}/revoke").status_code == 200
+    created = invite(ana, 'coach@example.com', ('training',))
+    assert created.status_code == 201 and accept(pro, created.json()['id']).status_code == 200
+    assert sorted(r.status for r in rows(engine, ProRelation)) == ['active', 'ended']
+    assert [(b.blocker_id, b.blocked_id) for b in rows(engine, CommunityBlock)] == blocks
+    assert pro.get(f'{CLIENTS}/{client}/training').status_code == 200
+
+
+def test_comunidad_never_exposes_relations_or_scopes(client_factory, engine, outbox, flag):
+    from app.models import Notification
+    from tests.test_com import befriend, named, share
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('training', 'progress'))
+    seed_client(engine)
+    friend = named(client_factory, outbox, 'bea')
+    share(friend, 'Bea', display_name='friends')
+    share(ana, 'Ana Ruiz', display_name='friends', bio='friends', streak='friends')
+    with Session(engine) as db:
+        from app.models import CommunityProfile
+        row = db.scalar(select(CommunityProfile).where(CommunityProfile.member_id == uuid.UUID(client)))
+        row.handle = row.handle or 'ana_fit'
+        db.commit()
+        handle = row.handle
+    befriend(friend, ana, handle)
+    assert pro.get(f'{CLIENTS}/{client}/training').status_code == 200
+    assert post(ana, f"{RELATIONS}/{relation['id']}/revoke").status_code == 200
+    invite(ana, 'coach@example.com', ('nutrition',))
+    bodies = [ana.get('/api/community/profile').text, ana.get('/api/community/profile/preview?as=friend').text,
+              ana.get('/api/community/profile/preview?as=public').text, ana.get('/api/community/friends').text,
+              ana.get('/api/notifications').text, ana.get('/api/notifications/unread-count').text,
+              friend.get(f'/api/community/profiles/{handle}').text, friend.get('/api/community/friends').text]
+    for text in bodies:
+        for word in ('scope', 'professional', 'invitation', 'Coach', 'coach@example.com', 'grant', 'audit', 'specialty', 'trainer', 'ended_by'):
+            assert word not in text, (word, text)
+    with Session(engine) as db:
+        groups = {n.group_name for n in db.scalars(select(Notification))}
+    assert groups <= {'social'}
+    assert Notification.__table__.c.group_name is not None
+
+
+def test_the_assistant_never_exposes_relations_or_scopes(client_factory, engine, outbox, flag, monkeypatch, seeded):
+    import json
+    from pathlib import Path
+    import app.ai
+    from app.ai.read_tools import READ_TOOLS
+    from tests.test_ai_chat import Scripted, answer, open_conversation, plan, send
+    monkeypatch.setenv('FITOS_AI_ASSISTANT_ENABLED', 'true')
+    monkeypatch.setenv('FITOS_AI_PROVIDER', 'fake')
+    ana, pro, relation, client = scoped(client_factory, engine, outbox, ('training', 'progress'), pro_email='coach@example.com')
+    assert pro.get(f'{CLIENTS}/{client}/training').status_code == 200
+    assert not [t for t in READ_TOOLS if any(w in t for w in ('relation', 'grant', 'invitation', 'audit', 'professional', 'scope'))]
+    source = '\n'.join(p.read_text() for p in Path(app.ai.__file__).parent.glob('*.py'))
+    for name in ('ProRelation', 'ProGrant', 'ProInvitation', 'ProAuditEvent', 'pro_relations', 'pro_grants'):
+        assert name not in source, name
+    assert not re.search(r'app\.pro\b', source)
+    provider = Scripted(plan(tools=[{'name': 'workout_summary'}]), answer('No tengo datos de quien puede ver tus datos.'))
+    conversation = open_conversation(ana)
+    result = send(ana, conversation, 'Quien puede ver mis datos?', provider)
+    assert result.status_code == 200, result.text
+    seen = json.dumps(provider.calls) + result.text + ana.get(f'/api/ai/conversations/{conversation}').text
+    for word in ('Coach', 'coach@example.com', 'scope_not_granted', 'grants', 'pro_relations', 'invitation_accepted'):
+        assert word not in seen, word
