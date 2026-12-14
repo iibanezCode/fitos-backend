@@ -366,9 +366,3 @@ def professional_ends(db, professional, client_id):
     relation = authorize_client(db, professional, client_id)
     end_relation(db, relation, 'professional')
     return client_body(db, relation)
-
-
-def summary(db, professional, client_id):
-    relation = authorize_client(db, professional, client_id)
-    body = client_body(db, relation)
-    return {'client': {'id': body['id'], 'name': body['name']}, 'scopes': body['scopes']}
