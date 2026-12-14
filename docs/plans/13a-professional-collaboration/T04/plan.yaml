@@ -1,0 +1,75 @@
+schema: 1
+phases:
+- id: accredit
+  goal: Accredit the existing invitation email and demo seed tests against the corrected
+    proposal links
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/mail.py
+  - app/seed_demo.py
+  - tests/test_pro.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_pro.py
+  - tests/test_dem.py
+  test_links:
+  - &id001
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_invitation_email_carries_names_and_a_link_only
+  - &id002
+    repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_seed_links_a_demo_trainer
+verification_parts:
+- case: PRO-041
+  mode: automated
+  tests:
+  - *id001
+- case: PRO-042
+  mode: automated
+  tests:
+  - *id002
+repo: fitos-backend
+task: T04
+proposal: 13a-professional-collaboration
+revision: 708a875a199a5082c9649beb07e5b3430d38f61f
+base: 524e15a04acb9aeb072c71ffea3174118465b85f
+agreement: d240713209d85737c0276ad5156d68dc13c4e98eda602ae54c87a05ee5b99b72
+task_definition:
+  id: T04
+  repo: fitos-backend
+  title: Accredit corrected demo seed verification
+  depends_on:
+  - T03
+  addresses:
+  - T03
+  cases:
+  - PRO-041
+  - PRO-042
+review:
+  reason: Add addressing task to accredit corrected PRO-042 test reference for implemented
+    T03
+  actor: Igor Ibañez
+  proposal_changed: true
+  affected:
+  - task: T04
+    repo: fitos-backend
+    reason: task added in review
+    source: derived
+  decisions:
+  - finding: fitos-web-T02-Fdb3c1bc7fba34a4ca352ac396887e1dc
+    decision: deferred
+  - finding: fitos-web-T02-F00584d74b5a2417abf96d2ddeb909414
+    decision: deferred
+  - finding: fitos-web-T04-F86496036cf03406c9837247951348997
+    decision: deferred
+state: draft
+dependencies:
+  T03:
+    repo: fitos-backend
+    commit: 069bb747ef2e64647fd95b1d05890a1439072aae
+    tested: 0e3098aa92ad9ef7e47bfa5cf8566c375bf11f14
