@@ -758,39 +758,58 @@ def test_the_assistant_never_exposes_relations_or_scopes(client_factory, engine,
 
 def test_the_invitation_email_carries_names_and_a_link_only(client_factory, engine, outbox, flag, pinned, fake_clock, monkeypatch):
     from datetime import date
+    import socket
+    from email import policy
+    from email.parser import BytesParser
     from decimal import Decimal
-    from app import mail
-    from app.models import BodyMeasurement, WorkoutSession
+    from aiosmtpd.controller import Controller
+    from app.mail import SmtpMailer, get_mailer
+    from app.main import app
+    from app.models import BodyMeasurement, NutritionMeal, NutritionEntry, WorkoutSession
     ana = make_member(client_factory, outbox, 'ana@example.com', 'Ana')
     owner = member_id(engine, 'ana@example.com')
-    with Session(engine) as db:  # health data the email must never echo
-        db.add(BodyMeasurement(member_id=uuid.UUID(owner), date=date(2026, 1, 1), weight_kg=Decimal('83.7'), waist_cm=Decimal('91.3')))
-        db.add(WorkoutSession(member_id=uuid.UUID(owner), routine_name='Pierna secreta', started_at=fake_clock.value, finished_at=fake_clock.value))
+    with Session(engine) as db:
+        member = uuid.UUID(owner)
+        db.add(BodyMeasurement(member_id=member, date=date(2026, 1, 1), weight_kg=Decimal('83.7'), waist_cm=Decimal('91.3')))
+        db.add(WorkoutSession(member_id=member, routine_name='Pierna secreta', started_at=fake_clock.value, finished_at=fake_clock.value))
+        meal = NutritionMeal(member_id=member, name='Almuerzo secreto', position=99)
+        db.add(meal)
+        db.flush()
+        db.add(NutritionEntry(member_id=member, meal_id=meal.id, date=date(2026, 1, 1), source='manual',
+                              name='Comida secreta', kcal=Decimal('765.4'), protein=0, carbs=0, fat=0))
         db.commit()
-    result = invite(ana, 'ana.coach@example.com', ('training', 'nutrition'))
-    assert result.status_code == 201, result.text
-    assert len(outbox.invitations) == 1
-    recipient, subject, body = outbox.invitations[0]
-    assert recipient == 'ana.coach@example.com' and 'Ana' in body
-    assert f'{settings.public_url}/invitacion/tok-1' in body
-    assert '08/01/2026' in body  # the clock is 1 January 2026 and an invitation lasts 7 days
-    for secret in ('training', 'nutrition', 'progress', 'scope', '83.7', '91.3', 'Pierna', 'kg', 'ana@example.com'):
-        assert secret not in body + subject, secret
-    # the SMTP mailer sends the very same text to the invited address
-    sent = []
 
     class Catcher:
-        def __init__(self, host, port, timeout=None): pass
-        def __enter__(self): return self
-        def __exit__(self, *exc): return False
-        def send_message(self, message): sent.append(message)
-    monkeypatch.setattr(mail.smtplib, 'SMTP', Catcher)
-    mail.SmtpMailer('mailpit', 1025).send_invitation('ana.coach@example.com', 'Ana', 'tok-1', datetime(2026, 1, 8, tzinfo=timezone.utc))
-    assert len(sent) == 1 and sent[0]['To'] == 'ana.coach@example.com'
-    assert sent[0].get_content().strip() == body
+        def __init__(self): self.messages = []
+        async def handle_DATA(self, server, session, envelope):
+            self.messages.append(envelope)
+            return '250 OK'
+
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        port = sock.getsockname()[1]
+    catcher = Catcher()
+    controller = Controller(catcher, hostname='127.0.0.1', port=port)
+    controller.start()
+    app.dependency_overrides[get_mailer] = lambda: SmtpMailer('127.0.0.1', port)
+    try:
+        result = invite(ana, 'ana.coach@example.com', ('training', 'nutrition'))
+    finally:
+        app.dependency_overrides[get_mailer] = lambda: outbox
+        controller.stop()
+    assert result.status_code == 201, result.text
+    assert len(catcher.messages) == 1
+    envelope = catcher.messages[0]
+    message = BytesParser(policy=policy.default).parsebytes(envelope.content)
+    body, subject = message.get_body(preferencelist=('plain',)).get_content(), str(message['Subject'])
+    assert envelope.rcpt_tos == ['ana.coach@example.com'] and message['To'] == 'ana.coach@example.com'
+    assert 'Ana' in body and f'{settings.public_url}/invitacion/tok-1' in body
+    assert '08/01/2026' in body
+    for secret in ('training', 'nutrition', 'progress', 'scope', '83.7', '91.3', 'Pierna', 'kg', 'ana@example.com', '765.4', 'Comida secreta'):
+        assert secret not in body + subject, secret
     # a refused invitation sends nothing, and a mail failure never undoes a created one
     assert invite(ana, 'ana.coach@example.com').status_code == 409 and invite(ana, 'bad').status_code == 422
-    assert len(outbox.invitations) == 1
+    assert len(outbox.invitations) == 0
 
     def broken(*args): raise OSError('mail catcher down')
     monkeypatch.setattr(outbox, 'send_invitation', broken)
