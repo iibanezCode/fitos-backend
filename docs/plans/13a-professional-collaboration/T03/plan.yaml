@@ -64,7 +64,7 @@ task_definition:
   - PRO-041
   - PRO-042
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -121,4 +121,74 @@ phase_reviews:
     fingerprint: 1008d33dd7f478cc0061209749649fba338a0e77afb9f6c33ece581ba85e8a82
     review: *id001
 markdown_sha256: b13a5da1fd888020091a8a6280de38bcdc35d0b7cf1ef9be36a64e9baa9b0e3c
-completed_phases: []
+completed_phases:
+- invitation_email
+- demo_seed
+plan_check:
+  tested: 0e3098aa92ad9ef7e47bfa5cf8566c375bf11f14
+  markdown_sha256: b13a5da1fd888020091a8a6280de38bcdc35d0b7cf1ef9be36a64e9baa9b0e3c
+  review:
+    examined:
+    - git diff ec7270d..0e3098a in app/mail.py, app/pro/collaboration.py, app/pro/service.py,
+      app/seed_demo.py, tests/test_pro.py, tests/test_dem.py
+    - reviewed plan.md phases invitation_email and demo_seed
+    - suite attempt ade026444d5e40aa junit report
+    evidence:
+    - 'invitation_email: Mailer.send_invitation on SmtpMailer and Outbox with shared
+      invitation_text using settings.public_url/invitacion/{token}, route sends after
+      commit and swallows failures; test_the_invitation_email_carries_names_and_a_link_only
+      asserts recipient, name, link, expiry and absence of scopes and health values'
+    - 'demo_seed: seed_professional gated by settings.professional_enabled, per-piece
+      idempotent, all accounts in demo.fitos.local; test_the_demo_seed_links_a_demo_trainer
+      asserts dump equality on a second run, one trainer, active relation with training+progress,
+      one pending invitation, single email, reset'
+    - 'full backend suite run by the implementer in the task worktree: 643 passed'
+    conclusion: Both phases are implemented as planned with their linked tests passing;
+      no missing work and no persisted-data change.
+tested: 0e3098aa92ad9ef7e47bfa5cf8566c375bf11f14
+configuration_specs_sha: 85e533ab0355d9bc707d5a44fde610af973e4e80
+local_attempts:
+- attempt: ade026444d5e40aa
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest -n 4 --dist loadfile --junitxml=artifacts/backend-tests.xml
+        ${DSDD_SELECTED_FILES:-}
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+      select:
+        mapper: pytest-module
+        guard:
+        - tests/test_*openapi*.py
+        - tests/test_*contract*.py
+        - tests/test_dem.py
+        - tests/test_*security*.py
+    candidates:
+      fitos-backend: 0e3098aa92ad9ef7e47bfa5cf8566c375bf11f14
+    contracts:
+      contracts: {}
+      points:
+        PRO-041/task-part: 88d257989f5f57518327f802d6e7ad543a8cb78634a67478e9a5a26a503c7734
+        PRO-042/task-part: b325e63e16e5bec719744676c5d0776d4f64133c4760bd023fc1ec1fd561836d
+        TASK/phase-invitation_email: 9a1e63db34477059aeb9f51b0bd6ec0110a38519a1d6a08c012920eb5fb83ae8
+        TASK/phase-demo_seed: d590bcab8e33cdce517751cf7a3db60e066405e36ba961ffb0c27368f0a59c82
+    environment: {}
+  reports:
+    junit-0.xml: ac42a01920d91b0122e11bad3963d1ab7b57b170bc26aa4c8efe3e091c2db231
+  log: af770712347498adc00f3acc6b6fc285278fef39262d2d722118a340684c6fb4
+  specs_sha: 85e533ab0355d9bc707d5a44fde610af973e4e80
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-13a-professional-collaboration-T03-fitos-backend/b92192f7a84e72e31358592a86bb021fd296c24c462f71c5df1eeee406c0d488/ade026444d5e40aa
