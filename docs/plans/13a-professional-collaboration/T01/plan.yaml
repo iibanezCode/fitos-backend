@@ -39,9 +39,13 @@ phases:
   - app/seed_demo.py
   - tests/test_migrations.py
   - tests/test_dem.py
+  - tests/test_car.py
+  - tests/test_exc.py
   tests:
   - tests/test_migrations.py
   - tests/test_dem.py
+  - tests/test_car.py
+  - tests/test_exc.py
   test_links:
   - repo: fitos-backend
     suite: default
@@ -352,50 +356,77 @@ task_definition:
   - PRO-020
   - PRO-029
 review: {}
-state: implementing
+state: planned
 dependencies: {}
 independent_review: &id001
   examined:
-  - plan.yaml phases and test_links
-  - plan.md shared context, decisions and phase sections
-  - propose.yaml frozen test names
-  - contracts/professional-api.md and delta_PRO.md
-  - pinned fitos-backend tests/test_dem.py, tests/test_migrations.py, tests/test_auth_contract.py,
-    app/auth/deps.py at 53ddac4
+  - plan.yaml and plan.md phases (contract, schema, flag_and_accounts, invitations,
+    relations, authorization_audit)
+  - frozen case titles via show.py for T01
+  - pinned fitos-backend code at 535136e (tests/test_car.py, tests/test_exc.py, tests/test_migrations.py,
+    tests/test_dem.py, tests/test_auth_contract.py, alembic/versions)
   evidence:
-  - All 19 assigned cases have a verification_parts entry and a test_link whose classname
-    and name match the frozen names in propose.yaml exactly; the contract test name
-    exists at the pinned base.
-  - The schema phase declares changes_data with previous state, transformation, downgrade
-    behaviour and the existing-data test test_professional_collaboration_migration_keeps_existing_data;
-    head 0022_body_goal and test_reset_covers_every_table_with_a_member_id exist at
-    the base.
-  - 'Phase ordering: PRO-005/006/009 placed after accept exists, PRO-016/017 use GET
-    /pro/clients built in invitations, PRO-019/020/029 and PRO-001 in the last phase
-    where summary, authorize_client and audit list exist; record_event is built before
-    its audited tests; no test depends on a later phase.'
-  - Decisions 1-7, 11-14 are consistent with the contract route table, error codes
-    and check order.
-  conclusion: The plan covers the reviewed scope with correct ordering, exact frozen
-    test names and a declared persisted-data change with an existing-data test.
+  - verification_parts lists PRO-001..009, 011..017, 019, 020, 029 (19 cases) each
+    with one tests.test_pro test whose name is the slug of the frozen title; every
+    name also appears in a phase test_links
+  - schema phase has changes_data true with previous_states, transformation (server
+    default member, nullable specialty, four empty tables, partial unique indexes,
+    guarded downgrade) and test_professional_collaboration_migration_keeps_existing_data
+    linked
+  - git show 535136e:tests/test_car.py line 67 and tests/test_exc.py line 50 assert
+    script.get_heads() == ['0022_body_goal'] after upgrade head, so both must move
+    to 0023; plan.yaml schema paths/tests and plan.md Phase schema now include both
+    files
+  - tests/test_dem.py has test_reset_covers_every_table_with_a_member_id (line 205)
+    and tests/test_auth_contract.py has test_contract_copies_match_the_lock (line
+    10), matching the links
+  - phase order contract -> schema -> flag_and_accounts -> invitations -> relations
+    -> authorization_audit with consistent review_depends_on; plan.md has a section
+    per phase id
+  conclusion: The plan covers the assigned cases and the data change; no real plan
+    defects.
 phase_reviews:
   contract:
     fingerprint: 3ff3463b441272e784be4eb9bb70186da064b79fd891d2bd748fc3c8f7d866dc
-    review: *id001
+    review:
+      examined:
+      - plan.yaml phases and test_links
+      - plan.md shared context, decisions and phase sections
+      - propose.yaml frozen test names
+      - contracts/professional-api.md and delta_PRO.md
+      - pinned fitos-backend tests/test_dem.py, tests/test_migrations.py, tests/test_auth_contract.py,
+        app/auth/deps.py at 53ddac4
+      evidence:
+      - All 19 assigned cases have a verification_parts entry and a test_link whose
+        classname and name match the frozen names in propose.yaml exactly; the contract
+        test name exists at the pinned base.
+      - The schema phase declares changes_data with previous state, transformation,
+        downgrade behaviour and the existing-data test test_professional_collaboration_migration_keeps_existing_data;
+        head 0022_body_goal and test_reset_covers_every_table_with_a_member_id exist
+        at the base.
+      - 'Phase ordering: PRO-005/006/009 placed after accept exists, PRO-016/017 use
+        GET /pro/clients built in invitations, PRO-019/020/029 and PRO-001 in the
+        last phase where summary, authorize_client and audit list exist; record_event
+        is built before its audited tests; no test depends on a later phase.'
+      - Decisions 1-7, 11-14 are consistent with the contract route table, error codes
+        and check order.
+      conclusion: The plan covers the reviewed scope with correct ordering, exact
+        frozen test names and a declared persisted-data change with an existing-data
+        test.
   schema:
-    fingerprint: 03cc1e3614ecc40cb4eb5ae2a660d18024b83af4464e7d33c31537a5846131cc
+    fingerprint: 2504d646588e6650d4a4d6e162640b9054e38d5cbd660caa53649a9f5d62e0ef
     review: *id001
   flag_and_accounts:
-    fingerprint: 893ff50bd179cd9bc22389ce3cd36fb90ecbd516e5af6cef6cbbf22fc3913b82
+    fingerprint: 51f5cc631a6b321ef3ec816a6587195416033b10941c7071496c437f255ce281
     review: *id001
   invitations:
-    fingerprint: 69702e3c0981b0d2457d64df22a7fc4233dfeac76ce71525987f7ee510d783cb
+    fingerprint: 0e729509ffa5b42d29f7113f173d03dd9f9bdf0e395bab35a1127fd9ecd78c44
     review: *id001
   relations:
-    fingerprint: 87fc1d0f53ca484103fa0e334bd31bb31176ae7289b8820e484e789e00e36694
+    fingerprint: 17e086d2971ca5b20a499fd7701000985c0ae2e9b4280c6e03ca14c31002fb91
     review: *id001
   authorization_audit:
-    fingerprint: 6843da34b5a1ae51164136e666357542e0ad1d080b3643175116009b24bbb58d
+    fingerprint: 4b7ee617d269313b4d3ad86fd07401851917d80932a2005a07cf6c67870a709f
     review: *id001
-markdown_sha256: e39532719400c34816c29ded3ea086b757e27d8d4bedc0e4ada61a5ce7036541
+markdown_sha256: f76557b88acfa6021d8602ce8db702ec8b790433da4e498527e836b74dc5bb57
 completed_phases: []
