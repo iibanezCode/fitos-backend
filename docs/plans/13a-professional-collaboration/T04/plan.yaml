@@ -67,9 +67,38 @@ review:
     decision: deferred
   - finding: fitos-web-T04-F86496036cf03406c9837247951348997
     decision: deferred
-state: draft
+state: planned
 dependencies:
   T03:
     repo: fitos-backend
     commit: 069bb747ef2e64647fd95b1d05890a1439072aae
     tested: 0e3098aa92ad9ef7e47bfa5cf8566c375bf11f14
+independent_review: &id003
+  examined:
+  - accredit phase and verification links
+  - pinned proposal cases PRO-041 and PRO-042 and T04 review scope
+  - pinned backend email and seed implementation and linked tests
+  evidence:
+  - The proposal at 708a875a199a5082c9649beb07e5b3430d38f61f requires a local catcher
+    message without health data for PRO-041, and one trainer, active relation, training
+    and progress grants, one pending invitation and unchanged second seed run for
+    PRO-042.
+  - The pinned test at 524e15a04acb9aeb072c71ffea3174118465b85f uses an in-memory
+    Outbox and separately mocked SMTP; the revised plan adds an HTTP invitation through
+    SmtpMailer to an ephemeral local SMTP catcher, a distinct nutrition value, and
+    delivered-message assertions, while preserving existing refusal and failure checks.
+  - The pinned demo test checks the trainer, active relation, grants, pending invitation
+    and equal database dumps across the second run. The plan links both tests and
+    calls for running them.
+  - The plan limits the change to test code and declares no persisted-data changes.
+    Existing seed and mail behavior was inspected; this is not an exhaustive audit
+    of unrelated persistence. Deferred contract findings remain outside the selected
+    phase.
+  conclusion: The revised plan covers the reviewed case scope and addresses the identified
+    verification gaps, subject to successful implementation and execution.
+phase_reviews:
+  accredit:
+    fingerprint: 2c395d33f9df10913682e44646f3f41fd85b015d35e274f47621ed5337128a1f
+    review: *id003
+markdown_sha256: 794849735673301c3f62d970c27d353d4f6d93611b0d818d99e613a6d7202741
+completed_phases: []
