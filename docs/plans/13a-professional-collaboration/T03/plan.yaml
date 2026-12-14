@@ -1,0 +1,124 @@
+schema: 1
+phases:
+- id: invitation_email
+  goal: Send the invitation email through the existing mail path with names and a
+    link only
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - app/mail.py
+  - app/pro/collaboration.py
+  - app/pro/service.py
+  - tests/test_pro.py
+  tests:
+  - tests/test_pro.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_invitation_email_carries_names_and_a_link_only
+- id: demo_seed
+  goal: Seed a demo trainer, its active relation with training and progress grants
+    and one pending invitation, idempotently and only while the flag is on
+  review_depends_on:
+  - invitation_email
+  changes_data: false
+  paths:
+  - app/seed_demo.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_dem.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_seed_links_a_demo_trainer
+verification_parts:
+- case: PRO-041
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_invitation_email_carries_names_and_a_link_only
+- case: PRO-042
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_the_demo_seed_links_a_demo_trainer
+repo: fitos-backend
+task: T03
+proposal: 13a-professional-collaboration
+revision: 4f17a5cd25e44fd2bfbbfbbf0894cbd096d3b884
+base: ec7270d934160c82a04cf5d38407931fc301c849
+agreement: f0c032aeeb3bc32322a9575bc2ba13fb60d115774c4fd1805b0343f2172132d5
+task_definition:
+  id: T03
+  repo: fitos-backend
+  title: Demo seed and invitation email
+  depends_on:
+  - T01
+  cases:
+  - PRO-041
+  - PRO-042
+review: {}
+state: planned
+dependencies:
+  T01:
+    repo: fitos-backend
+    commit: b6440eeb7d946ef7bbc4464f8724667687119372
+    tested: 0797057abfb4910e36ee93b419dee85e6e0391ff
+independent_review: &id001
+  examined:
+  - plan.yaml phases invitation_email and demo_seed, verification_parts, test_links
+  - plan.md decisions and phase sections
+  - delta_PRO.md PRO-R11, PRO-041, PRO-042
+  - app/mail.py (Mailer protocol, SmtpMailer, Outbox, get_mailer)
+  - app/pro/service.py create_invitation and app/pro/collaboration.py router
+  - app/seed_demo.py (seed, reset, main) and app/models.py pro tables
+  - request findings from fitos-web T02 (link path /invitacion/{token})
+  evidence:
+  - 'PRO-041 requires one email to the invited address naming the member with link
+    and expiry and no scope or health value: phase invitation_email adds send_invitation
+    to Mailer/SmtpMailer/Outbox, calls it after commit in the router, and its test
+    checks names, link, expiry, absence of scopes and health values, 409/422 sending
+    nothing, and mailer failure not undoing the invitation. Paths cover app/mail.py,
+    collaboration.py, service.py, tests/test_pro.py; today the router discards the
+    token (_token), so the collaboration.py and service.py changes are necessary and
+    listed.'
+  - The link {public_url}/invitacion/{token} matches the web T02 finding about the
+    unfrozen link path.
+  - 'PRO-042 requires with the flag on and two runs: one trainer, active relation
+    with training and progress, exactly one pending invitation, second run adds nothing:
+    phase demo_seed makes each piece idempotent, covers the seed run twice with dump
+    equality, and flag-off adds nothing. Paths app/seed_demo.py and tests/test_dem.py
+    suffice; review_depends_on invitation_email is right since the seed reuses the
+    email.'
+  - 'No persisted-data change: seed only inserts Member, ProInvitation, ProRelation,
+    ProGrant and ProAuditEvent rows into existing tables (models.py already defines
+    them from T01); no migration, no transformation of existing rows; changes_data
+    false is correct. Seeding an existing demo member only adds missing professional
+    rows when the flag turns on.'
+  - 'Reset safety: reset() already deletes ProAuditEvent, ProGrant, ProRelation and
+    ProInvitation by member or professional id before Member, and selects members
+    by email LIKE %@demo.fitos.local; the trainer entrenador@demo.fitos.local and
+    the pending invitation address invitado@demo.fitos.local stay in the demo domain,
+    so reset removes them with no FK leftovers and touches no non-demo data. The plan
+    also tests reset replacement without leftovers.'
+  - 'Mail failures: seed sends after commit and only warns on failure; a second run
+    sends nothing; the plan keeps Mailer protocol additions compatible with existing
+    Outbox-based tests.'
+  conclusion: 'The plan covers PRO-041 and PRO-042 with sufficient phases, paths and
+    linked automated tests, declares no data change (confirmed: only inserts into
+    existing tables), and the demo reset removes all new rows safely. No findings.'
+phase_reviews:
+  invitation_email:
+    fingerprint: 6a14d5b629f076857ca02a48942846e8170f39df2ee3f5e99e2facc7be5aa3d5
+    review: *id001
+  demo_seed:
+    fingerprint: 1008d33dd7f478cc0061209749649fba338a0e77afb9f6c33ece581ba85e8a82
+    review: *id001
+markdown_sha256: b13a5da1fd888020091a8a6280de38bcdc35d0b7cf1ef9be36a64e9baa9b0e3c
+completed_phases: []
