@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.auth.deps import current_member
 from app.db import get_db
+from app.mail import get_mailer
 from app.pro import service
 from app.pro.gate import gate
 from app.pro.schemas import InvitationBody, ScopesBody
@@ -11,8 +12,10 @@ router = APIRouter(prefix='/api/collaboration', tags=['collaboration'], dependen
 
 
 @router.post('/invitations', status_code=201)
-def create_invitation(data: InvitationBody, member=Depends(current_member), db: Session = Depends(get_db)):
-    row, _token = service.create_invitation(db, member, data.email, data.scopes)
+def create_invitation(data: InvitationBody, member=Depends(current_member), db: Session = Depends(get_db),
+                      mailer=Depends(get_mailer)):
+    row, token = service.create_invitation(db, member, data.email, data.scopes)
+    service.send_invitation(mailer, member, row, token)
     return service.invitation_body(row)
 
 

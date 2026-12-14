@@ -119,6 +119,18 @@ def create_invitation(db, member, email, scopes):
     return row, token
 
 
+def send_invitation(mailer, member, invitation, token):
+    """Email the invited address after the invitation is stored; a failed send never undoes it.
+
+    The message carries the member's name, the link and the expiry date only.
+    """
+    try:
+        mailer.send_invitation(invitation.email, member.display_name or NO_NAME, token, clock.aware(invitation.expires_at))
+    except Exception:
+        return False
+    return True
+
+
 def list_invitations(db, member):
     sweep(db); db.commit()
     rows = db.scalars(select(ProInvitation).where(ProInvitation.member_id == member.id)

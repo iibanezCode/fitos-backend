@@ -569,3 +569,60 @@ def test_reset_removes_the_cardio_data_of_the_demo_member_only(engine, seeded, f
         if any(fk.column.table.name in ('workout_sessions', 'routines') for fk in table.foreign_keys):
             model = next(m for m in Base.registry.mappers if m.local_table is table).class_.__name__
             assert f'delete({model})' in source, table.name
+
+
+def test_the_demo_seed_links_a_demo_trainer(engine, seeded, fake_clock, allow, monkeypatch):
+    from app import mail
+    from app.pro import service as pro_service
+    box = mail.Outbox()
+    monkeypatch.setattr(mail, 'mailer', box)
+    monkeypatch.setattr(settings, 'professional_enabled', True)
+    monkeypatch.setattr(settings, 'public_url', 'http://fitos.test')
+    assert run_seed(engine) == 0
+    after_first = dump(engine)
+    assert run_seed(engine) == 0
+    assert dump(engine) == after_first  # the second run adds nothing, not even a token hash
+    assert len(box.invitations) == 1
+    recipient, _, body = box.invitations[0]
+    with DBSession(engine) as db:
+        demo = db.scalar(select(Member).where(Member.email == seed_demo.DEMO_EMAIL))
+        trainers = list(db.scalars(select(Member).where(Member.account_type == 'professional')))
+        assert len(trainers) == 1 and trainers[0].email.endswith('@' + seed_demo.DEMO_DOMAIN)
+        relations = list(db.scalars(select(ProRelation).where(ProRelation.member_id == demo.id)))
+        assert len(relations) == 1 and relations[0].status == 'active' and relations[0].professional_id == trainers[0].id
+        assert pro_service.grants_of(db, relations[0]) == ['training', 'progress']
+        pending = list(db.scalars(select(ProInvitation).where(ProInvitation.member_id == demo.id, ProInvitation.status == 'pending')))
+        assert len(pending) == 1 and pending[0].email == recipient
+        token = body.split('/invitacion/')[1].split()[0]
+        assert pending[0].token_hash == pro_service.tokens.hash_token(token)
+    assert demo.display_name in body and 'http://fitos.test/invitacion/' in body
+    for secret in ('training', 'nutrition', 'progress', 'kg'):
+        assert secret not in body
+    # reset removes the trainer, the relation and the invitations together with the demo member
+    assert run_seed(engine, '--reset') == 0
+    with DBSession(engine) as db:
+        assert len(list(db.scalars(select(Member).where(Member.account_type == 'professional')))) == 1
+        assert db.scalar(select(func.count()).select_from(ProRelation)) == 1
+        assert db.scalar(select(func.count()).select_from(ProInvitation)) == 2
+        assert db.scalar(select(func.count()).select_from(Member).where(Member.email.like('%@demo.fitos.local'))) == 2
+    assert len(box.invitations) == 2
+
+
+def test_the_demo_seed_adds_no_professional_data_while_the_flag_is_off(engine, seeded, fake_clock, allow, monkeypatch):
+    from app import mail
+    box = mail.Outbox()
+    monkeypatch.setattr(mail, 'mailer', box)
+    assert settings.professional_enabled is False
+    assert run_seed(engine) == 0
+    with DBSession(engine) as db:
+        assert db.scalar(select(func.count()).select_from(Member)) == 1
+        for model in (ProRelation, ProGrant, ProInvitation, ProAuditEvent):
+            assert db.scalar(select(func.count()).select_from(model)) == 0
+    assert box.invitations == []
+    # turning the flag on later completes the existing demo member without touching its data
+    monkeypatch.setattr(settings, 'professional_enabled', True)
+    before = dump(engine)
+    assert run_seed(engine) == 0
+    after = dump(engine)
+    assert {k for k in after if after[k] != before[k]} == {'members', 'pro_relations', 'pro_grants', 'pro_invitations', 'pro_audit_events'}
+    assert len(box.invitations) == 1

@@ -754,3 +754,45 @@ def test_the_assistant_never_exposes_relations_or_scopes(client_factory, engine,
     seen = json.dumps(provider.calls) + result.text + ana.get(f'/api/ai/conversations/{conversation}').text
     for word in ('Coach', 'coach@example.com', 'scope_not_granted', 'grants', 'pro_relations', 'invitation_accepted'):
         assert word not in seen, word
+
+
+def test_the_invitation_email_carries_names_and_a_link_only(client_factory, engine, outbox, flag, pinned, fake_clock, monkeypatch):
+    from datetime import date
+    from decimal import Decimal
+    from app import mail
+    from app.models import BodyMeasurement, WorkoutSession
+    ana = make_member(client_factory, outbox, 'ana@example.com', 'Ana')
+    owner = member_id(engine, 'ana@example.com')
+    with Session(engine) as db:  # health data the email must never echo
+        db.add(BodyMeasurement(member_id=uuid.UUID(owner), date=date(2026, 1, 1), weight_kg=Decimal('83.7'), waist_cm=Decimal('91.3')))
+        db.add(WorkoutSession(member_id=uuid.UUID(owner), routine_name='Pierna secreta', started_at=fake_clock.value, finished_at=fake_clock.value))
+        db.commit()
+    result = invite(ana, 'ana.coach@example.com', ('training', 'nutrition'))
+    assert result.status_code == 201, result.text
+    assert len(outbox.invitations) == 1
+    recipient, subject, body = outbox.invitations[0]
+    assert recipient == 'ana.coach@example.com' and 'Ana' in body
+    assert f'{settings.public_url}/invitacion/tok-1' in body
+    assert '08/01/2026' in body  # the clock is 1 January 2026 and an invitation lasts 7 days
+    for secret in ('training', 'nutrition', 'progress', 'scope', '83.7', '91.3', 'Pierna', 'kg', 'ana@example.com'):
+        assert secret not in body + subject, secret
+    # the SMTP mailer sends the very same text to the invited address
+    sent = []
+
+    class Catcher:
+        def __init__(self, host, port, timeout=None): pass
+        def __enter__(self): return self
+        def __exit__(self, *exc): return False
+        def send_message(self, message): sent.append(message)
+    monkeypatch.setattr(mail.smtplib, 'SMTP', Catcher)
+    mail.SmtpMailer('mailpit', 1025).send_invitation('ana.coach@example.com', 'Ana', 'tok-1', datetime(2026, 1, 8, tzinfo=timezone.utc))
+    assert len(sent) == 1 and sent[0]['To'] == 'ana.coach@example.com'
+    assert sent[0].get_content().strip() == body
+    # a refused invitation sends nothing, and a mail failure never undoes a created one
+    assert invite(ana, 'ana.coach@example.com').status_code == 409 and invite(ana, 'bad').status_code == 422
+    assert len(outbox.invitations) == 1
+
+    def broken(*args): raise OSError('mail catcher down')
+    monkeypatch.setattr(outbox, 'send_invitation', broken)
+    assert invite(ana, 'other@example.com').status_code == 201
+    assert count(engine, ProInvitation) == 2

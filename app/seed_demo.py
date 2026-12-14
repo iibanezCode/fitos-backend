@@ -15,6 +15,7 @@ from uuid import uuid5
 from sqlalchemy import delete, select
 
 from app import clock
+from app.config import settings
 from app.models import (
     AiAction, AiConversation, AiMessage, BodyGoal, BodyMeasurement, CommunityBlock, CommunityProfile, CommunityReport, EmailToken, FriendRequest, Friendship, Member, Notification, NutritionEntry, NutritionFood,
     NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget, Routine,
@@ -27,6 +28,8 @@ from app.nutrition.meals import DEFAULTS as MEAL_NAMES
 from app.nutrition.recipes import recipe_items
 from app.progress.service import local_zone
 from app.routines.snapshot import start_from_routine
+from app.pro import rules as pro_rules, service as pro_service
+from app.security import tokens
 from app.security.passwords import hash_password
 from app.workouts.service import default_name, ordered_exercises, ordered_sets
 
@@ -35,6 +38,11 @@ DEMO_DOMAIN = 'demo.fitos.local'
 DEMO_EMAIL = f'demo@{DEMO_DOMAIN}'
 DEMO_PASSWORD = 'FitOS-Demo-2026!'
 DEMO_DISPLAY_NAME = 'Álex Demo'
+TRAINER_EMAIL = f'entrenador@{DEMO_DOMAIN}'
+TRAINER_NAME = 'Coach Demo'
+TRAINER_SCOPES = ['training', 'progress']
+PENDING_EMAIL = f'invitado@{DEMO_DOMAIN}'
+PENDING_SCOPES = ['nutrition']
 
 
 def allowed(environ=None):
@@ -320,9 +328,57 @@ def seed_nutrition(db, member, today):
     db.flush()
 
 
-def seed(db, today=None):
-    """Create the demo member and its data unless it already exists. Returns True if created."""
-    if db.scalar(select(Member).where(Member.email == DEMO_EMAIL)):
+def seed_professional(db, member, outbox):
+    """While the professional flag is on: a demo trainer with an active relation granted training and
+    progress, and one pending invitation. Each piece is added only if missing, so a rerun adds nothing.
+
+    Every account uses DEMO_DOMAIN, so ``reset`` removes it. A new pending invitation appends the arguments
+    of its email to ``outbox``; the caller sends it once the data is committed.
+    """
+    if not settings.professional_enabled:
+        return
+    now = clock.now()
+    trainer = db.scalar(select(Member).where(Member.email == TRAINER_EMAIL))
+    if trainer is None:
+        trainer = Member(email=TRAINER_EMAIL, password_hash=hash_password(DEMO_PASSWORD), email_verified_at=now,
+                         display_name=TRAINER_NAME, account_type='professional', specialty='trainer')
+        db.add(trainer)
+        db.flush()
+    if db.scalar(select(ProRelation.id).where(ProRelation.member_id == member.id, ProRelation.professional_id == trainer.id)) is None:
+        accepted = ProInvitation(member_id=member.id, email=TRAINER_EMAIL, scopes=TRAINER_SCOPES, status='accepted',
+                                 token_hash=tokens.hash_token(pro_service.new_token()), created_at=now,
+                                 expires_at=now + timedelta(days=pro_rules.INVITATION_DAYS), resolved_at=now,
+                                 professional_id=trainer.id)
+        db.add(accepted)
+        db.flush()
+        relation = ProRelation(member_id=member.id, professional_id=trainer.id, invitation_id=accepted.id,
+                               status='active', started_at=now)
+        db.add(relation)
+        db.flush()
+        db.add_all(ProGrant(relation_id=relation.id, scope=scope) for scope in TRAINER_SCOPES)
+        pro_service.record_event(db, member.id, 'invitation_accepted', TRAINER_NAME, trainer.id)
+    if db.scalar(select(ProInvitation.id).where(ProInvitation.member_id == member.id, ProInvitation.email == PENDING_EMAIL,
+                                                 ProInvitation.status == 'pending')) is None:
+        token = pro_service.new_token()
+        pending = ProInvitation(member_id=member.id, email=PENDING_EMAIL, scopes=PENDING_SCOPES, status='pending',
+                                token_hash=tokens.hash_token(token), created_at=now,
+                                expires_at=now + timedelta(days=pro_rules.INVITATION_DAYS))
+        db.add(pending)
+        pro_service.record_event(db, member.id, 'invitation_created', PENDING_EMAIL)
+        db.flush()
+        outbox.append((PENDING_EMAIL, member.display_name, token, clock.aware(pending.expires_at)))
+
+
+def seed(db, today=None, outbox=None):
+    """Create the demo member and its data unless it already exists. Returns True if created.
+
+    With the professional flag on the demo trainer, its relation and the pending invitation are completed
+    either way; the emails still to send are appended to ``outbox``.
+    """
+    outbox = [] if outbox is None else outbox
+    existing = db.scalar(select(Member).where(Member.email == DEMO_EMAIL))
+    if existing:
+        seed_professional(db, existing, outbox)
         return False
     member = seed_member(db)
     # "Today" is the member's local date (Europe/Madrid by default), like the app's nutrition day.
@@ -332,6 +388,7 @@ def seed(db, today=None):
     seed_cardio(db, member, today)
     seed_progress(db, member, today)
     seed_nutrition(db, member, today)
+    seed_professional(db, member, outbox)
     return True
 
 
@@ -401,11 +458,19 @@ def main(argv=None, session_factory=None):
         try:
             if args.reset:
                 print(f'Removed {reset(db)} demo member(s).')
-            print('Demo member created.' if seed(db) else 'Demo member already present; nothing changed.')
+            outbox = []
+            print('Demo member created.' if seed(db, outbox=outbox) else 'Demo member already present; nothing changed.')
             db.commit()
         except Exception:
             db.rollback()
             raise
+    if outbox:
+        from app.mail import get_mailer
+        for recipient, name, token, expires_at in outbox:
+            try:
+                get_mailer().send_invitation(recipient, name, token, expires_at)
+            except Exception as error:  # the mail catcher may be down; the seeded data stays
+                print(f'Invitation email to {recipient} not sent: {error}', file=sys.stderr)
     return 0
 
 
