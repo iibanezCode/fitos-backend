@@ -356,7 +356,7 @@ task_definition:
   - PRO-020
   - PRO-029
 review: {}
-state: implementing
+state: implemented
 dependencies: {}
 independent_review: &id001
   examined:
@@ -429,4 +429,126 @@ phase_reviews:
     fingerprint: 4b7ee617d269313b4d3ad86fd07401851917d80932a2005a07cf6c67870a709f
     review: *id001
 markdown_sha256: f76557b88acfa6021d8602ce8db702ec8b790433da4e498527e836b74dc5bb57
-completed_phases: []
+completed_phases:
+- contract
+- schema
+- flag_and_accounts
+- invitations
+- relations
+- authorization_audit
+plan_check:
+  tested: 0797057abfb4910e36ee93b419dee85e6e0391ff
+  markdown_sha256: f76557b88acfa6021d8602ce8db702ec8b790433da4e498527e836b74dc5bb57
+  review:
+    examined:
+    - plan.md phases contract, schema, flag_and_accounts, invitations, relations,
+      authorization_audit
+    - changed_paths of tested commit 0797057 against base 53ddac4
+    - app/pro/*.py, migration 0023, app/models.py, app/auth/deps.py, app/seed_demo.py,
+      tests/test_pro.py, tests/test_migrations.py, tests/test_dem.py, tests/test_car.py,
+      tests/test_exc.py
+    - suite attempt f93cdf96a9df4ce2 (linked files tests/test_auth_contract.py, test_dem.py,
+      test_migrations.py, test_pro.py)
+    evidence:
+    - Contract copy and lock added at revision 0153e45 with the frozen sha256; test_contract_copies_match_the_lock
+      covers it
+    - Migration 0023 adds members.account_type (server default member) and specialty,
+      creates four empty tables and two partial unique indexes; test_professional_collaboration_migration_keeps_existing_data
+      upgrades an existing 0022 database, checks rows unchanged, indexes, guarded
+      downgrade and re-upgrade
+    - Router-level gate dependency runs first on /api/collaboration and /api/pro;
+      the PRO-001 test calls all 16 routes as member, professional and anonymous with
+      the flag off and asserts identical 404 bodies and zero rows
+    - Invitation, signup, accept/decline, scope change, end by member and professional,
+      cap of 20, per-request authorize_client, record_event and the paginated audit
+      list are present with one test per case using the exact frozen names (19 tests
+      plus a professional-session test); the full suite ran 627 passed locally including
+      tests/test_car.py and tests/test_exc.py head assertions updated as the plan
+      declares
+    - Decisions 8, 9, 10 (comma-joined grants_changed scope, POST /pro/clients/{id}/end,
+      id in by-token body) are implemented as planned and recorded as findings separately
+    conclusion: All plan phases and their linked tests are implemented; no missing
+      work found.
+tested: 0797057abfb4910e36ee93b419dee85e6e0391ff
+configuration_specs_sha: 85e533ab0355d9bc707d5a44fde610af973e4e80
+local_attempts:
+- attempt: f93cdf96a9df4ce2
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest -n 4 --dist loadfile --junitxml=artifacts/backend-tests.xml
+        ${DSDD_SELECTED_FILES:-}
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+      select:
+        mapper: pytest-module
+        guard:
+        - tests/test_*openapi*.py
+        - tests/test_*contract*.py
+        - tests/test_dem.py
+        - tests/test_*security*.py
+    candidates:
+      fitos-backend: 0797057abfb4910e36ee93b419dee85e6e0391ff
+    contracts:
+      contracts:
+        professional-api:
+          path: professional-api.md
+          revision: 0153e45028cd06ca91dd3faa0d20187c9ac0e0d0
+          sha256: bf390a1efdedcfef7f2de47c1b7503ab80639bcd4cec34fb1096b2e24a1d6590
+      points:
+        PRO-001/task-part: a27c485ca4c0eceb3628abf1eb9a7842c9fea4815b63215fb11083d6d581ade2
+        PRO-002/task-part: 743d4d5e6a5656f6622abb6949ca4664a932cfbbd172e5760343ded502cafa1e
+        PRO-003/task-part: 8457a93fbd157fc93a324a4511bbc01db222010ec7204bac2daf2b96cc7ada44
+        PRO-004/task-part: 4a4071d9ee668230363773009cb7f272598fe5ce209f5ec6f38558185e5887b1
+        PRO-005/task-part: f074f5f869b49d8a76ccf7b7082a66ec390afbfaf892ce682884413036bd22cf
+        PRO-006/task-part: 267443b2bbf83575c2a85480df13bc3cbb296f8535392b60b78e6778608286c1
+        PRO-007/task-part: e727af8748f601cbb26dcf1b259900f8a0ec260e58dc187275ad3cde2123f5b6
+        PRO-008/task-part: ba80dce99798d8582160e83a78cd5bc76a717223bd726f080a2706071e92b472
+        PRO-009/task-part: 5e1a58fe6672e7bbf057c4fbbb98b6b150b06b4fea0d85444b2757dd440decb6
+        PRO-011/task-part: 3e6268b64b1ea0e2590eb44a00c912e87a078baf32756c5e3647c1d86e79b0bb
+        PRO-012/task-part: f02edef579d59436556434fd112ebadb8283a56184d067d036eb509080d2fc59
+        PRO-013/task-part: 994c3420da406c6ddaea090d873af8470f14b60825328deb2423aa21af8f1ac2
+        PRO-014/task-part: c0efd120d09e3eb56835bb30db2768142fe402f127183a67e67943c2221d10df
+        PRO-015/task-part: d2f57602050f79ef7679598041183e206a51a81919b1559dde4f282c66a06415
+        PRO-016/task-part: fd7c8726f7fa47f09ce4a4fba8c146b2f06b832848044014e31aca58c9e5345f
+        PRO-017/task-part: 08901017515cc96580748450f81e6cb1a054bdf50405474c6d345c03fffa0ccc
+        PRO-019/task-part: 73c0ee2d6e4b6f800b378618ef2357e54a4b484ba3c5357966443180e992fb15
+        PRO-020/task-part: 545b4825ee48ceb82c4969f40088441422936d9a5d11e24bc380f28ab515f94e
+        PRO-029/task-part: 9f6a44a912e2e5264ef5baf38aed35084515a465b0c60c6bade2f4fe003c26f4
+        TASK/phase-contract: 22888f158b479d46f61f7656e0e33b5a86883fed26204b7707d5f8eb2e096c4a
+        TASK/phase-schema: 410fe368f7bf32eab9b75c6ca9da454b1c4fe218ad46a275ad9aa5de46dce187
+        TASK/phase-invitations: 36bbcb5aeede28e60ddbcefd8db048501e04c15ae3fd70a2745ecc5d5ba79295
+        TASK/phase-relations: f08b9abf4f275db2a094f7a9cf415e4ed6978c38092f0ce63934e816cca81f0d
+        TASK/phase-authorization_audit: 873d1b7bda95800cfb9db33e76ba8a4139ef3986cdadafba6856e4f9369dc823
+    environment: {}
+    selection:
+      mode: linked
+      files:
+      - tests/test_auth_contract.py
+      - tests/test_dem.py
+      - tests/test_migrations.py
+      - tests/test_pro.py
+      guard:
+      - tests/test_*openapi*.py
+      - tests/test_*contract*.py
+      - tests/test_dem.py
+      - tests/test_*security*.py
+  reports:
+    junit-0.xml: 160e7e3591f7c6b92ac472747d510506150cd75c4af44e47cbdc576481b73f42
+  log: f72d5b2607d7e55fd6342c4a5e4ba78085196eb5c6b153082c561a953e409b5f
+  specs_sha: 85e533ab0355d9bc707d5a44fde610af973e4e80
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-13a-professional-collaboration-T01-fitos-backend/a0a805f2f5572723e35762037ed09c194194c5d33cce049d6a445ed5789bba37/f93cdf96a9df4ce2
