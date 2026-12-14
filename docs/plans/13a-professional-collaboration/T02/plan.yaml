@@ -242,7 +242,7 @@ task_definition:
   - PRO-039
   - PRO-040
 review: {}
-state: implementing
+state: implemented
 dependencies:
   T01:
     repo: fitos-backend
@@ -287,4 +287,104 @@ phase_reviews:
     fingerprint: c7cd24d5ce553f223f0077bf5ad01db1334f1608465f1a88a73b45c204ae3c84
     review: *id001
 markdown_sha256: 572dc7600fed109067432a4236a84ded09ecaa3225236245fb6d01189f2215cf
-completed_phases: []
+completed_phases:
+- scope_reads
+- authorization
+- isolation
+plan_check:
+  tested: ce0ede5d9bf815a3ba2269b1bc45778915a7c529
+  markdown_sha256: 572dc7600fed109067432a4236a84ded09ecaa3225236245fb6d01189f2215cf
+  review:
+    examined:
+    - plan.md phases scope_reads, authorization, isolation
+    - changed_paths of tested commit ce0ede5 against base fade301
+    - app/pro/reads.py, app/pro/professional.py, app/pro/service.py, tests/test_pro.py
+    - suite attempt aa01137d045c46b2 (linked test_pro.py plus guard files)
+    evidence:
+    - reads.py builds summary, training, nutrition and progress from explicit allowlists;
+      the three scope routes go through require_scope and write one read event after
+      authorization; the summary writes none and the T01 minimal summary was removed
+      from service.py
+    - tests/test_pro.py has one unparametrised test per assigned case with the exact
+      frozen name (16 cases); PRO-001, 019 and 020 were extended to the real scope
+      routes and the T01 probe route was removed
+    - isolation tests assert block, relation and reads independence, absence of relation/scope
+      words in Comunidad bodies and notifications, and no pro table or tool in app/ai
+    - 'the full backend suite ran locally: 640 passed'
+    conclusion: All plan phases and their linked tests are implemented; no missing
+      work found.
+tested: ce0ede5d9bf815a3ba2269b1bc45778915a7c529
+configuration_specs_sha: 85e533ab0355d9bc707d5a44fde610af973e4e80
+local_attempts:
+- attempt: aa01137d045c46b2
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest -n 4 --dist loadfile --junitxml=artifacts/backend-tests.xml
+        ${DSDD_SELECTED_FILES:-}
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+      select:
+        mapper: pytest-module
+        guard:
+        - tests/test_*openapi*.py
+        - tests/test_*contract*.py
+        - tests/test_dem.py
+        - tests/test_*security*.py
+    candidates:
+      fitos-backend: ce0ede5d9bf815a3ba2269b1bc45778915a7c529
+    contracts:
+      contracts:
+        professional-api:
+          path: professional-api.md
+          revision: 0153e45028cd06ca91dd3faa0d20187c9ac0e0d0
+          sha256: bf390a1efdedcfef7f2de47c1b7503ab80639bcd4cec34fb1096b2e24a1d6590
+      points:
+        PRO-001/task-part: c1a2690610a246672ecb63256fb2c471f7f67f7b923301b6ee6278b9fd3ea8e4
+        PRO-018/task-part: 6466f39c750fcb4d460e2699ac76699b8eb8b9e7f3c67981de29e564776078da
+        PRO-019/task-part: 2b57d90bd7f0b19186bb5d5c0f6030979642dceec045ee28bda40399c7d4fcd3
+        PRO-020/task-part: 85de6f64a22ec99abec053dfdce21f5ca99b49683d9fb31c078bd85e1dc45736
+        PRO-021/task-part: 6f987dc79087090faf9e2683d1619f521ce6012e6926562d6adf1b554d53dcc2
+        PRO-022/task-part: 50128422798f8bc22095ea4c64a5420db9480df744e553f079e0db0feef30e1f
+        PRO-023/task-part: eeb4248a9444d0143e1bc25f4e5153a3c1578c940594d1c408e3031051d08b5f
+        PRO-024/task-part: 66eddc7851b106661c1a6af5b7343d01f03612033e8625493680a5ea2877b91f
+        PRO-025/task-part: f4c83d65ce94e71f0204266208eeb4e62431848b502eec7874f8588348651646
+        PRO-026/task-part: 6dd581cb41fd1e6873d717e31599d2bf643fb5731c288bed5840cb02303cd871
+        PRO-027/task-part: 524ca57d4291f15e6112faf471f20d746c9bc50966978f33c2e4874ed5ba5ff4
+        PRO-028/task-part: a93b0a7ad1be402af00ae2bb7d961ab581080ebd2abcd5c678c673cf04f58b8b
+        PRO-036/task-part: fed91ff7589c97eb70fcf3153b5145b7d9cbc33d707903b5f96f96bbf7a4fd02
+        PRO-038/task-part: 26d962670ce997b6f5403d136379fa575d5835cfe1d4ee67d46cefaede6669d6
+        PRO-039/task-part: 9630e2e759e9cec6c715a30212c7671c0fe185d6f5ca05a3fb29e607f229695a
+        PRO-040/task-part: e9bc6e6b8e8d22d8bb8b180db191dd1cba81c7355f20324c32118cd2a0e94f7c
+        TASK/phase-scope_reads: cebf62246e97d48e579858d4521a3ec1b439aad1771638e2f32808ef9eef24cd
+        TASK/phase-authorization: 9886f801d651dfddc07c55523972b459c3975473b8187dc1382798dc79abd195
+        TASK/phase-isolation: a11e277b4a86fab6f22843ac5ff0c4f0bf3e61cbd7ef068617f0757c7ef32b34
+    environment: {}
+    selection:
+      mode: linked
+      files:
+      - tests/test_pro.py
+      guard:
+      - tests/test_*openapi*.py
+      - tests/test_*contract*.py
+      - tests/test_dem.py
+      - tests/test_*security*.py
+  reports:
+    junit-0.xml: f31b9996cec740651f9e8f322f0d23f72836d4cb371588f2d82ed486bb80bf39
+  log: dac1b17630089a8c442cc56e77e783be85326e12d9c36fd93e7525c1bdbd256d
+  specs_sha: 85e533ab0355d9bc707d5a44fde610af973e4e80
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-13a-professional-collaboration-T02-fitos-backend/d801f33da20d12277e2e97f6e7953a5f36742275c858fec959aacb760cf0d16f/aa01137d045c46b2
