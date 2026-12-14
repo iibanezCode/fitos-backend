@@ -67,7 +67,7 @@ review:
     decision: deferred
   - finding: fitos-web-T04-F86496036cf03406c9837247951348997
     decision: deferred
-state: implementing
+state: implemented
 dependencies:
   T03:
     repo: fitos-backend
@@ -101,4 +101,69 @@ phase_reviews:
     fingerprint: 2c395d33f9df10913682e44646f3f41fd85b015d35e274f47621ed5337128a1f
     review: *id003
 markdown_sha256: 794849735673301c3f62d970c27d353d4f6d93611b0d818d99e613a6d7202741
-completed_phases: []
+completed_phases:
+- accredit
+plan_check:
+  tested: d8b18c0b9695f1a57b981a7fb4c1531e13b2ee50
+  markdown_sha256: 794849735673301c3f62d970c27d353d4f6d93611b0d818d99e613a6d7202741
+  review:
+    examined:
+    - Reviewed plan and phase accredit
+    - Tested changes in tests/test_pro.py
+    - Recorded suite attempt 257c775e5abd4865 and linked demo test
+    evidence:
+    - The invitation route now sends through SmtpMailer to an ephemeral local SMTP
+      catcher, whose message is checked for recipient, name, link and expiry and for
+      absence of the seeded nutrition value and other health data. Existing refusal
+      and mail-failure checks remain.
+    - The linked demo test in tests/test_dem.py covers the trainer, relation, grants,
+      pending invitation and idempotent second seed. DSDD reports the configured suite
+      attempt complete.
+    conclusion: The test-only change implements the reviewed accreditation phase;
+      no production or data migration changes were made.
+tested: d8b18c0b9695f1a57b981a7fb4c1531e13b2ee50
+configuration_specs_sha: 708a875a199a5082c9649beb07e5b3430d38f61f
+local_attempts:
+- attempt: 257c775e5abd4865
+  inputs:
+    definition:
+      repo: fitos-backend
+      name: default
+      command:
+      - sh
+      - -c
+      - python -m venv .venv && .venv/bin/pip install -q -r requirements-dev.txt &&
+        .venv/bin/python -m pytest -n 4 --dist loadfile --junitxml=artifacts/backend-tests.xml
+        ${DSDD_SELECTED_FILES:-}
+      complete:
+      - 0
+      - 1
+      junit:
+      - artifacts/backend-tests.xml
+      requires:
+      - sh
+      - python
+      resources: []
+      environment: []
+      regression: true
+      select:
+        mapper: pytest-module
+        guard:
+        - tests/test_*openapi*.py
+        - tests/test_*contract*.py
+        - tests/test_dem.py
+        - tests/test_*security*.py
+    candidates:
+      fitos-backend: d8b18c0b9695f1a57b981a7fb4c1531e13b2ee50
+    contracts:
+      contracts: {}
+      points:
+        PRO-041/task-part: 33925c93f7d3d4ecfbb91359547bfcdd9f53457301bb697952d5c5749aa92284
+        PRO-042/task-part: 1ba3d46a2830a2c8a6f3c72d4a3e5f7f3f1ee6361541dec79ccd065d7ea84663
+        TASK/phase-accredit: 4cb498248ce3cce82bb6b464048e6976b1089fd98d16ce10c1ca5c381dd64ece
+    environment: {}
+  reports:
+    junit-0.xml: 27633f9e482d0542b58d27ceffb20450f086694080a48b72282e79333bde666f
+  log: c0d23016aa170db64efd100120cbedab3e45bbadcfe1152c9ca9bf901f1ab05b
+  specs_sha: 708a875a199a5082c9649beb07e5b3430d38f61f
+  artifact_dir: attempts/2b3754e6bcd8dd6a0e10e261-13a-professional-collaboration-T04-fitos-backend/1237e18147bf609520f5f08bb290aa4a3bdef0f17ca76871b4f82a4fcc39d878/257c775e5abd4865
