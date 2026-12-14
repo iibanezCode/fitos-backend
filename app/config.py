@@ -11,6 +11,7 @@ class Settings:
     allowed_origins = os.getenv('FITOS_ALLOWED_ORIGINS', 'http://localhost:8080,http://127.0.0.1:8080').split(',')
     cookie_secure = os.getenv('FITOS_COOKIE_SECURE', 'false').lower() in ('true', '1', 'yes')
     public_profile_enabled = flag_from_env(os.getenv('FITOS_PUBLIC_PROFILE_ENABLED'))
+    professional_enabled = flag_from_env(os.getenv('FITOS_PROFESSIONAL_ENABLED'))
 
     @property
     def operator_email(self):

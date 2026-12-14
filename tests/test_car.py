@@ -64,7 +64,7 @@ def test_the_migration_keeps_existing_data_and_prepares_cardio(tmp_path, monkeyp
         before = rows(conn)
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0022_body_goal']
+    assert script.get_heads() == ['0023_professional_collaboration']
     assert script.get_revision('0021_cardio').down_revision == '0020_reports'
     with engine.connect() as conn:
         after = rows(conn)

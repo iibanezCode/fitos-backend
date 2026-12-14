@@ -33,3 +33,6 @@ entries:
   exercises-api.md:
     revision: 6b570b4fc92d8661498dd4d2b141208f7a9c8a89
     sha256: 2547b761a42e195484bd60ed315853c114c6539cd4c30935145fe46d54c491c5
+  professional-api.md:
+    revision: 0153e45028cd06ca91dd3faa0d20187c9ac0e0d0
+    sha256: bf390a1efdedcfef7f2de47c1b7503ab80639bcd4cec34fb1096b2e24a1d6590

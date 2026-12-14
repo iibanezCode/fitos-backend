@@ -21,7 +21,7 @@ from app.models import (
     RoutineExercise, Session, WeeklySessionTarget, WorkoutCardioEntry, WorkoutSession, WorkoutSessionExercise, WorkoutSessionSet,
 )
 from app.catalog.seed import NAMESPACE
-from app.models import Exercise
+from app.models import Exercise, ProAuditEvent, ProGrant, ProInvitation, ProRelation
 from app.nutrition.calc import MACROS, compute, recipe_values
 from app.nutrition.meals import DEFAULTS as MEAL_NAMES
 from app.nutrition.recipes import recipe_items
@@ -349,7 +349,12 @@ def reset(db):
     workouts = select(WorkoutSession.id).where(WorkoutSession.member_id.in_(ids))
     workout_exercises = select(WorkoutSessionExercise.id).where(WorkoutSessionExercise.session_id.in_(workouts))
     routines = select(Routine.id).where(Routine.member_id.in_(ids))
+    relations = select(ProRelation.id).where(ProRelation.member_id.in_(ids) | ProRelation.professional_id.in_(ids))
     for statement in (
+        delete(ProAuditEvent).where(ProAuditEvent.member_id.in_(ids) | ProAuditEvent.professional_id.in_(ids)),
+        delete(ProGrant).where(ProGrant.relation_id.in_(relations)),
+        delete(ProRelation).where(ProRelation.member_id.in_(ids) | ProRelation.professional_id.in_(ids)),
+        delete(ProInvitation).where(ProInvitation.member_id.in_(ids) | ProInvitation.professional_id.in_(ids)),
         delete(AiAction).where(AiAction.conversation_id.in_(conversations)),
         delete(AiMessage).where(AiMessage.conversation_id.in_(conversations)),
         delete(AiConversation).where(AiConversation.member_id.in_(ids)),

@@ -19,6 +19,7 @@ from app.nutrition.recipes import recipe_items
 from app.config import settings
 from app.models import (
     AiAction, AiConversation, AiMessage, Base, BodyGoal, BodyMeasurement, CommunityBlock, CommunityReport, CommunityProfile, EmailToken, Exercise, FriendRequest, Friendship, Member, Notification, NutritionEntry,
+    ProAuditEvent, ProGrant, ProInvitation, ProRelation,
     NutritionFood, NutritionMeal, NutritionRecipe, NutritionRecipeIngredient, NutritionTarget,
     Routine, RoutineExercise, Session, WeeklySessionTarget, WorkoutSession, WorkoutSessionExercise,
     WorkoutCardioEntry, WorkoutSessionSet,
@@ -73,14 +74,23 @@ def populate(db, email):
     cardio_exercise = db.scalars(select(Exercise).where(Exercise.kind == 'cardio')).first()
     cardio_routine = Routine(member_id=member.id, name='Cardio', kind='cardio')
     cardio_session = WorkoutSession(member_id=member.id, kind='cardio', routine_name='Cardio', started_at=NOW, finished_at=NOW)
-    db.add_all([action, token, login, measurement, weekly, goal, community, cardio_routine, cardio_session]); db.flush()
+    coach = Member(email=f'pro.{email}', password_hash='x', email_verified_at=NOW, display_name='Coach', account_type='professional', specialty='trainer')
+    db.add(coach); db.flush()
+    invitation = ProInvitation(member_id=member.id, email=coach.email, scopes=['training'], status='accepted',
+                               token_hash=uuid.uuid4().hex, created_at=NOW, expires_at=NOW, professional_id=coach.id)
+    db.add(invitation); db.flush()
+    relation = ProRelation(member_id=member.id, professional_id=coach.id, invitation_id=invitation.id, started_at=NOW)
+    db.add(relation); db.flush()
+    grant = ProGrant(relation_id=relation.id, scope='training')
+    pro_event = ProAuditEvent(member_id=member.id, professional_id=coach.id, professional_name='Coach', kind='read', scope='training', at=NOW)
+    db.add_all([grant, pro_event, action, token, login, measurement, weekly, goal, community, cardio_routine, cardio_session]); db.flush()
     cardio_item = RoutineExercise(routine_id=cardio_routine.id, position=1, exercise_id=cardio_exercise.id, target_duration_s=1800)
     cardio_entry = WorkoutCardioEntry(session_id=cardio_session.id, position=0, exercise_id=cardio_exercise.id,
                                       duration_s=1800, distance_km=Decimal('4.50'))
     db.add_all([cardio_item, cardio_entry]); db.flush()
     rows = [member, routine, routine_exercise, workout, session_exercise, workout_set, food, recipe, meal, target,
             ingredient, entry, conversation, message, action, token, login, measurement, weekly, goal, community,
-            cardio_routine, cardio_session, cardio_item, cardio_entry]
+            coach, invitation, relation, grant, pro_event, cardio_routine, cardio_session, cardio_item, cardio_entry]
     return member, [(type(r), r.id) for r in rows]
 
 

@@ -19,6 +19,8 @@ class Member(Base):
     timezone: Mapped[str] = mapped_column(String(64), default='Europe/Madrid', server_default='Europe/Madrid')
     units: Mapped[str] = mapped_column(String(2), default='kg', server_default='kg')
     theme: Mapped[str] = mapped_column(String(8), default='light', server_default='light')
+    account_type: Mapped[str] = mapped_column(String(16), default='member', server_default='member')
+    specialty: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), default=clock.now)
 
 class Session(Base):
@@ -439,3 +441,58 @@ class OffProductCache(Base):
     code: Mapped[str] = mapped_column(String(14), primary_key=True)
     product: Mapped[dict] = mapped_column(JSON, nullable=False)
     fetched_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ProInvitation(Base):
+    """A member's invitation to a professional; the token is kept only as a hash."""
+    __tablename__ = 'pro_invitations'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
+    email: Mapped[str] = mapped_column(String(320), nullable=False, index=True)
+    scopes: Mapped[list] = mapped_column(JSON, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default='pending')
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    expires_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False)
+    resolved_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    professional_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('members.id'), nullable=True)
+    __table_args__ = (
+        Index('uq_pro_invitations_pending', 'member_id', 'email', unique=True,
+              sqlite_where=text("status = 'pending'"), postgresql_where=text("status = 'pending'")),
+    )
+
+
+class ProRelation(Base):
+    __tablename__ = 'pro_relations'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
+    professional_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
+    invitation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('pro_invitations.id'), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default='active')
+    started_at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)
+    ended_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    __table_args__ = (
+        Index('uq_pro_relations_active', 'member_id', 'professional_id', unique=True,
+              sqlite_where=text("status = 'active'"), postgresql_where=text("status = 'active'")),
+    )
+
+
+class ProGrant(Base):
+    __tablename__ = 'pro_grants'
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    relation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('pro_relations.id'), nullable=False)
+    scope: Mapped[str] = mapped_column(String(16), nullable=False)
+    __table_args__ = (Index('uq_pro_grants_relation_scope', 'relation_id', 'scope', unique=True),)
+
+
+class ProAuditEvent(Base):
+    """What the member can see of the collaboration: never a health value."""
+    __tablename__ = 'pro_audit_events'
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey('members.id'), nullable=False, index=True)
+    professional_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey('members.id'), nullable=True)
+    professional_name: Mapped[str] = mapped_column(String(320), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    scope: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    at: Mapped[object] = mapped_column(DateTime(timezone=True), nullable=False, default=clock.now)

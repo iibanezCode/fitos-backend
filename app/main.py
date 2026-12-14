@@ -65,3 +65,7 @@ from app.community.router import router as community_router
 app.include_router(community_router)
 from app.community.notifications_router import router as notifications_router
 app.include_router(notifications_router)
+from app.pro.collaboration import router as collaboration_router
+from app.pro.professional import router as professional_router
+app.include_router(collaboration_router)
+app.include_router(professional_router)

@@ -33,7 +33,15 @@ def current_session(request: Request, response: Response, db: DBSession = Depend
 
 
 def current_member(row: Session = Depends(current_session), db: DBSession = Depends(get_db)):
-    return db.get(Member, row.member_id)
+    member = db.get(Member, row.member_id)
+    if member.account_type == 'professional': raise ApiError(403, 'not_a_member')
+    return member
+
+
+def current_professional(row: Session = Depends(current_session), db: DBSession = Depends(get_db)):
+    member = db.get(Member, row.member_id)
+    if member.account_type != 'professional': raise ApiError(403, 'not_a_professional')
+    return member
 
 def member_data(member):
     return {'id':str(member.id), 'email':member.email, 'display_name':member.display_name, 'onboarded':member.display_name is not None}
@@ -41,4 +49,5 @@ def member_data(member):
 
 def optional_member(request: Request, db: DBSession = Depends(get_db)):
     row = find_session(db, request.cookies.get('fitos_session'))
-    return db.get(Member, row.member_id) if row else None
+    member = db.get(Member, row.member_id) if row else None
+    return None if member is not None and member.account_type == 'professional' else member

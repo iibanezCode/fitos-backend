@@ -73,8 +73,8 @@ CATALOG_TABLES = {'exercises', 'routines', 'routine_exercises', 'workout_session
 
 
 def star(conn, table):
-    # Columns that existed before 0021_cardio: routines.kind and workout_sessions.kind are new and compared by their own tests.
-    return ', '.join(c['name'] for c in inspect(conn).get_columns(table) if c['name'] != 'kind') or '*'
+    # Columns that existed before 0021_cardio and 0023: kind, account_type and specialty are new and compared by their own tests.
+    return ', '.join(c['name'] for c in inspect(conn).get_columns(table) if c['name'] not in ('kind', 'account_type', 'specialty')) or '*'
 
 
 def columns(conn, name):
@@ -262,7 +262,7 @@ def test_entries_migration_keeps_existing_rows(tmp_path, monkeypatch):
     with engine.begin() as conn:
         conn.execute(text("insert into nutrition_foods (id, member_id, name, basis, kcal, protein, carbs, fat, source, created_at) values (:id, :member, 'Old food', 'g', 100, 1, 2, 3, 'manual', '2026-01-01')"), {'id': '6'*32, 'member': '1'*32})
         conn.execute(text("insert into nutrition_meals (id, member_id, name, position) values (:id, :member, 'Old meal', 0)"), {'id': '7'*32, 'member': '1'*32})
-        before = {name: conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else "*"} from {name}')).all() for name in ('members', 'nutrition_foods', 'nutrition_meals')}
+        before = {name: conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else star(conn, name)} from {name}')).all() for name in ('members', 'nutrition_foods', 'nutrition_meals')}
     command.upgrade(config, 'head')
     inspector = inspect(engine)
     columns = {col['name']: col for col in inspector.get_columns('nutrition_entries')}
@@ -271,7 +271,7 @@ def test_entries_migration_keeps_existing_rows(tmp_path, monkeypatch):
     assert {tuple(i['column_names']) for i in inspector.get_indexes('nutrition_entries')} == {('member_id', 'date'), ('meal_id',), ('recipe_id',)}
     assert {fk['referred_table'] for fk in inspector.get_foreign_keys('nutrition_entries')} == {'members', 'nutrition_meals', 'nutrition_foods', 'nutrition_recipes'}
     with engine.connect() as conn:
-        for name, rows in before.items(): assert conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else "*"} from {name}')).all() == rows
+        for name, rows in before.items(): assert conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else star(conn, name)} from {name}')).all() == rows
         assert conn.execute(text('select count(*) from nutrition_entries')).scalar_one() == 0
     engine.dispose()
 
@@ -282,17 +282,17 @@ def test_entries_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
     with engine.begin() as conn:
         conn.execute(text("insert into nutrition_foods (id, member_id, name, basis, kcal, protein, carbs, fat, source, created_at) values (:id, :member, 'Old food', 'g', 100, 1, 2, 3, 'manual', '2026-01-01')"), {'id': '6'*32, 'member': '1'*32})
         conn.execute(text("insert into nutrition_meals (id, member_id, name, position) values (:id, :member, 'Old meal', 0)"), {'id': '7'*32, 'member': '1'*32})
-        before = {name: conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else "*"} from {name}')).all() for name in ('members', 'nutrition_foods', 'nutrition_meals')}
+        before = {name: conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else star(conn, name)} from {name}')).all() for name in ('members', 'nutrition_foods', 'nutrition_meals')}
     command.upgrade(config, 'head')
     command.downgrade(config, '0005_nutrition')
     tables = set(inspect(engine).get_table_names())
     assert 'nutrition_entries' not in tables and {'nutrition_foods', 'nutrition_meals'} <= tables
     with engine.connect() as conn:
-        for name, rows in before.items(): assert conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else "*"} from {name}')).all() == rows
+        for name, rows in before.items(): assert conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else star(conn, name)} from {name}')).all() == rows
     command.upgrade(config, 'head')
     assert 'nutrition_entries' in inspect(engine).get_table_names()
     with engine.connect() as conn:
-        for name, rows in before.items(): assert conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else "*"} from {name}')).all() == rows
+        for name, rows in before.items(): assert conn.execute(text(f'select {FOOD_COLUMNS if name == "nutrition_foods" else star(conn, name)} from {name}')).all() == rows
     engine.dispose()
 
 
@@ -505,7 +505,7 @@ def test_body_measurements_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert 'body_measurements' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     heads = ScriptDirectory.from_config(config).get_heads()
-    assert heads == ['0022_body_goal']
+    assert heads == ['0023_professional_collaboration']
     assert ScriptDirectory.from_config(config).get_revision('0018_food_brand_barcode').down_revision == '0017_off_product_cache'
     assert 'body_measurements' in inspect(engine).get_table_names()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('body_measurements')}
@@ -532,7 +532,7 @@ def test_weekly_session_target_migration_keeps_existing_data(tmp_path, monkeypat
         existing = {t: conn.execute(text(f'select {star(conn, t)} from {t} order by id')).all() for t in tables}
     assert 'weekly_session_targets' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
-    assert ScriptDirectory.from_config(config).get_heads() == ['0022_body_goal']
+    assert ScriptDirectory.from_config(config).get_heads() == ['0023_professional_collaboration']
     engine.dispose()
     indexes = {i['name']: i for i in inspect(engine).get_indexes('weekly_session_targets')}
     assert indexes['uq_weekly_session_targets_member_week']['unique']
@@ -560,7 +560,7 @@ def test_community_profile_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0022_body_goal']
+    assert script.get_heads() == ['0023_professional_collaboration']
     assert script.get_revision('0014_community_profile').down_revision == '0013_weekly_session_target'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -592,7 +592,7 @@ def test_friend_requests_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0022_body_goal']
+    assert script.get_heads() == ['0023_professional_collaboration']
     assert script.get_revision('0016_friend_requests').down_revision == '0015_custom_exercises'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -628,7 +628,7 @@ def test_blocks_and_notifications_migration_keeps_existing_data(tmp_path, monkey
     assert not names & set(inspect(engine).get_table_names())
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0022_body_goal']
+    assert script.get_heads() == ['0023_professional_collaboration']
     assert script.get_revision('0019_blocks_notifications').down_revision == '0018_food_brand_barcode'
     engine.dispose()
     assert names <= set(inspect(engine).get_table_names())
@@ -672,7 +672,7 @@ def test_reports_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert 'community_reports' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0022_body_goal']
+    assert script.get_heads() == ['0023_professional_collaboration']
     assert script.get_revision('0020_reports').down_revision == '0019_blocks_notifications'
     engine.dispose()
     assert 'community_reports' in inspect(engine).get_table_names()
@@ -706,7 +706,7 @@ def test_the_off_product_cache_migration_keeps_existing_data(tmp_path, monkeypat
     assert 'off_product_cache' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0022_body_goal']
+    assert script.get_heads() == ['0023_professional_collaboration']
     assert script.get_revision('0017_off_product_cache').down_revision == '0016_friend_requests'
     engine.dispose()
     assert 'off_product_cache' in inspect(engine).get_table_names()
@@ -740,7 +740,7 @@ def test_the_food_brand_barcode_migration_keeps_existing_data(tmp_path, monkeypa
     assert 'barcode' not in {c['name'] for c in inspect(engine).get_columns('nutrition_foods')}
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0022_body_goal']
+    assert script.get_heads() == ['0023_professional_collaboration']
     assert script.get_revision('0018_food_brand_barcode').down_revision == '0017_off_product_cache'
     engine.dispose()
     with engine.connect() as conn:
@@ -807,7 +807,7 @@ def test_body_goal_migration_keeps_existing_data(tmp_path, monkeypatch):
     assert 'body_goals' not in inspect(engine).get_table_names()
     command.upgrade(config, 'head')
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ['0022_body_goal']
+    assert script.get_heads() == ['0023_professional_collaboration']
     assert script.get_revision('0022_body_goal').down_revision == '0021_cardio'
     schema = inspect(engine)
     assert {c['name'] for c in schema.get_columns('body_goals')} == {
@@ -859,4 +859,56 @@ def test_body_goal_migration_downgrade_and_upgrade(tmp_path, monkeypatch):
     with engine.connect() as conn:
         assert conn.execute(text('select count(*) from body_goals')).scalar_one() == 0
     assert goal_rows(engine) == existing
+    engine.dispose()
+
+
+PRO_TABLES = ('pro_invitations', 'pro_relations', 'pro_grants', 'pro_audit_events')
+
+
+def test_professional_collaboration_migration_keeps_existing_data(tmp_path, monkeypatch):
+    import pytest
+    from alembic.script import ScriptDirectory
+    from sqlalchemy.exc import IntegrityError
+    config, engine = goal_database(tmp_path, monkeypatch)
+    command.upgrade(config, '0022_body_goal')
+    existing = goal_rows(engine)
+    assert existing['members'] and existing['sessions'] and len(existing['body_measurements']) == 2
+    assert not {'account_type', 'specialty'} & {c['name'] for c in inspect(engine).get_columns('members')}
+    assert not set(PRO_TABLES) & set(inspect(engine).get_table_names())
+    command.upgrade(config, 'head')
+    script = ScriptDirectory.from_config(config)
+    assert script.get_heads() == ['0023_professional_collaboration']
+    assert script.get_revision('0023_professional_collaboration').down_revision == '0022_body_goal'
+    schema = inspect(engine)
+    columns = {c['name']: c for c in schema.get_columns('members')}
+    assert columns['account_type']['nullable'] is False and columns['specialty']['nullable'] is True
+    with engine.connect() as conn:
+        assert conn.execute(text('select account_type, specialty from members')).all() == [('member', None)] * len(existing['members'])
+        for table in PRO_TABLES:
+            assert conn.execute(text(f'select count(*) from {table}')).scalar_one() == 0, table
+        assert conn.execute(text('select count(*) from body_measurements')).scalar_one() == 2
+    assert set(PRO_TABLES) <= set(inspect(engine).get_table_names())
+    indexes = {i['name'] for t in PRO_TABLES for i in schema.get_indexes(t) if i['unique']}
+    assert {'uq_pro_invitations_pending', 'uq_pro_relations_active', 'uq_pro_grants_relation_scope'} <= indexes
+    invitation = ("insert into pro_invitations (id, member_id, email, scopes, status, token_hash, created_at, expires_at) "
+                  "values (:id, :member, 'c@example.com', '[\"training\"]', :status, :hash, '2026-01-01', '2026-01-08')")
+    member = existing['members'][0][0]
+    with engine.begin() as conn:
+        conn.execute(text(invitation), {'id': 'a'*32, 'member': member, 'status': 'pending', 'hash': 'h1'})
+        conn.execute(text(invitation), {'id': 'b'*32, 'member': member, 'status': 'revoked', 'hash': 'h2'})
+    with pytest.raises(IntegrityError):
+        with engine.begin() as conn:
+            conn.execute(text(invitation), {'id': 'c'*32, 'member': member, 'status': 'pending', 'hash': 'h3'})
+    with pytest.raises(RuntimeError) as error:
+        command.downgrade(config, '0022_body_goal')
+    assert '2 collaboration row(s)' in str(error.value)
+    with engine.begin() as conn:
+        conn.execute(text('delete from pro_invitations'))
+    command.downgrade(config, '0022_body_goal')
+    assert not {'account_type', 'specialty'} & {c['name'] for c in inspect(engine).get_columns('members')}
+    assert not set(PRO_TABLES) & set(inspect(engine).get_table_names())
+    assert goal_rows(engine) == existing
+    command.upgrade(config, 'head')
+    with engine.connect() as conn:
+        assert conn.execute(text('select count(*) from pro_invitations')).scalar_one() == 0
     engine.dispose()
