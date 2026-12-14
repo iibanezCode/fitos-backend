@@ -1,0 +1,401 @@
+schema: 1
+phases:
+- id: contract
+  goal: Vendor professional-api at 0153e45 through the helper
+  review_depends_on: []
+  changes_data: false
+  paths:
+  - contracts/professional-api.md
+  - contracts.lock
+  tests:
+  - tests/test_auth_contract.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_auth_contract
+    name: test_contract_copies_match_the_lock
+- id: schema
+  goal: Add account_type and specialty to members and create pro_invitations, pro_relations,
+    pro_grants and pro_audit_events
+  review_depends_on:
+  - contract
+  changes_data: true
+  previous_states:
+  - Head 0022_body_goal; members has no account_type or specialty column and none
+    of the four pro_* tables exists; members, sessions and every other table may hold
+    rows.
+  transformation: 'Upgrade to 0023_professional_collaboration adds two columns to
+    members, account_type NOT NULL with server default member (every existing row
+    becomes a member account, none is rewritten by application code) and specialty
+    nullable, and creates four new empty tables: pro_invitations, pro_relations, pro_grants
+    and pro_audit_events, with two partial unique indexes (one pending invitation
+    per member and email, one active relation per member and professional). Existing
+    members, sessions and data are untouched and no professional account exists after
+    the upgrade. Downgrade refuses while any professional account or pro_* row exists,
+    then drops the tables and the two columns.'
+  paths:
+  - alembic/versions/0023_professional_collaboration.py
+  - app/models.py
+  - app/seed_demo.py
+  - tests/test_migrations.py
+  - tests/test_dem.py
+  tests:
+  - tests/test_migrations.py
+  - tests/test_dem.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_migrations
+    name: test_professional_collaboration_migration_keeps_existing_data
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_dem
+    name: test_reset_covers_every_table_with_a_member_id
+- id: flag_and_accounts
+  goal: Flag setting, the flag gate, current_member refusing professional sessions,
+    current_professional, router registration
+  review_depends_on:
+  - schema
+  changes_data: false
+  paths:
+  - app/config.py
+  - app/auth/deps.py
+  - app/main.py
+  - app/pro/__init__.py
+  - app/pro/rules.py
+  - app/pro/gate.py
+  - tests/test_pro.py
+  tests:
+  - tests/test_pro.py
+- id: invitations
+  goal: Member invitation routes, token lookup and the invitation-only professional
+    signup
+  review_depends_on:
+  - flag_and_accounts
+  changes_data: false
+  paths:
+  - app/pro/service.py
+  - app/pro/schemas.py
+  - app/pro/collaboration.py
+  - app/pro/professional.py
+  - tests/test_pro.py
+  tests:
+  - tests/test_pro.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_member_invites_a_professional_with_scopes
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_an_invitation_with_no_valid_scope_or_email_is_rejected
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_second_pending_invitation_to_the_same_email_is_refused
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_professional_account_is_created_from_an_invitation_link
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_there_is_no_independent_professional_registration
+- id: relations
+  goal: Accept with email and cap checks, decline, scope changes and ending by either
+    side
+  review_depends_on:
+  - invitations
+  changes_data: false
+  paths:
+  - app/pro/service.py
+  - app/pro/collaboration.py
+  - app/pro/professional.py
+  - tests/test_pro.py
+  tests:
+  - tests/test_pro.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_pending_invitation_is_revoked_by_the_member
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_an_invitation_is_unavailable_after_7_days
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_member_account_cannot_accept_an_invitation
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_accepting_creates_an_active_relation_with_the_invited_grants
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_different_email_needs_an_explicit_account_link
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_professional_declines_an_invitation
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_cap_of_20_active_clients_is_checked_at_acceptance
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_member_changes_the_scopes_of_an_active_relation
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_member_ends_the_relation
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_professional_ends_the_relation
+- id: authorization_audit
+  goal: Per-request client authorization, minimal client list and summary, audit recording
+    and the member audit list
+  review_depends_on:
+  - relations
+  changes_data: false
+  paths:
+  - app/pro/service.py
+  - app/pro/professional.py
+  - app/pro/collaboration.py
+  - tests/test_pro.py
+  tests:
+  - tests/test_pro.py
+  test_links:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_every_professional_route_is_a_safe_not_found_while_the_flag_is_off
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_revoking_denies_the_next_request_at_once
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_removing_a_scope_denies_that_scope_at_once
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_member_lists_their_audit_events
+verification_parts:
+- case: PRO-001
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_every_professional_route_is_a_safe_not_found_while_the_flag_is_off
+- case: PRO-002
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_member_invites_a_professional_with_scopes
+- case: PRO-003
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_an_invitation_with_no_valid_scope_or_email_is_rejected
+- case: PRO-004
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_second_pending_invitation_to_the_same_email_is_refused
+- case: PRO-005
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_pending_invitation_is_revoked_by_the_member
+- case: PRO-006
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_an_invitation_is_unavailable_after_7_days
+- case: PRO-007
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_professional_account_is_created_from_an_invitation_link
+- case: PRO-008
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_there_is_no_independent_professional_registration
+- case: PRO-009
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_member_account_cannot_accept_an_invitation
+- case: PRO-011
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_accepting_creates_an_active_relation_with_the_invited_grants
+- case: PRO-012
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_different_email_needs_an_explicit_account_link
+- case: PRO-013
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_a_professional_declines_an_invitation
+- case: PRO-014
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_cap_of_20_active_clients_is_checked_at_acceptance
+- case: PRO-015
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_member_changes_the_scopes_of_an_active_relation
+- case: PRO-016
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_member_ends_the_relation
+- case: PRO-017
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_professional_ends_the_relation
+- case: PRO-019
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_revoking_denies_the_next_request_at_once
+- case: PRO-020
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_removing_a_scope_denies_that_scope_at_once
+- case: PRO-029
+  mode: automated
+  tests:
+  - repo: fitos-backend
+    suite: default
+    classname: tests.test_pro
+    name: test_the_member_lists_their_audit_events
+repo: fitos-backend
+task: T01
+proposal: 13a-professional-collaboration
+revision: 4f17a5cd25e44fd2bfbbfbbf0894cbd096d3b884
+base: 53ddac4a6ce32a999efa0a6d0c5359c5cf897358
+agreement: f45a49ad0cf7e3b6f141a7633cd00f282ee0fc9c8b9a486cad65c5ef43a234e8
+task_definition:
+  id: T01
+  repo: fitos-backend
+  title: Data model, invitations, relations, grants, authorization, audit, cap and
+    flag
+  cases:
+  - PRO-001
+  - PRO-002
+  - PRO-003
+  - PRO-004
+  - PRO-005
+  - PRO-006
+  - PRO-007
+  - PRO-008
+  - PRO-009
+  - PRO-011
+  - PRO-012
+  - PRO-013
+  - PRO-014
+  - PRO-015
+  - PRO-016
+  - PRO-017
+  - PRO-019
+  - PRO-020
+  - PRO-029
+review: {}
+state: planned
+dependencies: {}
+independent_review: &id001
+  examined:
+  - plan.yaml phases and test_links
+  - plan.md shared context, decisions and phase sections
+  - propose.yaml frozen test names
+  - contracts/professional-api.md and delta_PRO.md
+  - pinned fitos-backend tests/test_dem.py, tests/test_migrations.py, tests/test_auth_contract.py,
+    app/auth/deps.py at 53ddac4
+  evidence:
+  - All 19 assigned cases have a verification_parts entry and a test_link whose classname
+    and name match the frozen names in propose.yaml exactly; the contract test name
+    exists at the pinned base.
+  - The schema phase declares changes_data with previous state, transformation, downgrade
+    behaviour and the existing-data test test_professional_collaboration_migration_keeps_existing_data;
+    head 0022_body_goal and test_reset_covers_every_table_with_a_member_id exist at
+    the base.
+  - 'Phase ordering: PRO-005/006/009 placed after accept exists, PRO-016/017 use GET
+    /pro/clients built in invitations, PRO-019/020/029 and PRO-001 in the last phase
+    where summary, authorize_client and audit list exist; record_event is built before
+    its audited tests; no test depends on a later phase.'
+  - Decisions 1-7, 11-14 are consistent with the contract route table, error codes
+    and check order.
+  conclusion: The plan covers the reviewed scope with correct ordering, exact frozen
+    test names and a declared persisted-data change with an existing-data test.
+phase_reviews:
+  contract:
+    fingerprint: 3ff3463b441272e784be4eb9bb70186da064b79fd891d2bd748fc3c8f7d866dc
+    review: *id001
+  schema:
+    fingerprint: 03cc1e3614ecc40cb4eb5ae2a660d18024b83af4464e7d33c31537a5846131cc
+    review: *id001
+  flag_and_accounts:
+    fingerprint: 893ff50bd179cd9bc22389ce3cd36fb90ecbd516e5af6cef6cbbf22fc3913b82
+    review: *id001
+  invitations:
+    fingerprint: 69702e3c0981b0d2457d64df22a7fc4233dfeac76ce71525987f7ee510d783cb
+    review: *id001
+  relations:
+    fingerprint: 87fc1d0f53ca484103fa0e334bd31bb31176ae7289b8820e484e789e00e36694
+    review: *id001
+  authorization_audit:
+    fingerprint: 6843da34b5a1ae51164136e666357542e0ad1d080b3643175116009b24bbb58d
+    review: *id001
+markdown_sha256: e39532719400c34816c29ded3ea086b757e27d8d4bedc0e4ada61a5ce7036541
+completed_phases: []
