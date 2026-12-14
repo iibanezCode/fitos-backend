@@ -67,7 +67,7 @@ review:
     decision: deferred
   - finding: fitos-web-T04-F86496036cf03406c9837247951348997
     decision: deferred
-state: planned
+state: implementing
 dependencies:
   T03:
     repo: fitos-backend
